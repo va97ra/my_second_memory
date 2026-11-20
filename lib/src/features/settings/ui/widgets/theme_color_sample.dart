@@ -15,14 +15,16 @@ class ThemeColorSample extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = target.resolved(AppThemeColors.of(context));
+    final themeColors = AppThemeColors.of(context);
+    final color = target.resolved(themeColors);
+    final paper = themeColors.paperDay;
     return Center(
       child: switch (target) {
-        ThemeShiftTarget() => _day(header: color),
-        ThemeRoleTarget(role: AppColorRole.today) => _day(ring: color),
-        ThemeRoleTarget(role: AppColorRole.weekend) => _day(fill: color),
+        ThemeShiftTarget() => _day(paper, header: color),
+        ThemeRoleTarget(role: AppColorRole.today) => _day(paper, ring: color),
+        ThemeRoleTarget(role: AppColorRole.weekend) => _day(paper, fill: color),
         ThemeRoleTarget(role: AppColorRole.shortenedDay) =>
-          _day(fill: color, mark: '*'),
+          _day(paper, fill: color, mark: '*'),
         ThemeRoleTarget(role: AppColorRole.accent) => _button(color),
         ThemeRoleTarget(:final type?) => _card(color, memoryTypeIcon(type)),
         ThemeRoleTarget() => const SizedBox.shrink(),
@@ -31,8 +33,14 @@ class ThemeColorSample extends StatelessWidget {
   }
 
   /// День календаря на бумаге: залитый, с шапкой смены или обведённый.
-  Widget _day({Color? fill, Color? header, Color? ring, String mark = ''}) {
-    final paper = fill ?? AppPalette.paperDay;
+  Widget _day(
+    Color paperDay, {
+    Color? fill,
+    Color? header,
+    Color? ring,
+    String mark = '',
+  }) {
+    final paper = fill ?? paperDay;
     return Container(
       width: _cell,
       height: _cell,

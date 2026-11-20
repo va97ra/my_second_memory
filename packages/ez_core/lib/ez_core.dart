@@ -11,6 +11,7 @@ export 'src/format/currency_mark.dart';
 export 'src/format/decimal_input.dart';
 export 'src/format/inch_fraction.dart';
 export 'src/localization/app_strings.dart';
+export 'src/localization/currency_names.dart';
 export 'src/localization/production_strings.dart';
 export 'src/localization/russian_plural.dart';
 export 'src/localization/shopping_strings.dart';

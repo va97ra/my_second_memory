@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 
 /// Лист, на котором лежит запись: форма, фон и граница.
 ///
-/// Лист бумажный во всех темах — и в тёмных тоже: см. `PaperSheet` и правило
-/// в `docs/layout.md`. Меняется от темы только форма: в блокноте лист вырван
+/// Лист бумажный во всех темах, цвет у него своей темы: см. `PaperSheet` и
+/// правило в `docs/layout.md`. Форма тоже от темы: в блокноте лист вырван
 /// из тетради и рисует рваный край сам, в остальных это ровный прямоугольник,
 /// и границу ему кладут сверху.
 class MemoryCardPaper extends StatelessWidget {
@@ -38,7 +38,7 @@ class MemoryCardPaper extends StatelessWidget {
       child: Padding(
         padding: margin,
         child: Material(
-          color: notebookCardSurface,
+          color: paperColorOf(context),
           elevation: 6,
           shadowColor: shadowColor(context),
           surfaceTintColor: Colors.transparent,
@@ -54,6 +54,7 @@ class MemoryCardPaper extends StatelessWidget {
             height: height,
             child: Ink(
               decoration: surface(
+                context,
                 PaperSheet.pageIsNotebook(context) ? null : roundedBorder,
               ),
               child: Stack(
@@ -88,16 +89,7 @@ class MemoryCardPaper extends StatelessWidget {
         : AppPalette.black.withValues(alpha: 0.3);
   }
 
-  /// Фон листка: зерно бумаги, одно во всех темах.
-  static BoxDecoration surface(BorderRadius? radius) {
-    return BoxDecoration(
-      color: notebookCardSurface,
-      image: const DecorationImage(
-        image: AssetImage(NotebookAssets.paper),
-        fit: BoxFit.cover,
-        opacity: 0.5,
-      ),
-      borderRadius: radius,
-    );
-  }
+  /// Фон листка: бумага своей темы с зерном.
+  static BoxDecoration surface(BuildContext context, BorderRadius? radius) =>
+      paperDecoration(context, radius: radius);
 }

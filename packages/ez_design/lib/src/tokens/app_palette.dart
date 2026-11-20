@@ -71,6 +71,12 @@ abstract final class AppPalette {
   static const silverCard = Color(0xFFEDEFF3);
   static const silverDialog = Color(0xFFF7F8FA);
 
+  // Тёмная бумага: лист в тёмной теме — тёплый графит светлее кожи, но не
+  // белый. Белый лист на чёрной коже бил по глазам в темноте (отзыв в
+  // RuStore 19 ноября 2026, решение владельца 20 ноября 2026).
+  static const darkPaper = Color(0xFF2D2C32);
+  static const darkPaperDay = Color(0xFF29282E);
+
   // Лист для письма: там, где человек пишет, бумага с линейкой, а не кожа.
   static const writingPaper = paper;
   static const writingLine = Color(0x4A4C789E);

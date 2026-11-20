@@ -53,6 +53,9 @@ class _NotebookColors {
     required this.paperAsset,
     this.paperGrainScale,
     required this.leatherAsset,
+    required this.looseSurface,
+    required this.looseDay,
+    required this.looseInk,
   });
 
   final Brightness brightness;
@@ -91,12 +94,12 @@ class _NotebookColors {
   final String paperAsset;
   final double? paperGrainScale;
   final String leatherAsset;
-}
 
-/// The colour of a sheet of the notebook. Cards and calendar day cells keep it
-/// in both themes: they are loose paper lying on the book, not the book.
-const notebookCardSurface = AppPalette.paper;
-const notebookCardInk = AppPalette.paperInk;
+  /// Лист, лежащий на коже: карточки, дни календаря, редактор.
+  final Color looseSurface;
+  final Color looseDay;
+  final Color looseInk;
+}
 
 const _lightColors = _NotebookColors(
   brightness: Brightness.light,
@@ -133,6 +136,9 @@ const _lightColors = _NotebookColors(
   yellow: AppPalette.amber,
   paperAsset: NotebookAssets.lightPage,
   leatherAsset: NotebookAssets.lightLeather,
+  looseSurface: AppPalette.paper,
+  looseDay: AppPalette.paperDay,
+  looseInk: AppPalette.paperInk,
 );
 
 const _darkColors = _NotebookColors(
@@ -172,10 +178,14 @@ const _darkColors = _NotebookColors(
   // Снимок кожи растянут был на весь экран, и бугорки выходили крупными.
   paperGrainScale: 1.6,
   leatherAsset: NotebookAssets.darkLeather,
+  // Лист в тёмной теме тёмный, со светлыми чернилами (решение владельца
+  // 20 ноября 2026): белый бил по глазам в темноте.
+  looseSurface: AppPalette.darkPaper,
+  looseDay: AppPalette.darkPaperDay,
+  looseInk: AppPalette.onBlack,
 );
 
-/// Блокнот одной светлоты. [colors] — выбор человека для этой темы; лист
-/// бумаги в тёмной теме собирается светлым, но с цветами тёмной.
+/// Блокнот одной светлоты. [colors] — выбор человека для этой темы.
 ThemeData buildNotebookTheme({
   Brightness brightness = Brightness.light,
   AppThemeColors? colors,
@@ -198,8 +208,8 @@ ThemeData buildNotebookTheme({
     panelSurface: paper,
     raisedSurface: raisedPaper,
     nestedSurface: c.nested,
-    // Day cells are loose paper too.
-    calendarTile: AppPalette.paperDay,
+    // Дни календаря — тоже лист на коже, своей темы.
+    calendarTile: c.looseDay,
     weekdaySurface: c.weekday,
     borderStart: c.borderStart,
     borderEnd: c.borderEnd,
@@ -221,8 +231,8 @@ ThemeData buildNotebookTheme({
     paperAsset: c.paperAsset,
     paperGrainScale: c.paperGrainScale,
     leatherAsset: c.leatherAsset,
-    cardSurface: notebookCardSurface,
-    cardInk: notebookCardInk,
+    cardSurface: c.looseSurface,
+    cardInk: c.looseInk,
   );
 
   final base = buildAppTheme(brightness: brightness);

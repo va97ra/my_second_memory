@@ -66,9 +66,17 @@ class FinanceMonthHeader extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
+            // Свёрнутым — три буквы, в шапке места мало; в списке — с
+            // названием: код узнают не все.
+            selectedItemBuilder: (context) => [
+              for (final code in financeCurrencyCodes) Text(code),
+            ],
             items: [
               for (final code in financeCurrencyCodes)
-                DropdownMenuItem(value: code, child: Text(code)),
+                DropdownMenuItem(
+                  value: code,
+                  child: Text(AppStrings.of(context).currencyLabel(code)),
+                ),
             ],
             onChanged: (value) {
               if (value != null) onCurrency(value);

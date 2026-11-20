@@ -37,7 +37,7 @@ class StickerPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     return PaperSheet(
       child: Material(
-        color: notebookCardSurface,
+        color: paperColorOf(context),
         elevation: lifted ? 10 : 3,
         shadowColor: MemoryCardPaper.shadowColor(context),
         surfaceTintColor: Colors.transparent,
@@ -47,7 +47,7 @@ class StickerPaper extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Ink(
-          decoration: MemoryCardPaper.surface(_radius),
+          decoration: MemoryCardPaper.surface(context, _radius),
           child: ColoredBox(
             color: tint ?? Colors.transparent,
             child: Column(

@@ -90,9 +90,12 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
         AppColorRole.weekend ||
         AppColorRole.shortenedDay ||
         AppColorRole.today =>
-          AppPalette.paperDay,
-        _ => AppPalette.paper,
+          paperDay,
+        _ => _dark ? AppPalette.darkPaper : AppPalette.paper,
       };
+
+  /// Бумага дня календаря в этой теме: на ней лежат выходные и смены.
+  Color get paperDay => _dark ? AppPalette.darkPaperDay : AppPalette.paperDay;
 
   /// Выбранный цвет как есть, с прозрачностью.
   Color picked(AppColorRole role) => chosen[role] ?? original(role);
@@ -108,7 +111,7 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
 
   /// Готовый цвет графика: дни смены лежат на бумаге дня, как и выходные.
   Color shift(String id, Color original) =>
-      Color.alphaBlend(pickedShift(id, original), AppPalette.paperDay);
+      Color.alphaBlend(pickedShift(id, original), paperDay);
 
   /// Тот же набор с другим цветом [role]; `null` возвращает исходный.
   AppThemeColors withColor(AppColorRole role, Color? color) {

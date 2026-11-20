@@ -32,7 +32,7 @@ class _ProductionCalendarDialogState
   ProductionPeriod period = ProductionPeriod.month;
   @override
   Widget build(BuildContext context) =>
-      NotebookPaperIsland(child: Builder(builder: _content));
+      Builder(builder: _content);
 
   Widget _content(BuildContext context) {
     final strings = AppStrings.of(context);

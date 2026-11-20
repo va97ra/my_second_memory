@@ -83,11 +83,25 @@ void main() {
     expect(theme.extension<AppThemeColors>(), yellow);
   });
 
-  test('paper inside the dark theme keeps the dark theme colours', () {
-    final blue = dark.withColor(AppColorRole.weekend, AppPalette.indigo);
-    final page = buildNotebookTheme(brightness: Brightness.dark, colors: blue);
-    final paper = loosePaperTheme(page);
-    expect(paper.brightness, Brightness.light);
-    expect(paper.extension<AppThemeColors>(), blue);
+  test('paper in the dark theme is dark, in the light theme light', () {
+    // Белый лист на чёрной коже бил по глазам в темноте (отзыв 19 ноября
+    // 2026): у тёмной темы свой, тёмный лист.
+    final darkTheme = buildNotebookTheme(brightness: Brightness.dark);
+    final lightTheme = buildNotebookTheme();
+
+    expect(
+      darkTheme.extension<NotebookVisuals>()!.cardSurface,
+      AppPalette.darkPaper,
+    );
+    expect(
+      darkTheme.extension<AppSurfacePalette>()!.calendarTile,
+      AppPalette.darkPaperDay,
+    );
+    expect(dark.paperDay, AppPalette.darkPaperDay);
+    expect(
+      lightTheme.extension<NotebookVisuals>()!.cardSurface,
+      AppPalette.paper,
+    );
+    expect(light.paperDay, AppPalette.paperDay);
   });
 }

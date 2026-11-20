@@ -40,8 +40,6 @@ export 'src/themes/app_theme_style.dart';
 export 'src/themes/notebook/notebook_assets.dart';
 export 'src/themes/notebook/notebook_background.dart';
 export 'src/themes/notebook/notebook_leather_surface.dart';
-export 'src/themes/notebook/loose_paper_theme.dart';
-export 'src/themes/notebook/notebook_paper_island.dart';
 export 'src/themes/notebook/notebook_theme.dart';
 export 'src/themes/notebook/notebook_visuals.dart';
 export 'src/themes/paper_sheet.dart';

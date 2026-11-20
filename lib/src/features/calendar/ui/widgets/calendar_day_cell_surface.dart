@@ -101,6 +101,10 @@ class CalendarDayCellSurface {
       ];
     }
     if (NotebookVisuals.maybeOf(context) == null) return null;
+    // У дня чужого месяца бумаги нет — плитка прозрачная, и тень под ней
+    // просвечивала серой заливкой: в тёмной теме такой день выходил светлее
+    // дней своего месяца.
+    if (!isInVisibleMonth) return null;
     return notebookSurfaceShadow(context, NotebookSurfaceDepth.tile);
   }
 

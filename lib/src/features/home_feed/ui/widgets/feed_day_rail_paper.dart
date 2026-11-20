@@ -22,7 +22,7 @@ class FeedDayRailPaper extends StatelessWidget {
     final shadow = MemoryCardPaper.shadowColor(context);
     return PaperSheet(
       child: Material(
-        color: notebookCardSurface,
+        color: paperColorOf(context),
         elevation: elevation,
         shadowColor: shadow,
         surfaceTintColor: Colors.transparent,

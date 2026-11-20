@@ -13,7 +13,10 @@ enum AppThemeStyle {
   static AppThemeStyle? fromStorage(String? value) {
     return switch (value) {
       'notebookLight' || 'notebook' || 'light' => AppThemeStyle.notebookLight,
-      'notebookDark' || 'dark' || 'cosmos' || 'cyberpunk' =>
+      'notebookDark' ||
+      'dark' ||
+      'cosmos' ||
+      'cyberpunk' =>
         AppThemeStyle.notebookDark,
       _ => null,
     };

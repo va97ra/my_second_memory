@@ -47,11 +47,7 @@ class CalendarDayCell extends ConsumerWidget {
     final highlight =
         ref.watch(productionPreferencesProvider.select((s) => s.highlight));
     final todayColor = calendarTodayColor(context);
-    return NotebookPaperIsland(
-      child: Builder(
-        builder: (context) => _buildCell(context, day, highlight, todayColor),
-      ),
-    );
+    return _buildCell(context, day, highlight, todayColor);
   }
 
   Widget _buildCell(

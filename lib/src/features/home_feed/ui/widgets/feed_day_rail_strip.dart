@@ -33,7 +33,7 @@ class FeedDayRailStrip extends StatelessWidget {
       radius: _radius,
       elevation: 8,
       child: Ink(
-        decoration: MemoryCardPaper.surface(_radius),
+        decoration: MemoryCardPaper.surface(context, _radius),
         child: LayoutBuilder(
           builder: (context, constraints) => Stack(
             children: [

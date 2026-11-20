@@ -9,7 +9,7 @@ class ProductionDayStatus extends ConsumerWidget {
   final DateTime date;
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      NotebookPaperIsland(child: Builder(builder: _content));
+      Builder(builder: _content);
 
   Widget _content(BuildContext context) {
     final strings = AppStrings.of(context);

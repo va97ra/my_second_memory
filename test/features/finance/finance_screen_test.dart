@@ -134,7 +134,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('finance_currency')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('USD').last);
+    await tester.tap(find.text('USD — Доллар США').last);
     await tester.pumpAndSettle();
     expect(find.text('40 USD'), findsWidgets);
     expect(find.text('Freelance'), findsOneWidget);

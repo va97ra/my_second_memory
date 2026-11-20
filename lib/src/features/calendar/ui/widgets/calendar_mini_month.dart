@@ -78,29 +78,27 @@ class CalendarMiniMonth extends StatelessWidget {
 
   Widget _days() {
     return RepaintBoundary(
-      child: NotebookPaperIsland(
-        child: Builder(
-          builder: (context) {
-            final theme = Theme.of(context);
-            return CustomPaint(
-              size: Size.infinite,
-              painter: CalendarMiniMonthPainter(
-                month: month,
-                data: data,
-                productionDays: productionDays,
-                highlight: highlight,
-                today: today,
-                colors: theme.colorScheme,
-                palette: AppSurfacePalette.of(context),
-                themeColors: AppThemeColors.of(context),
-                numberStyle: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ) ??
-                    const TextStyle(fontWeight: FontWeight.w800),
-              ),
-            );
-          },
-        ),
+      child: Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          return CustomPaint(
+            size: Size.infinite,
+            painter: CalendarMiniMonthPainter(
+              month: month,
+              data: data,
+              productionDays: productionDays,
+              highlight: highlight,
+              today: today,
+              colors: theme.colorScheme,
+              palette: AppSurfacePalette.of(context),
+              themeColors: AppThemeColors.of(context),
+              numberStyle: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ) ??
+                  const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          );
+        },
       ),
     );
   }

@@ -22,7 +22,7 @@ class DayTimelineCard extends StatelessWidget {
           builder: (context) {
             final colors = Theme.of(context).colorScheme;
             return DecoratedBox(
-              decoration: MemoryCardPaper.surface(_radius).copyWith(
+              decoration: MemoryCardPaper.surface(context, _radius).copyWith(
                 border: Border.all(
                   color: selected ? colors.primary : colors.outlineVariant,
                   width: selected ? 2 : 1,
