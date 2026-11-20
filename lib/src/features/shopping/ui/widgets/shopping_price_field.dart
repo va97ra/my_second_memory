@@ -10,12 +10,16 @@ class ShoppingPriceField extends StatelessWidget {
   const ShoppingPriceField({
     super.key,
     required this.item,
+    required this.currencyMark,
     required this.onChanged,
   });
 
-  static const width = 84.0;
+  static const width = 92.0;
 
   final ShoppingItem item;
+
+  /// Знак валюты после вписанной цены: «89 ₽».
+  final String currencyMark;
   final ValueChanged<ShoppingItem> onChanged;
 
   @override
@@ -35,6 +39,7 @@ class ShoppingPriceField extends StatelessWidget {
         decoration: InputDecoration(
           isDense: true,
           hintText: AppStrings.of(context).shoppingPrice,
+          suffixText: filled ? currencyMark : null,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           enabledBorder: OutlineInputBorder(

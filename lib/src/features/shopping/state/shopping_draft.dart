@@ -14,6 +14,7 @@ List<ShoppingItem> shoppingItemsFrom(
   Iterable<ShoppingInputLine> lines, {
   required ShoppingCatalog catalog,
   required DateTime now,
+  String? section,
 }) {
   var index = 0;
   return [
@@ -24,6 +25,7 @@ List<ShoppingItem> shoppingItemsFrom(
         quantity: line.quantity.isNotEmpty
             ? line.quantity
             : catalog.entryFor(line.name)?.quantity ?? '',
+        section: section ?? catalog.entryFor(line.name)?.section,
         createdAt: now,
       ),
   ];

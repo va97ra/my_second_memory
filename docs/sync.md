@@ -139,7 +139,10 @@ perform pg_advisory_xact_lock(hashtextextended(current_user_id::text, 0));
 
 Вид `shopping_list` требует миграции
 `supabase/migrations/202611200001_sync_shopping.sql`. До неё сервер
-отклоняет первую закупку, а с ней — весь прогон.
+отклоняет первую закупку, а с ней — весь прогон. Применена 20 ноября 2026.
+Её сменила `202611200002_sync_shopping_templates.sql` с видом
+`shopping_hidden_template` — отметкой об убранной заготовке; применена тогда
+же, догонять базу — ею одной.
 
 ## Чего не меняется
 

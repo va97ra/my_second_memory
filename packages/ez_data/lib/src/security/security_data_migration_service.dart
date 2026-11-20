@@ -12,6 +12,7 @@ import '../recurrence/encrypted_recurrence_exception_repository.dart';
 import '../recurrence/recurrence_exception_repository.dart';
 import '../recurrence/recurrence_repository.dart';
 import '../shifts/shift_schedule_list_format.dart';
+import '../shopping/shopping_hidden_template_format.dart';
 import '../shopping/shopping_list_format.dart';
 import '../storage/entity_list_format.dart';
 import '../storage/local_entity_list_store.dart';
@@ -33,6 +34,7 @@ class SecurityDataMigrationSnapshot {
     this.financeEntries,
     this.toolData,
     this.shoppingLists,
+    this.shoppingHiddenTemplates,
   });
 
   final List<MemoryItem>? memoryItems;
@@ -43,6 +45,7 @@ class SecurityDataMigrationSnapshot {
   final List<FinanceEntry>? financeEntries;
   final ToolDataSnapshot? toolData;
   final List<ShoppingList>? shoppingLists;
+  final List<ShoppingHiddenTemplate>? shoppingHiddenTemplates;
 }
 
 class SecurityDataMigrationService {
@@ -93,6 +96,11 @@ class SecurityDataMigrationService {
       ).load(),
       shoppingLists:
           await _underPin(shoppingListFormat, store, backend).loadAll(),
+      shoppingHiddenTemplates: await _underPin(
+        shoppingHiddenTemplateFormat,
+        store,
+        backend,
+      ).loadAll(),
     );
   }
 
@@ -134,6 +142,10 @@ class SecurityDataMigrationService {
       await repositories.encryptList(
         shoppingListFormat,
         snapshot.shoppingLists,
+      );
+      await repositories.encryptList(
+        shoppingHiddenTemplateFormat,
+        snapshot.shoppingHiddenTemplates,
       );
 
       if (snapshot.recurrenceSeries != null) {
@@ -217,6 +229,7 @@ class SecurityDataMigrationService {
       await _decryptList(shiftScheduleListFormat, store, backend);
       await _decryptList(accountListFormat, store, backend);
       await _decryptList(shoppingListFormat, store, backend);
+      await _decryptList(shoppingHiddenTemplateFormat, store, backend);
 
       await plainRecurrence.replaceAll(encryptedSeries);
       await backend?.replaceSecureEntities(

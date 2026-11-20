@@ -22,6 +22,8 @@ final backupServiceProvider = Provider<BackupService>((ref) {
     financeRepository: ref.watch(financeRepositoryProvider),
     toolDataRepository: ref.watch(toolDataRepositoryProvider),
     shoppingListRepository: ref.watch(shoppingListRepositoryProvider),
+    shoppingHiddenTemplateRepository:
+        ref.watch(shoppingHiddenTemplateRepositoryProvider),
   );
 });
 
@@ -40,4 +42,5 @@ void reloadRestoredData(WidgetRef ref) {
   ref.invalidate(financeControllerProvider);
   ref.invalidate(toolDataControllerProvider);
   ref.invalidate(shoppingListsControllerProvider);
+  ref.invalidate(shoppingHiddenTemplatesControllerProvider);
 }

@@ -7,16 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../../finance/finance.dart';
 import '../state/shopping_draft.dart';
+import '../state/shopping_hidden_templates_controller.dart';
 import '../state/shopping_lists_controller.dart';
 import '../state/shopping_selectors.dart';
 import 'shopping_editor_actions.dart';
 import 'shopping_plan_text.dart';
-import 'widgets/shopping_add_field.dart';
-import 'widgets/shopping_bound_field.dart';
-import 'widgets/shopping_catalog_list.dart';
+import 'widgets/shopping_add_panel.dart';
+import 'widgets/shopping_catalog_sections.dart';
+import 'widgets/shopping_editor_menu.dart';
 import 'widgets/shopping_footer.dart';
 import 'widgets/shopping_item_row.dart';
 import 'widgets/shopping_plan_bar.dart';
+import 'widgets/shopping_total_card.dart';
 
 /// Карточка закупки: когда, что купить, за сколько купил.
 ///
@@ -48,101 +50,104 @@ class _ShoppingEditorScreenState extends ConsumerState<ShoppingEditorScreen> {
     final stored = ref.watch(shoppingListByIdProvider(_id));
     final list = stored ?? _blank;
     final catalog = ref.watch(shoppingCatalogProvider);
+    final hidden = ref.watch(shoppingHiddenTemplateKeysProvider);
     final currency = ref.watch(financeCurrencyProvider);
     final inList = shoppingNamesIn(list);
     final starter = [
       for (final section in strings.shoppingStarterCatalog) ...section.items,
     ];
 
+    final mark = currencyMark(list.currencyCode ?? currency);
     return Scaffold(
       body: WarmGradientBackground(
         child: Column(
           children: [
             MainPageHeader(
-              title: stored == null
-                  ? strings.addShopping
-                  : shoppingTitle(strings, list),
+              center: NotebookHeaderTitle(
+                title: Text(
+                  stored == null
+                      ? strings.addShopping
+                      : shoppingTitle(strings, list),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                details: stored == null
+                    ? null
+                    : Text(
+                        strings.shoppingSaved,
+                        style: TextStyle(
+                          color: AppPalette.success,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
               backLocation: '/shopping',
               trailing: [
                 if (stored != null)
-                  IconButton(
-                    key: const ValueKey('shopping_delete'),
-                    tooltip: strings.delete,
-                    onPressed: _actions.delete,
-                    icon: const Icon(Icons.delete_rounded, size: 22),
-                    style: notebookIconButtonStyle(),
+                  ShoppingEditorMenu(
+                    onRename: _actions.rename,
+                    onDelete: _actions.delete,
                   ),
               ],
             ),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                // Закупка — на карточке страницы, как финансы: в тёмной теме
-                // она тёмная, в светлой светлая (решение владельца 20 ноября
-                // 2026). Бумага с линейкой — для текста, а здесь отмечают.
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
-                    children: [
-                      ShoppingPlanBar(list: list, onChanged: _actions.save),
-                      const SizedBox(height: 8),
-                      ShoppingBoundField(
-                        key: const ValueKey('shopping_title'),
-                        value: list.title,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          hintText: strings.shoppingTitleHint,
-                        ),
-                        onChanged: (title) =>
-                            _actions.save(_list.copyWith(title: title)),
-                      ),
-                      const SizedBox(height: 10),
-                      ShoppingAddField(
-                        suggest: (query) => catalog.suggest(
-                          query,
-                          starter: starter,
-                          excluding: inList,
-                        ),
-                        onAdd: _actions.addTyped,
-                      ),
-                      const SizedBox(height: 6),
-                      for (final item in list.items)
-                        ShoppingItemRow(
-                          key: ValueKey(item.id),
-                          item: item,
-                          onChanged: (edited) =>
-                              _actions.save(_list.withItem(edited)),
-                          onRemove: () =>
-                              _actions.save(_list.withoutItem(item.id)),
-                          onEdit: () => _actions.editItem(item),
-                        ),
-                      if (!list.isConfirmed)
-                        ShoppingCatalogList(
-                          sections: shoppingCatalogSections(
-                            strings,
-                            frequent: [
-                              for (final entry in catalog.frequent(
-                                since: DateTime.now()
-                                    .subtract(const Duration(days: 60)),
-                                excluding: inList,
-                              ))
-                                entry.name,
-                            ],
-                            inList: (name) =>
-                                inList.contains(shoppingNameKey(name)),
-                          ),
-                          onPick: _actions.addTyped,
-                        ),
-                    ],
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                children: [
+                  ShoppingPlanBar(list: list, onChanged: _actions.save),
+                  const SizedBox(height: 10),
+                  ShoppingAddPanel(
+                    sections: shoppingCatalogSections(
+                      strings,
+                      catalog: catalog,
+                      now: DateTime.now(),
+                      hidden: hidden,
+                    ),
+                    isChecked: (name) => inList.contains(shoppingNameKey(name)),
+                    onToggle: _actions.toggleNamed,
+                    suggest: (query) => catalog.suggest(
+                      query,
+                      starter: starter,
+                      excluding: {...inList, ...hidden},
+                    ),
+                    onAdd: _actions.addTyped,
+                    onRemoveTemplate: _actions.removeTemplate,
                   ),
-                ),
+                  if (list.items.isNotEmpty) ...[
+                    // Закупка — на карточках страницы, как финансы: в тёмной
+                    // теме они тёмные, в светлой светлые.
+                    Card(
+                      margin: const EdgeInsets.only(top: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 6,
+                        ),
+                        child: Column(
+                          children: [
+                            for (final item in list.items)
+                              ShoppingItemRow(
+                                key: ValueKey(item.id),
+                                item: item,
+                                currencyMark: mark,
+                                onChanged: (edited) =>
+                                    _actions.save(_list.withItem(edited)),
+                                onRemove: () =>
+                                    _actions.save(_list.withoutItem(item.id)),
+                                onEdit: () => _actions.editItem(item),
+                                removeTooltip: strings.shoppingRemoveItem,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    ShoppingTotalCard(list: list, currencyCode: currency),
+                  ],
+                ],
               ),
             ),
             ShoppingFooter(
               list: list,
-              currencyCode: currency,
               onConfirm: _actions.confirm,
               onReopen: _actions.reopen,
             ),

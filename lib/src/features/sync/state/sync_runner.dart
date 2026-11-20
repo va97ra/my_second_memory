@@ -40,6 +40,7 @@ class SyncRunner {
     final financeEntries = await data.readFinanceEntries();
     final toolCalculations = await data.readToolCalculations();
     final shoppingLists = await data.readShoppingLists();
+    final hiddenTemplates = await data.readShoppingHiddenTemplates();
 
     return AppSyncEngine(
       remote: remote,
@@ -80,6 +81,9 @@ class SyncRunner {
       shoppingLists: shoppingLists,
       replaceShoppingLists: (items) =>
           data.mergeShoppingLists(items, shoppingLists),
+      shoppingHiddenTemplates: hiddenTemplates,
+      replaceShoppingHiddenTemplates: (items) =>
+          data.mergeShoppingHiddenTemplates(items, hiddenTemplates),
     );
   }
 }

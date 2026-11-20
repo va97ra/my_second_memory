@@ -19,6 +19,8 @@ extension ShoppingStrings on AppStrings {
   String get shoppingTitleHint =>
       isRu ? 'Название, если нужно' : 'Name, if needed';
   String get shoppingAddHint => isRu ? 'Добавить…' : 'Add…';
+  String get shoppingPickSection => isRu ? 'Раздел' : 'Section';
+  String get shoppingManualHint => isRu ? 'Вписать своё…' : 'Type your own…';
   String shoppingAddNamed(String name) =>
       isRu ? 'Добавить «$name»' : 'Add “$name”';
   String get shoppingPrice => isRu ? 'цена' : 'price';
@@ -42,6 +44,13 @@ extension ShoppingStrings on AppStrings {
       ? 'Подтверждено · сумма в расходах'
       : 'Confirmed · total is in expenses';
   String get shoppingReopen => isRu ? 'Вернуть в работу' : 'Reopen';
+  String shoppingRemoveTemplateQuestion(String name) =>
+      isRu ? 'Убрать «$name» из заготовок?' : 'Remove “$name” from presets?';
+  String get shoppingRemoveTemplateNote => isRu
+      ? 'Пропадёт из разделов на всех устройствах. Впишешь руками — вернётся.'
+      : 'It disappears from sections on every device. Type it again to bring it back.';
+  String get shoppingRename => isRu ? 'Переименовать' : 'Rename';
+  String get shoppingSaved => isRu ? 'Сохранено' : 'Saved';
   String get shoppingRemoveItem => isRu ? 'Убрать из списка' : 'Remove';
   String get deleteShoppingQuestion =>
       isRu ? 'Удалить закупку?' : 'Delete this shopping trip?';
@@ -51,12 +60,13 @@ extension ShoppingStrings on AppStrings {
 
   /// Стартовый набор каталога: чтобы в первый день было из чего выбирать.
   /// Всё, что человек купит сам, добавляется к нему из закупок.
-  List<({String title, List<String> items})> get shoppingStarterCatalog =>
-      isRu ? _ruCatalog : _enCatalog;
+  List<({String id, String title, List<String> items})>
+      get shoppingStarterCatalog => isRu ? _ruCatalog : _enCatalog;
 }
 
 const _ruCatalog = [
   (
+    id: 'dairy',
     title: 'Молочное',
     items: [
       'Молоко',
@@ -70,6 +80,7 @@ const _ruCatalog = [
     ],
   ),
   (
+    id: 'bread',
     title: 'Хлеб и крупы',
     items: [
       'Хлеб',
@@ -84,6 +95,7 @@ const _ruCatalog = [
     ],
   ),
   (
+    id: 'produce',
     title: 'Овощи и фрукты',
     items: [
       'Картофель',
@@ -99,6 +111,7 @@ const _ruCatalog = [
     ],
   ),
   (
+    id: 'meat',
     title: 'Мясо и рыба',
     items: [
       'Курица',
@@ -111,6 +124,7 @@ const _ruCatalog = [
     ],
   ),
   (
+    id: 'pantry',
     title: 'Бакалея и напитки',
     items: [
       'Масло подсолнечное',
@@ -124,24 +138,41 @@ const _ruCatalog = [
     ],
   ),
   (
+    id: 'hygiene',
+    title: 'Гигиена и косметика',
+    items: [
+      'Шампунь',
+      'Гель для душа',
+      'Мыло',
+      'Зубная паста',
+      'Зубная щётка',
+      'Дезодорант',
+      'Крем для рук',
+      'Станки для бритья',
+      'Ватные диски',
+      'Прокладки',
+    ],
+  ),
+  (
+    id: 'household',
     title: 'Бытовое',
     items: [
       'Туалетная бумага',
       'Бумажные полотенца',
       'Средство для посуды',
       'Порошок',
-      'Мыло',
-      'Шампунь',
-      'Зубная паста',
       'Губки',
       'Пакеты для мусора',
       'Батарейки',
+      'Лампочки',
     ],
   ),
+  (id: 'other', title: 'Другое', items: <String>[]),
 ];
 
 const _enCatalog = [
   (
+    id: 'dairy',
     title: 'Dairy',
     items: [
       'Milk',
@@ -155,6 +186,7 @@ const _enCatalog = [
     ],
   ),
   (
+    id: 'bread',
     title: 'Bread and grains',
     items: [
       'Bread',
@@ -168,6 +200,7 @@ const _enCatalog = [
     ],
   ),
   (
+    id: 'produce',
     title: 'Fruit and vegetables',
     items: [
       'Potatoes',
@@ -183,10 +216,12 @@ const _enCatalog = [
     ],
   ),
   (
+    id: 'meat',
     title: 'Meat and fish',
     items: ['Chicken', 'Minced meat', 'Beef', 'Pork', 'Sausage', 'Fish'],
   ),
   (
+    id: 'pantry',
     title: 'Pantry and drinks',
     items: [
       'Sunflower oil',
@@ -200,18 +235,34 @@ const _enCatalog = [
     ],
   ),
   (
+    id: 'hygiene',
+    title: 'Hygiene and cosmetics',
+    items: [
+      'Shampoo',
+      'Shower gel',
+      'Soap',
+      'Toothpaste',
+      'Toothbrush',
+      'Deodorant',
+      'Hand cream',
+      'Razors',
+      'Cotton pads',
+      'Pads',
+    ],
+  ),
+  (
+    id: 'household',
     title: 'Household',
     items: [
       'Toilet paper',
       'Paper towels',
       'Dish soap',
       'Laundry powder',
-      'Soap',
-      'Shampoo',
-      'Toothpaste',
       'Sponges',
       'Bin bags',
-      'Batteries'
+      'Batteries',
+      'Light bulbs',
     ],
   ),
+  (id: 'other', title: 'Other', items: <String>[]),
 ];

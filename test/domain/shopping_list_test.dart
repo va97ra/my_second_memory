@@ -120,4 +120,27 @@ void main() {
       ['Молоко 3,2%'],
     );
   });
+
+  test('a good typed in by hand lands in the section it was given', () {
+    final catalog = ShoppingCatalog.fromHistory([
+      ShoppingList(
+        id: 'own',
+        items: [
+          ShoppingItem(
+            id: 'ryazhenka',
+            name: 'Ряженка',
+            section: 'dairy',
+            createdAt: _day,
+          ),
+          _item('Без раздела'),
+        ],
+        createdAt: _day,
+        updatedAt: _day,
+      ),
+    ]);
+
+    expect(catalog.namesIn('dairy'), ['Ряженка']);
+    expect(catalog.entryFor('ряженка')!.section, 'dairy');
+    expect(catalog.namesIn('bread'), isEmpty);
+  });
 }

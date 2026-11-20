@@ -12,6 +12,7 @@ import '../memory/memory_repository.dart';
 import '../recurrence/recurrence_repository.dart';
 import '../recurrence/recurrence_exception_repository.dart';
 import '../shifts/shift_schedule_repository.dart';
+import '../shopping/shopping_hidden_template_repository.dart';
 import '../shopping/shopping_list_repository.dart';
 import '../tools/tool_data_repository.dart';
 import 'backup_media_file.dart';
@@ -30,6 +31,7 @@ class BackupService {
     this.financeRepository,
     this.toolDataRepository,
     this.shoppingListRepository,
+    this.shoppingHiddenTemplateRepository,
   });
 
   static const format = 'ezhednevnik_v2_backup';
@@ -47,6 +49,7 @@ class BackupService {
   final FinanceRepository? financeRepository;
   final ToolDataRepository? toolDataRepository;
   final ShoppingListRepository? shoppingListRepository;
+  final ShoppingHiddenTemplateRepository? shoppingHiddenTemplateRepository;
 
   Future<String> createBackupJson() async {
     final memoryItems = await memoryRepository.loadAll();
@@ -59,6 +62,8 @@ class BackupService {
     final toolData =
         await toolDataRepository?.load() ?? const ToolDataSnapshot();
     final shoppingLists = await shoppingListRepository?.loadLists() ?? const [];
+    final hiddenTemplates =
+        await shoppingHiddenTemplateRepository?.loadHidden() ?? const [];
     final mediaFiles = await collectBackupMedia(mediaReferencesOf(
       items: memoryItems,
       series: recurrenceSeries,
@@ -79,6 +84,9 @@ class BackupService {
       'financeEntries': financeEntries.map((item) => item.toJson()).toList(),
       'toolData': toolData.toJson(),
       'shoppingLists': [for (final list in shoppingLists) list.toJson()],
+      'shoppingHiddenTemplates': [
+        for (final template in hiddenTemplates) template.toJson(),
+      ],
       'mediaFiles': mediaFiles,
     });
   }
@@ -130,6 +138,8 @@ class BackupService {
       financeEntries: await financeRepository?.loadAll() ?? const [],
       toolData: await toolDataRepository?.load() ?? const ToolDataSnapshot(),
       shoppingLists: await shoppingListRepository?.loadLists() ?? const [],
+      shoppingHiddenTemplates:
+          await shoppingHiddenTemplateRepository?.loadHidden() ?? const [],
       temporaryRoot: temporaryRoot,
     );
   }
@@ -195,6 +205,8 @@ class BackupService {
       financeEntries: await financeRepository?.loadAll() ?? const [],
       toolData: await toolDataRepository?.load() ?? const ToolDataSnapshot(),
       shoppingLists: await shoppingListRepository?.loadLists() ?? const [],
+      shoppingHiddenTemplates:
+          await shoppingHiddenTemplateRepository?.loadHidden() ?? const [],
     );
   }
 
@@ -226,6 +238,8 @@ class BackupService {
     await financeRepository?.replaceAll(data.financeEntries);
     await toolDataRepository?.replaceAll(data.toolData);
     await shoppingListRepository?.saveLists(data.shoppingLists);
+    await shoppingHiddenTemplateRepository
+        ?.saveHidden(data.shoppingHiddenTemplates);
   }
 
   bool _sameData(BackupRestoreData first, BackupRestoreData second) {
@@ -258,6 +272,10 @@ class BackupService {
         _sameJsonList(
           first.shoppingLists.map((list) => list.toJson()),
           second.shoppingLists.map((list) => list.toJson()),
+        ) &&
+        _sameJsonList(
+          first.shoppingHiddenTemplates.map((item) => item.toJson()),
+          second.shoppingHiddenTemplates.map((item) => item.toJson()),
         );
   }
 
@@ -421,6 +439,8 @@ class BackupService {
       financeEntries: financeEntries,
       toolData: toolData,
       shoppingLists: _shoppingLists(manifest['shoppingLists']),
+      shoppingHiddenTemplates:
+          _hiddenTemplates(manifest['shoppingHiddenTemplates']),
       media: media,
     );
   }
@@ -478,6 +498,8 @@ class BackupService {
       financeEntries: financeEntries,
       toolData: toolData,
       shoppingLists: _shoppingLists(decoded['shoppingLists']),
+      shoppingHiddenTemplates:
+          _hiddenTemplates(decoded['shoppingHiddenTemplates']),
       media: readJsonBackupMedia(
         decoded['mediaFiles'] as List<dynamic>? ?? const [],
       ),
@@ -550,6 +572,7 @@ class BackupRestoreData {
     this.financeEntries = const [],
     this.toolData = const ToolDataSnapshot(),
     this.shoppingLists = const [],
+    this.shoppingHiddenTemplates = const [],
     this.media = const [],
   });
 
@@ -564,6 +587,9 @@ class BackupRestoreData {
   /// Закупки. Копия, снятая до них, их не содержит — тогда список пуст.
   final List<ShoppingList> shoppingLists;
 
+  /// Убранные заготовки; в копиях до них — пусто.
+  final List<ShoppingHiddenTemplate> shoppingHiddenTemplates;
+
   /// Вложения копии. На диск ложатся только в [BackupService.restore].
   final List<BackupMediaFile> media;
 }
@@ -571,4 +597,11 @@ class BackupRestoreData {
 List<ShoppingList> _shoppingLists(Object? raw) => [
       for (final entry in raw as List<dynamic>? ?? const [])
         ShoppingList.fromJson(Map<String, Object?>.from(entry as Map)),
+    ];
+
+List<ShoppingHiddenTemplate> _hiddenTemplates(Object? raw) => [
+      for (final entry in raw as List<dynamic>? ?? const [])
+        ShoppingHiddenTemplate.fromJson(
+          Map<String, Object?>.from(entry as Map),
+        ),
     ];

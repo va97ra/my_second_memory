@@ -6,7 +6,8 @@ enum SyncEntityKind {
   recurrenceException('recurrence_exception'),
   financeEntry('finance_entry'),
   toolCalculation('tool_calculation'),
-  shoppingList('shopping_list');
+  shoppingList('shopping_list'),
+  shoppingHiddenTemplate('shopping_hidden_template');
 
   const SyncEntityKind(this.storageName);
 

@@ -52,6 +52,7 @@ export 'src/shifts/local_shift_schedule_repository.dart';
 export 'src/shifts/shift_schedule_repository.dart';
 export 'src/shopping/encrypted_shopping_list_repository.dart';
 export 'src/shopping/local_shopping_list_repository.dart';
+export 'src/shopping/shopping_hidden_template_repository.dart';
 export 'src/shopping/shopping_list_repository.dart';
 export 'src/storage/local_storage_scope.dart';
 export 'src/storage/local_storage_scope_factory.dart';

@@ -8,6 +8,7 @@ class ShoppingCatalogEntry {
     required this.price,
     required this.boughtCount,
     required this.lastUsed,
+    this.section,
   });
 
   final String name;
@@ -17,6 +18,9 @@ class ShoppingCatalogEntry {
   /// Сколько раз его купили.
   final int boughtCount;
   final DateTime lastUsed;
+
+  /// Раздел, к которому товар относили в последний раз.
+  final String? section;
 }
 
 /// Ключ товара: одно и то же название, набранное с другой буквы или с
@@ -45,6 +49,7 @@ class ShoppingCatalog {
           price: item.price ?? previous?.price,
           boughtCount: (previous?.boughtCount ?? 0) + (item.bought ? 1 : 0),
           lastUsed: list.updatedAt,
+          section: item.section ?? previous?.section,
         );
       }
     }
@@ -55,6 +60,12 @@ class ShoppingCatalog {
 
   ShoppingCatalogEntry? entryFor(String name) =>
       _entries[shoppingNameKey(name)];
+
+  /// Своё из раздела [section]: то, что человек сам отнёс к нему.
+  List<String> namesIn(String section) => [
+        for (final entry in _entries.values)
+          if (entry.section == section) entry.name,
+      ]..sort((a, b) => shoppingNameKey(a).compareTo(shoppingNameKey(b)));
 
   /// Самое частое из купленного с [since], без того, что уже в списке.
   List<ShoppingCatalogEntry> frequent({

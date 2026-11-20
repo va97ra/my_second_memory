@@ -20,6 +20,8 @@ void reloadProtectedData(WidgetRef ref) {
   ref.invalidate(accountsControllerProvider);
   ref.invalidate(shoppingListRepositoryProvider);
   ref.invalidate(shoppingListsControllerProvider);
+  ref.invalidate(shoppingHiddenTemplateRepositoryProvider);
+  ref.invalidate(shoppingHiddenTemplatesControllerProvider);
   ref.invalidate(recurrenceRepositoryProvider);
   ref.invalidate(recurrenceExceptionRepositoryProvider);
   ref.invalidate(recurrenceExceptionControllerProvider);

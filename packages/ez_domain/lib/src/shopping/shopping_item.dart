@@ -12,6 +12,7 @@ class ShoppingItem {
     String quantity = '',
     String? price,
     this.bought = false,
+    this.section,
     required this.createdAt,
   })  : id = id.trim(),
         name = name.trim(),
@@ -32,6 +33,11 @@ class ShoppingItem {
   /// Цена строкой без хвостовых нулей ([normalizedMoneyAmount]) или `null`.
   final String? price;
   final bool bought;
+
+  /// Раздел заготовок, к которому товар отнесли: «dairy», «bread»… По нему
+  /// своё, вписанное руками, встаёт в нужный раздел в следующий раз. `null` —
+  /// раздел не выбран.
+  final String? section;
   final DateTime createdAt;
 
   ShoppingItem copyWith({
@@ -47,6 +53,7 @@ class ShoppingItem {
       quantity: quantity ?? this.quantity,
       price: clearPrice ? null : price ?? this.price,
       bought: bought ?? this.bought,
+      section: section,
       createdAt: createdAt,
     );
   }
@@ -57,6 +64,7 @@ class ShoppingItem {
         'quantity': quantity,
         'price': price,
         'bought': bought,
+        'section': section,
         'createdAt': createdAt.toUtc().toIso8601String(),
       };
 
@@ -67,6 +75,7 @@ class ShoppingItem {
       quantity: json['quantity'] as String? ?? '',
       price: json['price'] as String?,
       bought: json['bought'] as bool? ?? false,
+      section: json['section'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
     );
   }

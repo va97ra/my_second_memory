@@ -38,6 +38,10 @@ class ShoppingPlanButton<T> extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
+            // Подложка та же, что у карточек темы: на коже без неё рамка
+            // читалась дырой в странице.
+            color: Theme.of(context).cardTheme.color ??
+                Theme.of(context).cardColor,
             border: Border.all(color: colors.primary.withValues(alpha: 0.6)),
           ),
           child: Row(

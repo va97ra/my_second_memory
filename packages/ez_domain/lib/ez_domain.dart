@@ -40,6 +40,7 @@ export 'src/recurrence/recurrence_series.dart';
 export 'src/recurrence/recurrence_split.dart';
 export 'src/shopping/shopping_catalog.dart';
 export 'src/shopping/shopping_expense.dart';
+export 'src/shopping/shopping_hidden_template.dart';
 export 'src/shopping/shopping_input.dart';
 export 'src/shopping/shopping_item.dart';
 export 'src/shopping/shopping_list.dart';

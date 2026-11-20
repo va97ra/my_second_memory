@@ -46,6 +46,9 @@ class AppSyncEngine {
     Future<void> Function(List<SavedToolCalculation>)? replaceToolCalculations,
     List<ShoppingList> shoppingLists = const [],
     Future<void> Function(List<ShoppingList>)? replaceShoppingLists,
+    List<ShoppingHiddenTemplate> shoppingHiddenTemplates = const [],
+    Future<void> Function(List<ShoppingHiddenTemplate>)?
+        replaceShoppingHiddenTemplates,
   }) async {
     final cloud = snapshot ?? CloudSnapshot();
     final remoteEntities = await cloud.refresh(remote);
@@ -243,6 +246,23 @@ class AppSyncEngine {
       remoteEntities: remoteEntities,
       replaceLocal: replaceShoppingLists ?? (_) async {},
     );
+    final hiddenTemplatesOutcome =
+        await EncryptedEntitySyncEngine<ShoppingHiddenTemplate>(
+      remote: remote,
+      cipher: cipher,
+      tombstones: tombstones,
+      kind: SyncEntityKind.shoppingHiddenTemplate,
+      idOf: (template) => template.id,
+      updatedAtOf: (template) => template.updatedAt,
+      toJson: (template) => template.toJson(),
+      fromJson: ShoppingHiddenTemplate.fromJson,
+      withCanonicalUpdatedAt: (template, updatedAt) =>
+          template.copyWith(updatedAt: updatedAt),
+    ).merge(
+      localItems: shoppingHiddenTemplates,
+      remoteEntities: remoteEntities,
+      replaceLocal: replaceShoppingHiddenTemplates ?? (_) async {},
+    );
     await _upload(cloud, [
       ...memoryOutcome.changesToUpload,
       ...shiftsOutcome.changesToUpload,
@@ -252,6 +272,7 @@ class AppSyncEngine {
       ...financeOutcome.changesToUpload,
       ...toolCalculationsOutcome.changesToUpload,
       ...shoppingOutcome.changesToUpload,
+      ...hiddenTemplatesOutcome.changesToUpload,
     ]);
     // Вложения идут после записей: пока запись не слита, неизвестно, какие
     // файлы ей нужны и какие в облаке уже ничьи. Хозяева файлов — не только
@@ -296,6 +317,7 @@ class AppSyncEngine {
       financeOutcome.result,
       toolCalculationsOutcome.result,
       shoppingOutcome.result,
+      hiddenTemplatesOutcome.result,
     ]);
   }
 

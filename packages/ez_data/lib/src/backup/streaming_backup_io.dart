@@ -24,6 +24,7 @@ Future<String?> createStreamingBackup({
   required List<FinanceEntry> financeEntries,
   required ToolDataSnapshot toolData,
   List<ShoppingList> shoppingLists = const [],
+  List<ShoppingHiddenTemplate> shoppingHiddenTemplates = const [],
   String? temporaryRoot,
 }) async {
   final temp = temporaryRoot == null
@@ -76,6 +77,9 @@ Future<String?> createStreamingBackup({
     'financeEntries': financeEntries.map((item) => item.toJson()).toList(),
     'toolData': toolData.toJson(),
     'shoppingLists': [for (final list in shoppingLists) list.toJson()],
+    'shoppingHiddenTemplates': [
+      for (final template in shoppingHiddenTemplates) template.toJson(),
+    ],
     'mediaEntries': mediaEntries,
   }));
   final payloadNonce = _randomBytes(12);

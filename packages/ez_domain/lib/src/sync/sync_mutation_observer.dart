@@ -16,6 +16,8 @@ abstract interface class SyncMutationObserver {
   Future<void> toolCalculationDeleted(String id, DateTime deletedAt);
   void shoppingListsChanged();
   Future<void> shoppingListDeleted(String id, DateTime deletedAt);
+  void shoppingHiddenTemplatesChanged();
+  Future<void> shoppingHiddenTemplateDeleted(String id, DateTime deletedAt);
 }
 
 class NoopSyncMutationObserver implements SyncMutationObserver {
@@ -74,4 +76,13 @@ class NoopSyncMutationObserver implements SyncMutationObserver {
 
   @override
   Future<void> shoppingListDeleted(String id, DateTime deletedAt) async {}
+
+  @override
+  void shoppingHiddenTemplatesChanged() {}
+
+  @override
+  Future<void> shoppingHiddenTemplateDeleted(
+    String id,
+    DateTime deletedAt,
+  ) async {}
 }

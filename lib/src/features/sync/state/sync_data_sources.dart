@@ -42,6 +42,12 @@ class SyncDataSources {
     Future<List<ShoppingList>> Function()? readShoppingLists,
     Future<void> Function(List<ShoppingList>, List<ShoppingList>)?
         mergeShoppingLists,
+    Future<List<ShoppingHiddenTemplate>> Function()?
+        readShoppingHiddenTemplates,
+    Future<void> Function(
+      List<ShoppingHiddenTemplate>,
+      List<ShoppingHiddenTemplate>,
+    )? mergeShoppingHiddenTemplates,
   })  :
         // Слияние знает, с чем сравнивать, а замена — нет. Там, где слияния не
         // дали, приходящее просто заменяет то, что лежало.
@@ -74,7 +80,11 @@ class SyncDataSources {
             ((items, _) =>
                 (replaceToolCalculations ?? _ignoreToolCalculations)(items)),
         readShoppingLists = readShoppingLists ?? _noShoppingLists,
-        mergeShoppingLists = mergeShoppingLists ?? _ignoreShoppingLists;
+        mergeShoppingLists = mergeShoppingLists ?? _ignoreShoppingLists,
+        readShoppingHiddenTemplates =
+            readShoppingHiddenTemplates ?? _noHiddenTemplates,
+        mergeShoppingHiddenTemplates =
+            mergeShoppingHiddenTemplates ?? _ignoreHiddenTemplates;
 
   final Future<List<MemoryItem>> Function() readMemoryItems;
   final Future<void> Function(List<MemoryItem>, List<MemoryItem>)
@@ -105,6 +115,12 @@ class SyncDataSources {
   final Future<List<ShoppingList>> Function() readShoppingLists;
   final Future<void> Function(List<ShoppingList>, List<ShoppingList>)
       mergeShoppingLists;
+  final Future<List<ShoppingHiddenTemplate>> Function()
+      readShoppingHiddenTemplates;
+  final Future<void> Function(
+    List<ShoppingHiddenTemplate>,
+    List<ShoppingHiddenTemplate>,
+  ) mergeShoppingHiddenTemplates;
 }
 
 Future<List<ShiftSchedule>> _noShiftSchedules() async => const [];
@@ -139,4 +155,11 @@ Future<List<ShoppingList>> _noShoppingLists() async => const [];
 Future<void> _ignoreShoppingLists(
   List<ShoppingList> _,
   List<ShoppingList> __,
+) async {}
+
+Future<List<ShoppingHiddenTemplate>> _noHiddenTemplates() async => const [];
+
+Future<void> _ignoreHiddenTemplates(
+  List<ShoppingHiddenTemplate> _,
+  List<ShoppingHiddenTemplate> __,
 ) async {}

@@ -12,6 +12,7 @@ Future<String?> createStreamingBackup({
   required List<FinanceEntry> financeEntries,
   required ToolDataSnapshot toolData,
   List<ShoppingList> shoppingLists = const [],
+  List<ShoppingHiddenTemplate> shoppingHiddenTemplates = const [],
   String? temporaryRoot,
 }) async =>
     null;

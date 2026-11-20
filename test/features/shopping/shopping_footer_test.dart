@@ -24,7 +24,6 @@ Widget _footer(ShoppingList list) => MaterialApp(
       home: Scaffold(
         body: ShoppingFooter(
           list: list,
-          currencyCode: 'RUB',
           onConfirm: () {},
           onReopen: () {},
         ),

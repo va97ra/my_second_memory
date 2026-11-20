@@ -125,6 +125,13 @@ final syncDataSourcesProvider = Provider<SyncDataSources>((ref) {
     mergeShoppingLists: (lists, baseline) => ref
         .read(shoppingListsControllerProvider.notifier)
         .replaceAllFromSync(lists, baseline: baseline),
+    readShoppingHiddenTemplates: () async {
+      await ref.read(shoppingHiddenTemplatesControllerProvider.notifier).load();
+      return ref.read(shoppingHiddenTemplatesControllerProvider);
+    },
+    mergeShoppingHiddenTemplates: (templates, baseline) => ref
+        .read(shoppingHiddenTemplatesControllerProvider.notifier)
+        .replaceAllFromSync(templates, baseline: baseline),
   );
 });
 
@@ -249,6 +256,20 @@ class _RiverpodSyncMutationObserver implements SyncMutationObserver {
   Future<void> shoppingListDeleted(String id, DateTime deletedAt) {
     return ref.read(syncControllerProvider.notifier).recordDeletion(
           SyncEntityKind.shoppingList,
+          id,
+          deletedAt,
+        );
+  }
+
+  @override
+  void shoppingHiddenTemplatesChanged() {
+    ref.read(syncControllerProvider.notifier).schedule();
+  }
+
+  @override
+  Future<void> shoppingHiddenTemplateDeleted(String id, DateTime deletedAt) {
+    return ref.read(syncControllerProvider.notifier).recordDeletion(
+          SyncEntityKind.shoppingHiddenTemplate,
           id,
           deletedAt,
         );
