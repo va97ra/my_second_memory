@@ -2,20 +2,19 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/ui/memory_card/memory_card_paper.dart';
-import 'day_timeline_card_body.dart';
-import 'day_timeline_geometry.dart';
 
+/// Бумага таблички на шкале; что на ней написано, решает [child].
 class DayTimelineCard extends StatelessWidget {
   const DayTimelineCard({
     super.key,
-    required this.block,
     required this.selected,
+    required this.child,
   });
 
   static final _radius = BorderRadius.circular(8);
 
-  final DayTimelineBlock block;
   final bool selected;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => PaperSheet(
@@ -35,7 +34,7 @@ class DayTimelineCard extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(7),
-                child: DayTimelineCardBody(block: block),
+                child: child,
               ),
             );
           },

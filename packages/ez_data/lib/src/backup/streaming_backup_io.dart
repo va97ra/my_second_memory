@@ -23,6 +23,7 @@ Future<String?> createStreamingBackup({
   required List<RecurrenceOccurrenceException> recurrenceExceptions,
   required List<FinanceEntry> financeEntries,
   required ToolDataSnapshot toolData,
+  List<ShoppingList> shoppingLists = const [],
   String? temporaryRoot,
 }) async {
   final temp = temporaryRoot == null
@@ -74,6 +75,7 @@ Future<String?> createStreamingBackup({
         recurrenceExceptions.map((item) => item.toJson()).toList(),
     'financeEntries': financeEntries.map((item) => item.toJson()).toList(),
     'toolData': toolData.toJson(),
+    'shoppingLists': [for (final list in shoppingLists) list.toJson()],
     'mediaEntries': mediaEntries,
   }));
   final payloadNonce = _randomBytes(12);

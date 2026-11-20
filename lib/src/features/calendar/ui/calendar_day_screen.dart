@@ -8,8 +8,10 @@ import 'package:intl/intl.dart';
 import '../../../navigation/page_turn_navigation.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../../memory_items/memory_items.dart';
+import '../../shopping/shopping.dart';
 import '../state/holiday_providers.dart';
 import 'widgets/day_records_list.dart';
+import 'widgets/day_shopping_strip.dart';
 import 'widgets/day_timeline.dart';
 import 'widgets/holiday_summary_card.dart';
 import 'widgets/production_day_status.dart';
@@ -32,6 +34,11 @@ class CalendarDayScreen extends ConsumerWidget {
         items.where((item) => item.timeMinutes != null).toList(growable: false);
     final untimed =
         items.where((item) => item.timeMinutes == null).toList(growable: false);
+    final shopping = ref.watch(shoppingListsForDayProvider(date));
+    final untimedShopping = [
+      for (final list in shopping)
+        if (list.startMinutes == null) list.id,
+    ];
     final holidays = ref.watch(holidaysForDayProvider(date));
 
     return Scaffold(
@@ -43,6 +50,8 @@ class CalendarDayScreen extends ConsumerWidget {
           child: Column(
             children: [
               ProductionDayStatus(date: date),
+              if (untimedShopping.isNotEmpty)
+                DayShoppingStrip(listIds: untimedShopping),
               if (untimed.isNotEmpty)
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 148),
@@ -53,6 +62,7 @@ class CalendarDayScreen extends ConsumerWidget {
               Expanded(
                 child: DayTimeline(
                   items: timed,
+                  shopping: shopping,
                   onCreate: (from, to) => _openNewRecord(
                     context,
                     fromMinutes: from,

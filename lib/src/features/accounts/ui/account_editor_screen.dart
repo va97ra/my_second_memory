@@ -67,7 +67,7 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
           children: [
             MainPageHeader(
               title: isNew ? strings.addAccount : strings.editAccount,
-              backLocation: '/accounts',
+              backLocation: '/tools/accounts',
               trailing: [
                 if (!isNew)
                   IconButton(

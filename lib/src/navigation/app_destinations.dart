@@ -31,10 +31,10 @@ List<AppDestination> appDestinations(AppStrings strings) => [
         branchIndex: 2,
       ),
       AppDestination.branch(
-        id: 'accounts',
-        icon: Icons.vpn_key_rounded,
-        label: strings.accounts,
-        location: '/accounts',
+        id: 'shopping',
+        icon: Icons.shopping_cart_rounded,
+        label: strings.shopping,
+        location: '/shopping',
         branchIndex: 3,
       ),
       AppDestination.branch(

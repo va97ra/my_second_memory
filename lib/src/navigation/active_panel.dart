@@ -18,7 +18,7 @@ String? panelIdForLocation(Uri location) {
     '/memory/new' => 'calendar',
     '/notes' || '/memory/note/new' => 'notes',
     _ when path.startsWith('/calendar') => 'calendar',
-    _ when path.startsWith('/accounts') => 'accounts',
+    _ when path.startsWith('/shopping') => 'shopping',
     _ when path.startsWith('/settings') => 'settings',
     _ when path.startsWith('/memory') => 'feed',
     _ => null,

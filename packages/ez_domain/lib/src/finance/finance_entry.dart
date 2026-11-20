@@ -1,3 +1,5 @@
+import 'money_amount.dart';
+
 enum FinanceEntryKind { income, expense }
 
 class FinanceEntry {
@@ -12,7 +14,7 @@ class FinanceEntry {
     required this.updatedAt,
     String description = '',
   })  : id = id.trim(),
-        amount = _normalizedAmount(amount),
+        amount = normalizedMoneyAmount(amount),
         currencyCode = currencyCode.trim().toUpperCase(),
         category = category.trim(),
         description = description.trim() {
@@ -87,18 +89,4 @@ class FinanceEntry {
       updatedAt: DateTime.parse(json['updatedAt'] as String),
     );
   }
-}
-
-String _normalizedAmount(String value) {
-  final normalized = value.trim().replaceAll(',', '.');
-  final match = RegExp(r'^(?:0|[1-9]\d*)(?:\.\d+)?$').firstMatch(normalized);
-  if (match == null || RegExp(r'^0(?:\.0+)?$').hasMatch(normalized)) {
-    throw const FormatException('Finance amount must be positive');
-  }
-  var result = normalized;
-  if (result.contains('.')) {
-    result = result.replaceFirst(RegExp(r'0+$'), '');
-    result = result.replaceFirst(RegExp(r'\.$'), '');
-  }
-  return result;
 }

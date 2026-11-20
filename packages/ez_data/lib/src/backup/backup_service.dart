@@ -12,6 +12,7 @@ import '../memory/memory_repository.dart';
 import '../recurrence/recurrence_repository.dart';
 import '../recurrence/recurrence_exception_repository.dart';
 import '../shifts/shift_schedule_repository.dart';
+import '../shopping/shopping_list_repository.dart';
 import '../tools/tool_data_repository.dart';
 import 'backup_media_file.dart';
 import 'backup_media_store.dart';
@@ -28,6 +29,7 @@ class BackupService {
     this.recurrenceExceptionRepository,
     this.financeRepository,
     this.toolDataRepository,
+    this.shoppingListRepository,
   });
 
   static const format = 'ezhednevnik_v2_backup';
@@ -44,6 +46,7 @@ class BackupService {
   final RecurrenceExceptionRepository? recurrenceExceptionRepository;
   final FinanceRepository? financeRepository;
   final ToolDataRepository? toolDataRepository;
+  final ShoppingListRepository? shoppingListRepository;
 
   Future<String> createBackupJson() async {
     final memoryItems = await memoryRepository.loadAll();
@@ -55,6 +58,7 @@ class BackupService {
     final financeEntries = await financeRepository?.loadAll() ?? const [];
     final toolData =
         await toolDataRepository?.load() ?? const ToolDataSnapshot();
+    final shoppingLists = await shoppingListRepository?.loadLists() ?? const [];
     final mediaFiles = await collectBackupMedia(mediaReferencesOf(
       items: memoryItems,
       series: recurrenceSeries,
@@ -74,6 +78,7 @@ class BackupService {
           recurrenceExceptions.map((item) => item.toJson()).toList(),
       'financeEntries': financeEntries.map((item) => item.toJson()).toList(),
       'toolData': toolData.toJson(),
+      'shoppingLists': [for (final list in shoppingLists) list.toJson()],
       'mediaFiles': mediaFiles,
     });
   }
@@ -124,6 +129,7 @@ class BackupService {
           await recurrenceExceptionRepository?.loadAll() ?? const [],
       financeEntries: await financeRepository?.loadAll() ?? const [],
       toolData: await toolDataRepository?.load() ?? const ToolDataSnapshot(),
+      shoppingLists: await shoppingListRepository?.loadLists() ?? const [],
       temporaryRoot: temporaryRoot,
     );
   }
@@ -188,6 +194,7 @@ class BackupService {
           await recurrenceExceptionRepository?.loadAll() ?? const [],
       financeEntries: await financeRepository?.loadAll() ?? const [],
       toolData: await toolDataRepository?.load() ?? const ToolDataSnapshot(),
+      shoppingLists: await shoppingListRepository?.loadLists() ?? const [],
     );
   }
 
@@ -205,6 +212,9 @@ class BackupService {
     if (toolDataRepository == null && data.toolData.calculations.isNotEmpty) {
       throw StateError('Tool data repository is unavailable');
     }
+    if (shoppingListRepository == null && data.shoppingLists.isNotEmpty) {
+      throw StateError('Shopping list repository is unavailable');
+    }
 
     await memoryRepository.replaceAll(data.memoryItems);
     await shiftScheduleRepository.saveSchedules(data.shiftSchedules);
@@ -215,6 +225,7 @@ class BackupService {
     await recurrenceRepository?.replaceAll(data.recurrenceSeries);
     await financeRepository?.replaceAll(data.financeEntries);
     await toolDataRepository?.replaceAll(data.toolData);
+    await shoppingListRepository?.saveLists(data.shoppingLists);
   }
 
   bool _sameData(BackupRestoreData first, BackupRestoreData second) {
@@ -243,7 +254,11 @@ class BackupService {
           second.financeEntries.map((item) => item.toJson()),
         ) &&
         jsonEncode(first.toolData.toJson()) ==
-            jsonEncode(second.toolData.toJson());
+            jsonEncode(second.toolData.toJson()) &&
+        _sameJsonList(
+          first.shoppingLists.map((list) => list.toJson()),
+          second.shoppingLists.map((list) => list.toJson()),
+        );
   }
 
   bool _sameJsonList(
@@ -405,6 +420,7 @@ class BackupService {
       recurrenceExceptions: recurrenceExceptions,
       financeEntries: financeEntries,
       toolData: toolData,
+      shoppingLists: _shoppingLists(manifest['shoppingLists']),
       media: media,
     );
   }
@@ -461,6 +477,7 @@ class BackupService {
       recurrenceExceptions: recurrenceExceptions,
       financeEntries: financeEntries,
       toolData: toolData,
+      shoppingLists: _shoppingLists(decoded['shoppingLists']),
       media: readJsonBackupMedia(
         decoded['mediaFiles'] as List<dynamic>? ?? const [],
       ),
@@ -532,6 +549,7 @@ class BackupRestoreData {
     this.recurrenceExceptions = const [],
     this.financeEntries = const [],
     this.toolData = const ToolDataSnapshot(),
+    this.shoppingLists = const [],
     this.media = const [],
   });
 
@@ -543,6 +561,14 @@ class BackupRestoreData {
   final List<FinanceEntry> financeEntries;
   final ToolDataSnapshot toolData;
 
+  /// Закупки. Копия, снятая до них, их не содержит — тогда список пуст.
+  final List<ShoppingList> shoppingLists;
+
   /// Вложения копии. На диск ложатся только в [BackupService.restore].
   final List<BackupMediaFile> media;
 }
+
+List<ShoppingList> _shoppingLists(Object? raw) => [
+      for (final entry in raw as List<dynamic>? ?? const [])
+        ShoppingList.fromJson(Map<String, Object?>.from(entry as Map)),
+    ];

@@ -10,7 +10,7 @@ import '../../support/widget_test_harness.dart';
 void main() {
   useTestEnvironment();
 
-  testWidgets('accounts tab opens accounts without requiring pin',
+  testWidgets('accounts button opens accounts without requiring pin',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -29,7 +29,9 @@ void main() {
     );
 
     await tester.pumpAndSettle();
-    await openTab(tester, 'accounts');
+    // Аккаунты — кнопка верхней панели с 20 ноября 2026.
+    await tester.tap(find.byKey(const ValueKey('top_accounts')));
+    await tester.pumpAndSettle();
 
     expect(find.text('Аккаунтов пока нет'), findsNothing);
     expect(find.byKey(const ValueKey('accounts_add')), findsOneWidget);

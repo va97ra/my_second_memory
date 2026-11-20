@@ -102,12 +102,20 @@ class SupabaseSyncRemoteStore implements SyncRemoteStore {
           .limit(_entityPageSize);
       if (rows.isEmpty) break;
       for (final row in rows) {
-        final entity =
-            SyncRemoteEntity.fromJson(Map<String, Object?>.from(row));
+        final json = Map<String, Object?>.from(row);
+        after = (json['revision'] as num).toInt();
+        // Строку вида, которого эта сборка не знает, выложило устройство с
+        // более новой версией. Курсор её проходит, а читать её нечем: прежде
+        // такая строка обрывала прогон целиком, и вместе с ней переставали
+        // ездить и записи, и всё остальное.
+        if (SyncEntityKind.fromStorageName(json['entity_kind'] as String) ==
+            null) {
+          continue;
+        }
+        final entity = SyncRemoteEntity.fromJson(json);
         final key = (entity.kind, entity.entityId);
         latest.remove(key);
         latest[key] = entity;
-        after = entity.revision;
       }
     }
     return [...latest.values];

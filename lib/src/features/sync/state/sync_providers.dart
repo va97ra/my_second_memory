@@ -5,6 +5,7 @@ import '../../accounts/accounts.dart';
 import '../../memory_items/memory_items.dart';
 import '../../recurrence/recurrence.dart';
 import '../../shift_schedules/shift_schedules.dart';
+import '../../shopping/shopping.dart';
 import '../../finance/finance.dart';
 import '../../tool_data/tool_data.dart';
 import 'package:ez_data/ez_data.dart';
@@ -117,6 +118,13 @@ final syncDataSourcesProvider = Provider<SyncDataSources>((ref) {
     mergeToolCalculations: (items, baseline) => ref
         .read(toolDataControllerProvider.notifier)
         .replaceCalculationsFromSync(items, baseline: baseline),
+    readShoppingLists: () async {
+      await ref.read(shoppingListsControllerProvider.notifier).load();
+      return ref.read(shoppingListsControllerProvider);
+    },
+    mergeShoppingLists: (lists, baseline) => ref
+        .read(shoppingListsControllerProvider.notifier)
+        .replaceAllFromSync(lists, baseline: baseline),
   );
 });
 
@@ -227,6 +235,20 @@ class _RiverpodSyncMutationObserver implements SyncMutationObserver {
   Future<void> toolCalculationDeleted(String id, DateTime deletedAt) {
     return ref.read(syncControllerProvider.notifier).recordDeletion(
           SyncEntityKind.toolCalculation,
+          id,
+          deletedAt,
+        );
+  }
+
+  @override
+  void shoppingListsChanged() {
+    ref.read(syncControllerProvider.notifier).schedule();
+  }
+
+  @override
+  Future<void> shoppingListDeleted(String id, DateTime deletedAt) {
+    return ref.read(syncControllerProvider.notifier).recordDeletion(
+          SyncEntityKind.shoppingList,
           id,
           deletedAt,
         );

@@ -28,7 +28,10 @@ void main() {
   });
 
   test('a record without an end still takes the smallest block', () {
-    expect(dayTimelineEndOf(_item('point', 9 * 60)), 9 * 60 + 15);
+    expect(
+      dayTimelineEndOf(DayTimelineRecord(_item('point', 9 * 60))),
+      9 * 60 + 15,
+    );
   });
 
   test('a record without a time is not on the scale at all', () {
@@ -41,7 +44,7 @@ void main() {
       _item('shift', 6 * 60, 18 * 60),
     ]);
 
-    expect(blocks.map((block) => block.item.id), ['shift', 'task']);
+    expect(blocks.map((block) => block.subject.id), ['shift', 'task']);
     expect(blocks.first.depth, 0);
     expect(blocks.last.depth, 1);
     expect(blocks.last.indent, dayTimelineCascadeIndent);
@@ -71,5 +74,35 @@ void main() {
 
     expect(block.top, dayTimelineHourHeight * 6);
     expect(block.height, dayTimelineHourHeight * 12);
+  });
+
+  test('a shopping trip shares the hours with the records around it', () {
+    final date = DateTime(2026, 9, 2);
+    final blocks = layOutDayTimeline(
+      [_item('shift', 6 * 60, 18 * 60)],
+      shopping: [
+        ShoppingList(
+          id: 'groceries',
+          plannedOn: date,
+          startMinutes: 9 * 60,
+          endMinutes: 11 * 60,
+          createdAt: date,
+          updatedAt: date,
+        ),
+        ShoppingList(
+          id: 'no-time',
+          plannedOn: date,
+          createdAt: date,
+          updatedAt: date,
+        ),
+      ],
+    );
+
+    expect(blocks.map((block) => block.subject.id), [
+      'shift',
+      'shopping:groceries',
+    ]);
+    expect(blocks.last.depth, 1);
+    expect(blocks.last.height, dayTimelineHourHeight * 2);
   });
 }

@@ -1,4 +1,5 @@
 import 'package:ez_design/ez_design.dart';
+import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/ui/memory_card/memory_card_attachment_icons.dart';
@@ -11,20 +12,26 @@ import 'day_timeline_geometry.dart';
 /// квадратных карточек: высота таблички — это длительность, и у записи на четверть
 /// часа верхняя полоса закрыла бы весь текст.
 class DayTimelineCardBody extends StatelessWidget {
-  const DayTimelineCardBody({super.key, required this.block});
+  const DayTimelineCardBody({
+    super.key,
+    required this.item,
+    required this.height,
+  });
 
   static const _stripWidth = 6.0;
 
-  final DayTimelineBlock block;
+  final MemoryItem item;
+
+  /// Высота таблички сейчас: пока её тянут, она не та, что у записи.
+  final double height;
 
   @override
   Widget build(BuildContext context) {
-    final short = block.height < dayTimelineHourHeight / 2;
+    final short = height < dayTimelineHourHeight / 2;
     final colors = Theme.of(context).colorScheme;
-    final item = block.item;
     // Миниатюра просит высоты: на четверти часа ей не поместиться, там
     // о фотографии говорит значок.
-    final tall = block.height >= 2 * dayTimelineHourHeight / 3;
+    final tall = height >= 2 * dayTimelineHourHeight / 3;
     final hasImages = item.imagePaths.isNotEmpty;
     final style = AppContentTypography.of(context).apply(
       Theme.of(context).textTheme.bodySmall?.copyWith(

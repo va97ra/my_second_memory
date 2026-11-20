@@ -1,34 +1,18 @@
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:ez_domain/ez_domain.dart';
+
+import '../storage/local_entity_list_store.dart';
+import 'account_list_format.dart';
 import 'account_repository.dart';
 
 class LocalAccountRepository implements AccountRepository {
   const LocalAccountRepository();
 
-  static const storageKey = 'accounts_v1';
+  static const _store = LocalEntityListStore(accountListFormat);
 
   @override
-  Future<List<AccountItem>> loadAccounts() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(storageKey);
-    if (raw == null || raw.isEmpty) {
-      return const [];
-    }
-    final decoded = jsonDecode(raw) as List<dynamic>;
-    return decoded.map((entry) {
-      return AccountItem.fromJson(Map<String, Object?>.from(entry as Map));
-    }).toList();
-  }
+  Future<List<AccountItem>> loadAccounts() => _store.loadAll();
 
   @override
-  Future<void> saveAccounts(List<AccountItem> accounts) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      storageKey,
-      jsonEncode(accounts.map((account) => account.toJson()).toList()),
-    );
-  }
+  Future<void> saveAccounts(List<AccountItem> accounts) =>
+      _store.saveAll(accounts);
 }

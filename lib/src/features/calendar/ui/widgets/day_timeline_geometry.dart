@@ -68,27 +68,69 @@ int dayTimelineCarriedStart(
 }) =>
     _draggedTo(anchor, travelled).clamp(0, _minutesInDay - length);
 
-/// Конец записи на шкале.
+/// Что лежит табличкой на шкале: запись или закупка.
 ///
-/// У записи без конца его нет и в модели: на шкале она занимает наименьшую
-/// табличку, чтобы её было куда нажать.
-int dayTimelineEndOf(MemoryItem item) {
-  final start = item.timeMinutes;
+/// Шкала у них общая — они делят одни часы и ложатся каскадом друг на
+/// друга, — а открываются и сохраняются каждая своим путём.
+sealed class DayTimelineSubject {
+  const DayTimelineSubject();
+
+  String get id;
+  int? get startMinutes;
+  int? get endMinutes;
+}
+
+final class DayTimelineRecord extends DayTimelineSubject {
+  const DayTimelineRecord(this.item);
+
+  final MemoryItem item;
+
+  @override
+  String get id => item.id;
+
+  @override
+  int? get startMinutes => item.timeMinutes;
+
+  @override
+  int? get endMinutes => item.endMinutes;
+}
+
+final class DayTimelineShopping extends DayTimelineSubject {
+  const DayTimelineShopping(this.list);
+
+  final ShoppingList list;
+
+  @override
+  String get id => 'shopping:${list.id}';
+
+  @override
+  int? get startMinutes => list.startMinutes;
+
+  @override
+  int? get endMinutes => list.endMinutes;
+}
+
+/// Конец таблички на шкале.
+///
+/// У того, что без конца, его нет и в модели: на шкале оно занимает
+/// наименьшую табличку, чтобы её было куда нажать.
+int dayTimelineEndOf(DayTimelineSubject subject) {
+  final start = subject.startMinutes;
   if (start == null) return 0;
-  final end = item.endMinutes ?? start + dayTimelineMinLengthMinutes;
+  final end = subject.endMinutes ?? start + dayTimelineMinLengthMinutes;
   return end.clamp(start + dayTimelineMinLengthMinutes, _minutesInDay);
 }
 
-/// Табличка на шкале: запись, её границы и глубина каскада.
+/// Табличка на шкале: что на ней, её границы и глубина каскада.
 class DayTimelineBlock {
   const DayTimelineBlock({
-    required this.item,
+    required this.subject,
     required this.start,
     required this.end,
     required this.depth,
   });
 
-  final MemoryItem item;
+  final DayTimelineSubject subject;
   final int start;
   final int end;
 
@@ -99,38 +141,46 @@ class DayTimelineBlock {
   double get height => dayTimelineOffsetOf(end) - dayTimelineOffsetOf(start);
   double get indent => depth * dayTimelineCascadeIndent;
 
-  /// Та же табличка на другом времени: пока её тянут, запись ещё не менялась.
+  /// Та же табличка на другом времени: пока её тянут, в хранилище ничего не
+  /// менялось.
   DayTimelineBlock movedTo(int newStart, int newEnd) => DayTimelineBlock(
-        item: item,
+        subject: subject,
         start: newStart,
         end: newEnd,
         depth: depth,
       );
 }
 
-/// Раскладывает записи дня по шкале.
+/// Раскладывает записи и закупки дня по шкале.
 ///
 /// Порядок важен: при одинаковом начале длинная ложится первой, короткая
 /// поверх неё. Иначе смена накрыла бы собой все дела внутри себя.
-List<DayTimelineBlock> layOutDayTimeline(Iterable<MemoryItem> items) {
-  final timed = items.where((item) => item.timeMinutes != null).toList()
-    ..sort((a, b) {
-      final byStart = a.timeMinutes!.compareTo(b.timeMinutes!);
+List<DayTimelineBlock> layOutDayTimeline(
+  Iterable<MemoryItem> items, {
+  Iterable<ShoppingList> shopping = const [],
+}) {
+  final timed = <DayTimelineSubject>[
+    for (final item in items)
+      if (item.timeMinutes != null) DayTimelineRecord(item),
+    for (final list in shopping)
+      if (list.startMinutes != null) DayTimelineShopping(list),
+  ]..sort((a, b) {
+      final byStart = a.startMinutes!.compareTo(b.startMinutes!);
       if (byStart != 0) return byStart;
       return dayTimelineEndOf(b).compareTo(dayTimelineEndOf(a));
     });
 
   final blocks = <DayTimelineBlock>[];
-  for (final item in timed) {
-    final start = item.timeMinutes!;
+  for (final subject in timed) {
+    final start = subject.startMinutes!;
     final depth = blocks
         .where((placed) => placed.start <= start && placed.end > start)
         .length;
     blocks.add(
       DayTimelineBlock(
-        item: item,
+        subject: subject,
         start: start,
-        end: dayTimelineEndOf(item),
+        end: dayTimelineEndOf(subject),
         depth: depth,
       ),
     );

@@ -44,6 +44,8 @@ class AppSyncEngine {
     Future<void> Function(List<FinanceEntry>)? replaceFinanceEntries,
     List<SavedToolCalculation> toolCalculations = const [],
     Future<void> Function(List<SavedToolCalculation>)? replaceToolCalculations,
+    List<ShoppingList> shoppingLists = const [],
+    Future<void> Function(List<ShoppingList>)? replaceShoppingLists,
   }) async {
     final cloud = snapshot ?? CloudSnapshot();
     final remoteEntities = await cloud.refresh(remote);
@@ -225,6 +227,22 @@ class AppSyncEngine {
       remoteEntities: remoteEntities,
       replaceLocal: replaceToolCalculations ?? (_) async {},
     );
+    final shoppingOutcome = await EncryptedEntitySyncEngine<ShoppingList>(
+      remote: remote,
+      cipher: cipher,
+      tombstones: tombstones,
+      kind: SyncEntityKind.shoppingList,
+      idOf: (list) => list.id,
+      updatedAtOf: (list) => list.updatedAt,
+      toJson: (list) => list.toJson(),
+      fromJson: ShoppingList.fromJson,
+      withCanonicalUpdatedAt: (list, updatedAt) =>
+          list.copyWith(updatedAt: updatedAt),
+    ).merge(
+      localItems: shoppingLists,
+      remoteEntities: remoteEntities,
+      replaceLocal: replaceShoppingLists ?? (_) async {},
+    );
     await _upload(cloud, [
       ...memoryOutcome.changesToUpload,
       ...shiftsOutcome.changesToUpload,
@@ -233,6 +251,7 @@ class AppSyncEngine {
       ...recurrenceSeriesOutcome.changesToUpload,
       ...financeOutcome.changesToUpload,
       ...toolCalculationsOutcome.changesToUpload,
+      ...shoppingOutcome.changesToUpload,
     ]);
     // Вложения идут после записей: пока запись не слита, неизвестно, какие
     // файлы ей нужны и какие в облаке уже ничьи. Хозяева файлов — не только
@@ -276,6 +295,7 @@ class AppSyncEngine {
       recurrenceSeriesOutcome.result,
       financeOutcome.result,
       toolCalculationsOutcome.result,
+      shoppingOutcome.result,
     ]);
   }
 

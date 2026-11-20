@@ -33,13 +33,18 @@ enum MemoryType {
   }
 }
 
+/// Виды, которые можно выбрать в редакторе записи.
+///
+/// Покупки здесь нет с 20 ноября 2026 (решение владельца): закупка —
+/// отдельная вещь во вкладке «Покупки», и второй способ завести то же самое
+/// запутал бы, где что лежит. Старая запись этого вида лежит как была, а в
+/// редакторе открывается записью, как и другие снятые виды.
 const editableMemoryTypes = [
   MemoryType.task,
   MemoryType.note,
   MemoryType.event,
   MemoryType.goal,
   MemoryType.project,
-  MemoryType.purchase,
   MemoryType.document,
   MemoryType.place,
   MemoryType.birthday,

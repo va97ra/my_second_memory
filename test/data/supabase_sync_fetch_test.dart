@@ -15,13 +15,17 @@ const _maxRows = 1000;
 /// отдаёт за раз больше [maxRows] строк. Порядок — тот, что попросили:
 /// `order=revision.desc` даёт строки от новых к старым.
 class _Cloud {
-  _Cloud(int count, {this.maxRows = _maxRows})
+  _Cloud(int count, {this.maxRows = _maxRows, this.kindOf = _memoryItem})
       : rows = [
           for (var revision = 1; revision <= count; revision++)
             (id: 'record-$revision', revision: revision),
         ];
 
   final int maxRows;
+
+  /// Вид строки по её ревизии: так в облаке появляются строки, выложенные
+  /// более новой сборкой.
+  final String Function(int revision) kindOf;
   List<({String id, int revision})> rows;
 
   /// Вызывается после каждого ответа: так строка меняется посреди чтения.
@@ -54,7 +58,7 @@ class _Cloud {
     final body = jsonEncode([
       for (final row in page)
         {
-          'entity_kind': 'memory_item',
+          'entity_kind': kindOf(row.revision),
           'entity_id': row.id,
           'encrypted_payload': 'payload-${row.revision}',
           'updated_at': '2026-11-12T09:00:00Z',
@@ -93,6 +97,8 @@ Future<SupabaseSyncRemoteStore> _signedInStore(_Cloud cloud) async {
   }));
   return SupabaseSyncRemoteStore(client);
 }
+
+String _memoryItem(int _) => 'memory_item';
 
 List<int> _revisions(int from, int to) =>
     [for (var revision = from; revision <= to; revision++) revision];
@@ -166,5 +172,25 @@ void main() {
     final store = await _signedInStore(_Cloud(0));
 
     expect(await store.fetchEntities(), isEmpty);
+  });
+
+  test('a row of a kind this build does not know is passed, not fatal',
+      () async {
+    // Более новая сборка на другом устройстве выложила вид данных, которого
+    // здесь нет. Прежде разбор такой строки бросал исключение, и прогон
+    // обрывался целиком: переставали ездить и записи.
+    final cloud = _Cloud(
+      1500,
+      kindOf: (revision) =>
+          revision.isEven ? 'memory_item' : 'kind_from_the_future',
+    );
+    final store = await _signedInStore(cloud);
+
+    final entities = await store.fetchEntities();
+
+    expect(entities, hasLength(750));
+    expect(entities.every((entity) => entity.revision.isEven), isTrue);
+    // Курсор проходит и чужие строки: страницы не перечитываются.
+    expect(cloud.requests, 3);
   });
 }

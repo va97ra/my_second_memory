@@ -11,6 +11,7 @@ Future<String?> createStreamingBackup({
   required List<RecurrenceOccurrenceException> recurrenceExceptions,
   required List<FinanceEntry> financeEntries,
   required ToolDataSnapshot toolData,
+  List<ShoppingList> shoppingLists = const [],
   String? temporaryRoot,
 }) async =>
     null;

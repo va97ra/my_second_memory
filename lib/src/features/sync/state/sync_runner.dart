@@ -39,6 +39,7 @@ class SyncRunner {
     final recurrenceExceptions = await data.readRecurrenceExceptions();
     final financeEntries = await data.readFinanceEntries();
     final toolCalculations = await data.readToolCalculations();
+    final shoppingLists = await data.readShoppingLists();
 
     return AppSyncEngine(
       remote: remote,
@@ -76,6 +77,9 @@ class SyncRunner {
       toolCalculations: toolCalculations,
       replaceToolCalculations: (items) =>
           data.mergeToolCalculations(items, toolCalculations),
+      shoppingLists: shoppingLists,
+      replaceShoppingLists: (items) =>
+          data.mergeShoppingLists(items, shoppingLists),
     );
   }
 }

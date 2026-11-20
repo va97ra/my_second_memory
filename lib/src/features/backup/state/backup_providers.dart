@@ -5,6 +5,7 @@ import '../../accounts/accounts.dart';
 import '../../memory_items/memory_items.dart';
 import '../../recurrence/recurrence.dart';
 import '../../shift_schedules/shift_schedules.dart';
+import '../../shopping/shopping.dart';
 import '../../finance/finance.dart';
 import '../../tool_data/tool_data.dart';
 
@@ -20,6 +21,7 @@ final backupServiceProvider = Provider<BackupService>((ref) {
         ref.watch(recurrenceExceptionRepositoryProvider),
     financeRepository: ref.watch(financeRepositoryProvider),
     toolDataRepository: ref.watch(toolDataRepositoryProvider),
+    shoppingListRepository: ref.watch(shoppingListRepositoryProvider),
   );
 });
 
@@ -37,4 +39,5 @@ void reloadRestoredData(WidgetRef ref) {
   ref.invalidate(recurrenceLoadProvider);
   ref.invalidate(financeControllerProvider);
   ref.invalidate(toolDataControllerProvider);
+  ref.invalidate(shoppingListsControllerProvider);
 }

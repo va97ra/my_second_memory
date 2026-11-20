@@ -284,7 +284,7 @@ void main() {
           .widgetList<DayTimelineEntry>(find.byType(DayTimelineEntry))
           .last
           .block
-          .item
+          .subject
           .id;
       expect(top(), 'inner');
 

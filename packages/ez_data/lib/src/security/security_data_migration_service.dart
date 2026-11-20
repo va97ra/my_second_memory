@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import '../accounts/encrypted_account_repository.dart';
-import '../accounts/local_account_repository.dart';
+import '../accounts/account_list_format.dart';
 import '../finance/encrypted_finance_repository.dart';
 import '../finance/finance_repository.dart';
 import 'package:ez_domain/ez_domain.dart';
@@ -12,12 +11,15 @@ import '../recurrence/encrypted_recurrence_repository.dart';
 import '../recurrence/encrypted_recurrence_exception_repository.dart';
 import '../recurrence/recurrence_exception_repository.dart';
 import '../recurrence/recurrence_repository.dart';
-import '../shifts/encrypted_shift_schedule_repository.dart';
-import '../shifts/local_shift_schedule_repository.dart';
+import '../shifts/shift_schedule_list_format.dart';
+import '../shopping/shopping_list_format.dart';
+import '../storage/entity_list_format.dart';
+import '../storage/local_entity_list_store.dart';
 import '../storage/local_storage_scope.dart';
 import '../tools/encrypted_tool_data_repository.dart';
 import '../tools/tool_data_repository.dart';
 import 'app_cipher.dart';
+import 'encrypted_entity_list_store.dart';
 import 'encrypted_json_store.dart';
 import 'secure_entity_backend.dart';
 
@@ -30,6 +32,7 @@ class SecurityDataMigrationSnapshot {
     this.recurrenceExceptions,
     this.financeEntries,
     this.toolData,
+    this.shoppingLists,
   });
 
   final List<MemoryItem>? memoryItems;
@@ -39,6 +42,7 @@ class SecurityDataMigrationSnapshot {
   final List<RecurrenceOccurrenceException>? recurrenceExceptions;
   final List<FinanceEntry>? financeEntries;
   final ToolDataSnapshot? toolData;
+  final List<ShoppingList>? shoppingLists;
 }
 
 class SecurityDataMigrationService {
@@ -64,16 +68,9 @@ class SecurityDataMigrationService {
         plainRepository: plainMemory,
         backend: backend,
       ).loadAll(),
-      shiftSchedules: await EncryptedShiftScheduleRepository(
-        store: store,
-        plainRepository: const LocalShiftScheduleRepository(),
-        backend: backend,
-      ).loadSchedules(),
-      accounts: await EncryptedAccountRepository(
-        store: store,
-        plainRepository: const LocalAccountRepository(),
-        backend: backend,
-      ).loadAccounts(),
+      shiftSchedules:
+          await _underPin(shiftScheduleListFormat, store, backend).loadAll(),
+      accounts: await _underPin(accountListFormat, store, backend).loadAll(),
       recurrenceSeries: await EncryptedRecurrenceRepository(
         store: store,
         plainRepository: plainRecurrence,
@@ -94,6 +91,8 @@ class SecurityDataMigrationService {
         plainRepository: storage.toolDataRepository,
         backend: backend,
       ).load(),
+      shoppingLists:
+          await _underPin(shoppingListFormat, store, backend).loadAll(),
     );
   }
 
@@ -127,19 +126,15 @@ class SecurityDataMigrationService {
       }
       await repositories.plainMemory.replaceAll(const []);
 
-      if (snapshot.shiftSchedules != null) {
-        await repositories.shifts.saveSchedules(snapshot.shiftSchedules!);
-      } else {
-        await repositories.shifts.loadSchedules();
-      }
-      await const LocalShiftScheduleRepository().saveSchedules(const []);
-
-      if (snapshot.accounts != null) {
-        await repositories.accounts.saveAccounts(snapshot.accounts!);
-      } else {
-        await repositories.accounts.loadAccounts();
-      }
-      await const LocalAccountRepository().saveAccounts(const []);
+      await repositories.encryptList(
+        shiftScheduleListFormat,
+        snapshot.shiftSchedules,
+      );
+      await repositories.encryptList(accountListFormat, snapshot.accounts);
+      await repositories.encryptList(
+        shoppingListFormat,
+        snapshot.shoppingLists,
+      );
 
       if (snapshot.recurrenceSeries != null) {
         await repositories.recurrence.replaceAll(snapshot.recurrenceSeries!);
@@ -219,31 +214,9 @@ class SecurityDataMigrationService {
       );
       await store.remove(EncryptedMemoryRepository.storageKey);
 
-      const plainShifts = LocalShiftScheduleRepository();
-      final shiftRepository = EncryptedShiftScheduleRepository(
-        store: store,
-        plainRepository: plainShifts,
-        backend: backend,
-      );
-      await plainShifts.saveSchedules(await shiftRepository.loadSchedules());
-      await backend?.replaceSecureEntities(
-        EncryptedShiftScheduleRepository.entityKind,
-        const [],
-      );
-      await store.remove(EncryptedShiftScheduleRepository.storageKey);
-
-      const plainAccounts = LocalAccountRepository();
-      final accountRepository = EncryptedAccountRepository(
-        store: store,
-        plainRepository: plainAccounts,
-        backend: backend,
-      );
-      await plainAccounts.saveAccounts(await accountRepository.loadAccounts());
-      await backend?.replaceSecureEntities(
-        EncryptedAccountRepository.entityKind,
-        const [],
-      );
-      await store.remove(EncryptedAccountRepository.storageKey);
+      await _decryptList(shiftScheduleListFormat, store, backend);
+      await _decryptList(accountListFormat, store, backend);
+      await _decryptList(shoppingListFormat, store, backend);
 
       await plainRecurrence.replaceAll(encryptedSeries);
       await backend?.replaceSecureEntities(
@@ -338,18 +311,23 @@ class _EncryptedRepositories {
         backend: backend,
       );
 
-  EncryptedShiftScheduleRepository get shifts =>
-      EncryptedShiftScheduleRepository(
-        store: store,
-        plainRepository: const LocalShiftScheduleRepository(),
-        backend: backend,
-      );
 
-  EncryptedAccountRepository get accounts => EncryptedAccountRepository(
-        store: store,
-        plainRepository: const LocalAccountRepository(),
-        backend: backend,
-      );
+
+
+  /// Переносит список под PIN: из [snapshot], снятого до смены ключа, или
+  /// из открытого хранилища — и стирает открытое.
+  Future<void> encryptList<T>(
+    EntityListFormat<T> format,
+    List<T>? snapshot,
+  ) async {
+    final encrypted = _underPin(format, store, backend);
+    if (snapshot != null) {
+      await encrypted.saveAll(snapshot);
+    } else {
+      await encrypted.loadAll();
+    }
+    await LocalEntityListStore(format).saveAll(const []);
+  }
 
   EncryptedRecurrenceRepository get recurrence => EncryptedRecurrenceRepository(
         store: store,
@@ -375,4 +353,32 @@ class _EncryptedRepositories {
         plainRepository: plainToolData,
         backend: backend,
       );
+}
+
+/// Список под PIN, переезжающий из открытого хранилища того же вида.
+EncryptedEntityListStore<T> _underPin<T>(
+  EntityListFormat<T> format,
+  EncryptedJsonStore store,
+  SecureEntityBackend? backend,
+) {
+  final plain = LocalEntityListStore(format);
+  return EncryptedEntityListStore(
+    format: format,
+    store: store,
+    loadPlain: plain.loadAll,
+    savePlain: plain.saveAll,
+    backend: backend,
+  );
+}
+
+/// Снимает список из-под PIN: в открытое хранилище, зашифрованное стирается.
+Future<void> _decryptList<T>(
+  EntityListFormat<T> format,
+  EncryptedJsonStore store,
+  SecureEntityBackend? backend,
+) async {
+  await LocalEntityListStore(format)
+      .saveAll(await _underPin(format, store, backend).loadAll());
+  await backend?.replaceSecureEntities(format.entityKind, const []);
+  await store.remove(format.encryptedKey);
 }

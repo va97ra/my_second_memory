@@ -66,7 +66,7 @@ packages/ez_data/lib/src/notifications/notification_service.dart      495
    вынуты: когда график будит, решает shiftAlarmTimes в домене, что снять и
    что переставить у напоминаний записей — planReminders
 
-packages/ez_data/lib/src/backup/backup_service.dart                   548
+packages/ez_data/lib/src/backup/backup_service.dart                   574
    один формат архива, прочитанный в обе стороны. Выгрузка и загрузка знают
    одну и ту же раскладку файлов, и разложить их по разным классам значит
    завести две копии этого знания

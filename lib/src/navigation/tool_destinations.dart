@@ -5,7 +5,9 @@ import 'app_destination.dart';
 
 /// Быстрые инструменты верхней панели в порядке показа.
 ///
-/// Кнопок три. Два свободных места сняты с панели 1 сентября 2026: пустая
+/// Кнопок четыре: калькулятор, финансы, конвертер и аккаунты — аккаунты
+/// переехали сюда из нижней панели 20 ноября 2026 (решение владельца), их
+/// место внизу заняли покупки. Два свободных места сняты с панели 1 сентября 2026: пустая
 /// кнопка видна на каждом экране, занимает пятую часть ширины и ничего не
 /// даёт — это шум при каждом запуске, а не место, ожидающее идею.
 ///
@@ -40,5 +42,11 @@ List<AppDestination> toolDestinations(AppStrings strings) => [
         icon: Icons.swap_horiz_rounded,
         label: strings.converter,
         location: '/tools/converter',
+      ),
+      AppDestination.route(
+        id: 'accounts',
+        icon: Icons.vpn_key_rounded,
+        label: strings.accounts,
+        location: '/tools/accounts',
       ),
     ];

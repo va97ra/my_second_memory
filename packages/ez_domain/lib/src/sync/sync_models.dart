@@ -5,14 +5,22 @@ enum SyncEntityKind {
   recurrenceSeries('recurrence_series'),
   recurrenceException('recurrence_exception'),
   financeEntry('finance_entry'),
-  toolCalculation('tool_calculation');
+  toolCalculation('tool_calculation'),
+  shoppingList('shopping_list');
 
   const SyncEntityKind(this.storageName);
 
   final String storageName;
 
-  static SyncEntityKind fromStorageName(String value) {
-    return values.firstWhere((kind) => kind.storageName == value);
+  /// Вид по имени в облаке; `null` — вид, которого эта сборка не знает.
+  ///
+  /// Такую строку выложила более новая сборка на другом устройстве. Она не
+  /// ошибка и не должна обрывать прогон: её просто нечем читать.
+  static SyncEntityKind? fromStorageName(String value) {
+    for (final kind in values) {
+      if (kind.storageName == value) return kind;
+    }
+    return null;
   }
 }
 
@@ -56,8 +64,13 @@ class SyncRemoteEntity {
       };
 
   factory SyncRemoteEntity.fromJson(Map<String, Object?> json) {
+    final storageName = json['entity_kind'] as String;
+    final kind = SyncEntityKind.fromStorageName(storageName);
+    if (kind == null) {
+      throw FormatException('Unknown sync entity kind', storageName);
+    }
     return SyncRemoteEntity(
-      kind: SyncEntityKind.fromStorageName(json['entity_kind'] as String),
+      kind: kind,
       entityId: json['entity_id'] as String,
       encryptedPayload: json['encrypted_payload'] as String?,
       updatedAt: DateTime.parse(json['updated_at'] as String).toLocal(),

@@ -7,16 +7,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../navigation/page_turn_navigation.dart';
 import '../../../memory_items/memory_items.dart';
+import '../../../shopping/shopping.dart';
+import 'day_timeline_card_body.dart';
 import 'day_timeline_geometry.dart';
+import 'day_timeline_shopping_body.dart';
 
 import 'day_timeline_draft_frame.dart';
 import 'day_timeline_entry.dart';
 import 'day_timeline_hour_rules.dart';
 
-/// Scrollable day scale. Draft and record gestures belong to their widgets.
+/// Шкала дня: записи и закупки на своих часах. Жесты рамки и табличек живут в
+/// их собственных виджетах.
 class DayTimeline extends ConsumerStatefulWidget {
-  const DayTimeline({super.key, required this.items, required this.onCreate});
+  const DayTimeline({
+    super.key,
+    required this.items,
+    required this.onCreate,
+    this.shopping = const [],
+  });
   final List<MemoryItem> items;
+
+  /// Закупки дня: на шкале те, у которых есть время.
+  final List<ShoppingList> shopping;
   final void Function(int startMinutes, int endMinutes) onCreate;
   @override
   ConsumerState<DayTimeline> createState() => _DayTimelineState();
@@ -29,7 +41,7 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
   Key? _draftKey;
   String? _selectedId;
   double _startOffset() {
-    final blocks = layOutDayTimeline(widget.items);
+    final blocks = layOutDayTimeline(widget.items, shopping: widget.shopping);
     final first = blocks.isEmpty ? 8 * 60 : blocks.first.start;
     return math.max(0, dayTimelineOffsetOf(first) - dayTimelineHourHeight);
   }
@@ -42,14 +54,14 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = layOutDayTimeline(widget.items);
+    final blocks = layOutDayTimeline(widget.items, shopping: widget.shopping);
     // Выбранная запись лежит поверх остальных: иначе наехавшая соседка закрыла
     // бы и её саму, и флажки.
     final stacked = [
       for (final block in blocks)
-        if (block.item.id != _selectedId) block,
+        if (block.subject.id != _selectedId) block,
       for (final block in blocks)
-        if (block.item.id == _selectedId) block,
+        if (block.subject.id == _selectedId) block,
     ];
 
     return NotebookPaperFill(
@@ -74,18 +86,21 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
               )),
               for (final block in stacked)
                 DayTimelineEntry(
-                  key: ValueKey(block.item.id),
+                  key: ValueKey(block.subject.id),
                   block: block,
-                  selected: block.item.id == _selectedId,
+                  selected: block.subject.id == _selectedId,
                   onSelect: () => setState(() {
-                    _selectedId = block.item.id;
+                    _selectedId = block.subject.id;
                     _draftStart = null;
                   }),
-                  onOpen: () => context.pageTurnPush(
-                      '/memory/item/${Uri.encodeComponent(block.item.id)}'),
-                  onSave: (item) => ref
-                      .read(memoryItemsControllerProvider.notifier)
-                      .update(item),
+                  onOpen: () => context.pageTurnPush(_pathOf(block.subject)),
+                  onSave: (start, end) => _move(block.subject, start, end),
+                  body: (shown) => switch (shown.subject) {
+                    DayTimelineRecord(:final item) =>
+                      DayTimelineCardBody(item: item, height: shown.height),
+                    DayTimelineShopping(:final list) =>
+                      DayTimelineShoppingBody(list: list, height: shown.height),
+                  },
                 ),
               if (_draftStart != null)
                 DayTimelineDraftFrame(
@@ -101,5 +116,26 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
         ),
       ),
     );
+  }
+
+  String _pathOf(DayTimelineSubject subject) => switch (subject) {
+        DayTimelineRecord(:final item) =>
+          '/memory/item/${Uri.encodeComponent(item.id)}',
+        DayTimelineShopping(:final list) =>
+          '/shopping/item/${Uri.encodeComponent(list.id)}',
+      };
+
+  /// Табличку протянули: запись и закупка меняют время каждая у себя.
+  void _move(DayTimelineSubject subject, int start, int end) {
+    switch (subject) {
+      case DayTimelineRecord(:final item):
+        ref.read(memoryItemsControllerProvider.notifier).update(
+              item.copyWith(timeMinutes: start, endMinutes: end),
+            );
+      case DayTimelineShopping(:final list):
+        ref.read(shoppingListsControllerProvider.notifier).save(
+              list.copyWith(startMinutes: start, endMinutes: end),
+            );
+    }
   }
 }

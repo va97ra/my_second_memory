@@ -1,4 +1,3 @@
-import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
 import 'day_timeline_card.dart';
@@ -6,8 +5,9 @@ import 'day_timeline_drag.dart';
 import 'day_timeline_frame.dart';
 import 'day_timeline_geometry.dart';
 
-/// Запись на шкале. Пока её тянут, двигается только картинка: в хранилище она
-/// попадает один раз, когда палец отпустили, а не на каждую минуту по дороге.
+/// Табличка на шкале — запись или закупка. Пока её тянут, двигается только
+/// картинка: в хранилище она попадает один раз, когда палец отпустили, а не
+/// на каждую минуту по дороге.
 class DayTimelineEntry extends StatefulWidget {
   const DayTimelineEntry({
     super.key,
@@ -16,13 +16,18 @@ class DayTimelineEntry extends StatefulWidget {
     required this.onSelect,
     required this.onOpen,
     required this.onSave,
+    required this.body,
   });
 
   final DayTimelineBlock block;
   final bool selected;
   final VoidCallback onSelect;
   final VoidCallback onOpen;
-  final ValueChanged<MemoryItem> onSave;
+  /// Новое время таблички: начало и конец в минутах от полуночи.
+  final void Function(int start, int end) onSave;
+
+  /// Содержимое таблички на её текущей высоте.
+  final Widget Function(DayTimelineBlock shown) body;
 
   @override
   State<DayTimelineEntry> createState() => _DayTimelineEntryState();
@@ -48,9 +53,7 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
     final block = widget.block;
     if (shown != null &&
         (shown.start != block.start || shown.end != block.end)) {
-      widget.onSave(
-        block.item.copyWith(timeMinutes: shown.start, endMinutes: shown.end),
-      );
+      widget.onSave(shown.start, shown.end);
     }
     setState(() => _preview = null);
   }
@@ -84,7 +87,10 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
         onTap: widget.selected ? widget.onOpen : widget.onSelect,
         onLift: widget.onSelect,
         onCancel: () => setState(() => _preview = null),
-        child: DayTimelineCard(block: shown, selected: widget.selected),
+        child: DayTimelineCard(
+          selected: widget.selected,
+          child: widget.body(shown),
+        ),
       ),
     );
   }

@@ -12,6 +12,7 @@ import '../features/security/security.dart';
 import '../features/settings/settings.dart';
 import '../features/sync/sync.dart';
 import '../features/shift_schedules/shift_schedules.dart';
+import '../features/shopping/shopping.dart';
 import '../features/calculator/calculator.dart';
 import '../features/finance/finance.dart';
 import '../features/converter/converter.dart';
@@ -74,11 +75,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/accounts',
+                path: '/shopping',
                 pageBuilder: (context, state) => pageTurnPage(
                   context: context,
                   state: state,
-                  child: const AccountsScreen(),
+                  child: const ShoppingScreen(),
                 ),
               ),
             ],
@@ -122,6 +123,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           state: state,
           animateRoute: false,
           child: const ConverterScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/tools/accounts',
+        pageBuilder: (context, state) => pageTurnPage(
+          context: context,
+          state: state,
+          animateRoute: false,
+          child: const AccountsScreen(),
         ),
       ),
       GoRoute(
@@ -183,6 +193,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           );
         },
+      ),
+      GoRoute(
+        path: '/shopping/new',
+        pageBuilder: (context, state) => pageTurnPage(
+          context: context,
+          state: state,
+          interceptBack: false,
+          child: const ShoppingEditorScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/shopping/item/:id',
+        pageBuilder: (context, state) => pageTurnPage(
+          context: context,
+          state: state,
+          interceptBack: false,
+          child: ShoppingEditorScreen(listId: state.pathParameters['id']),
+        ),
       ),
       GoRoute(
         path: '/accounts/new',

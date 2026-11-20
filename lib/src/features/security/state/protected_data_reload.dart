@@ -4,6 +4,7 @@ import '../../accounts/accounts.dart';
 import '../../memory_items/memory_items.dart';
 import '../../recurrence/recurrence.dart';
 import '../../shift_schedules/shift_schedules.dart';
+import '../../shopping/shopping.dart';
 
 /// Перечитывает всё, что хранится под ключом PIN.
 ///
@@ -17,6 +18,8 @@ void reloadProtectedData(WidgetRef ref) {
   ref.invalidate(shiftSchedulesControllerProvider);
   ref.invalidate(accountRepositoryProvider);
   ref.invalidate(accountsControllerProvider);
+  ref.invalidate(shoppingListRepositoryProvider);
+  ref.invalidate(shoppingListsControllerProvider);
   ref.invalidate(recurrenceRepositoryProvider);
   ref.invalidate(recurrenceExceptionRepositoryProvider);
   ref.invalidate(recurrenceExceptionControllerProvider);
