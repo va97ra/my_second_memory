@@ -71,21 +71,37 @@ class ShoppingFooter extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            height: 48,
+          // Пока не вписано ни одной цены, подтверждать нечего, и кнопки нет
+          // вовсе: серая неактивная только сбивала, когда список ещё
+          // составляют дома (решение владельца 20 ноября 2026). С первой
+          // ценой она плавно выезжает.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
             child: list.isConfirmed
-                ? OutlinedButton.icon(
-                    key: const ValueKey('shopping_reopen'),
-                    onPressed: onReopen,
-                    icon: const Icon(Icons.undo_rounded),
-                    label: Text(strings.shoppingReopen),
+                ? SizedBox(
+                    height: 48,
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('shopping_reopen'),
+                      onPressed: onReopen,
+                      icon: const Icon(Icons.undo_rounded),
+                      label: Text(strings.shoppingReopen),
+                    ),
                   )
-                : FilledButton.icon(
-                    key: const ValueKey('shopping_confirm'),
-                    onPressed: canConfirmShopping(list) ? onConfirm : null,
-                    icon: const Icon(Icons.check_rounded),
-                    label: Text(strings.shoppingConfirm),
-                  ),
+                : canConfirmShopping(list)
+                    ? SizedBox(
+                        height: 48,
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          key: const ValueKey('shopping_confirm'),
+                          onPressed: onConfirm,
+                          icon: const Icon(Icons.check_rounded),
+                          label: Text(strings.shoppingConfirm),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
           ),
         ],
       ),
