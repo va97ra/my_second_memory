@@ -9,6 +9,7 @@ export 'src/calculator/calculator_engine.dart';
 export 'src/calculator/calculator_types.dart';
 export 'src/finance/exchange_rates.dart';
 export 'src/finance/finance_entry.dart';
+export 'src/finance/finance_receipt.dart';
 export 'src/finance/finance_summary.dart';
 export 'src/finance/money_amount.dart';
 export 'src/accounts/account_item.dart';

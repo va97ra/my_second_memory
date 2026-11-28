@@ -2,9 +2,9 @@ import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
-import 'shopping_price_field.dart';
+import 'shopping_item_fields.dart';
 
-/// Строка закупки: галочка «купил», что и сколько, графа цены.
+/// Товар в закупке: название и отметка покупки над полями расчёта.
 ///
 /// Долгое нажатие на название открывает правку строки, смахивание убирает
 /// её из списка.
@@ -12,7 +12,8 @@ class ShoppingItemRow extends StatelessWidget {
   const ShoppingItemRow({
     super.key,
     required this.item,
-    required this.currencyMark,
+    required this.shaded,
+    required this.currencyCode,
     required this.onChanged,
     required this.onRemove,
     required this.onEdit,
@@ -20,86 +21,88 @@ class ShoppingItemRow extends StatelessWidget {
   });
 
   final ShoppingItem item;
-  final String currencyMark;
-  final ValueChanged<ShoppingItem> onChanged;
+  final bool shaded;
+  final String currencyCode;
+  final ValueChanged<ShoppingItem Function(ShoppingItem)> onChanged;
   final VoidCallback onRemove;
   final VoidCallback onEdit;
 
-  /// Подпись крестика: «Убрать из списка».
+  /// Подпись корзины: «Убрать из списка».
   final String removeTooltip;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final quantity = shoppingQuantityLabel(item.quantity);
+    final colors = theme.colorScheme;
+    final rowColor = colors.brightness == Brightness.dark
+        ? Color.alphaBlend(Colors.black.withValues(alpha: 0.12), colors.surface)
+        : Color.alphaBlend(Colors.white.withValues(alpha: 0.7), colors.surface);
+    final backgroundColor = shaded
+        ? Color.alphaBlend(colors.onSurface.withValues(alpha: 0.12), rowColor)
+        : rowColor;
 
     return Dismissible(
       key: ValueKey('shopping_row_${item.id}'),
       direction: DismissDirection.endToStart,
       onDismissed: (_) => onRemove(),
       background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 16),
-        child: Icon(Icons.delete_rounded, color: theme.colorScheme.error),
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: 16),
+        child: Icon(Icons.delete_outline_rounded, color: colors.error),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: [
-            Checkbox(
-              key: ValueKey('shopping_bought_${item.id}'),
-              value: item.bought,
-              onChanged: (value) =>
-                  onChanged(item.copyWith(bought: value ?? false)),
-            ),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onLongPress: onEdit,
-                child: Text(
-                  item.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Checkbox(
+                    key: ValueKey('shopping_bought_${item.id}'),
+                    value: item.bought,
+                    onChanged: (value) =>
+                        onChanged((current) => current.copyWith(bought: value)),
                   ),
-                ),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onLongPress: onEdit,
+                      child: Text(
+                        item.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: ValueKey('shopping_remove_${item.id}'),
+                    tooltip: removeTooltip,
+                    onPressed: onRemove,
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    style: notebookIconButtonStyle(),
+                  ),
+                ],
               ),
-            ),
-            if (quantity.isNotEmpty) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  quantity,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+              ShoppingItemFields(
+                item: item,
+                currencyCode: currencyCode,
+                onChanged: onChanged,
               ),
             ],
-            const SizedBox(width: 8),
-            ShoppingPriceField(
-              item: item,
-              currencyMark: currencyMark,
-              onChanged: onChanged,
-            ),
-            IconButton(
-              key: ValueKey('shopping_remove_${item.id}'),
-              tooltip: removeTooltip,
-              onPressed: onRemove,
-              icon: Icon(
-                Icons.close_rounded,
-                size: 20,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              style: notebookIconButtonStyle(),
-            ),
-          ],
+          ),
         ),
       ),
     );

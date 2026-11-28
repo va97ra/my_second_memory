@@ -90,19 +90,26 @@ class ShoppingCard extends ConsumerWidget {
                   ),
                   Text(
                     list.isConfirmed
-                        ? '−${formatMoneyWithMark(
-                            list.total.toString(),
-                            list.currencyCode ?? '',
-                          )}'
-                            .trim()
+                        ? strings.shoppingTotalLabel(
+                            formatMoneyWithMark(
+                              list.total.toString(),
+                              list.currencyCode ?? '',
+                            ),
+                          )
                         : strings.shoppingBoughtOf(
                             list.boughtItems.length,
                             list.items.length,
                           ),
+                    key: list.isConfirmed
+                        ? const ValueKey('shopping_confirmed_card_total')
+                        : null,
+                    textAlign:
+                        list.isConfirmed ? TextAlign.end : TextAlign.start,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: muted?.copyWith(
-                      color: list.isConfirmed ? AppPalette.danger : null,
+                      color:
+                          list.isConfirmed ? theme.colorScheme.onSurface : null,
                       fontWeight: FontWeight.w800,
                     ),
                   ),

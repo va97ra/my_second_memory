@@ -65,12 +65,25 @@ void main() {
     await _confirm(controller);
 
     final list = controller.state.single;
-    await controller.save(list.withItem(
-      list.items.last.copyWith(price: '700', bought: true),
-    ));
+    await Future.wait([
+      controller.updateItem(
+        list.id,
+        'coffee',
+        (item) => item.copyWith(unitPrice: '5', bought: true),
+      ),
+      controller.updateItem(
+        list.id,
+        'coffee',
+        (item) => item.copyWith(quantity: '3 шт'),
+      ),
+    ]);
 
     expect(container.read(financeControllerProvider), hasLength(1));
-    expect(_expense(container)!.amount, '789');
+    expect(_expense(container)!.amount, '104');
+    final saved =
+        (await const LocalShoppingListRepository().loadLists()).single;
+    expect(saved.items.last.unitPrice, '5');
+    expect(saved.items.last.quantity, '3 шт');
   });
 
   test('reopening and deleting take the expense away', () async {

@@ -72,9 +72,8 @@ class ShoppingList {
   /// Сколько потрачено: купленные строки с ценой.
   Decimal get total {
     var sum = Decimal.zero;
-    for (final item in items) {
-      final price = item.price;
-      if (item.bought && price != null) sum += Decimal.parse(price);
+    for (final item in boughtItems) {
+      sum += item.total ?? Decimal.zero;
     }
     return sum;
   }

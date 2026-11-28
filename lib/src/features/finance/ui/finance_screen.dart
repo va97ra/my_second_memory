@@ -11,6 +11,7 @@ import 'widgets/finance_action_buttons.dart';
 import 'widgets/finance_month_header.dart';
 import 'widgets/finance_entry_sheet_launcher.dart';
 import 'widgets/finance_entry_list.dart';
+import 'widgets/finance_receipt_button.dart';
 import 'widgets/finance_summary_card.dart';
 
 class FinanceScreen extends ConsumerWidget {
@@ -67,6 +68,10 @@ class FinanceScreen extends ConsumerWidget {
                           FinanceEntryKind.expense,
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      const SizedBox(
+                          width: double.infinity,
+                          child: FinanceReceiptButton()),
                     ],
                   ),
                 ),

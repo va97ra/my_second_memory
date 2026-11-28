@@ -2,27 +2,34 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
+import 'shopping_item_fields.dart';
+
 /// Ответ правки строки: новая строка или «убрать из списка».
 typedef ShoppingItemEdit = ({ShoppingItem? item, bool remove});
 
-/// Правка строки закупки: название и количество.
+/// Правка названия, количества и цены товара.
 class ShoppingItemDialog extends StatefulWidget {
-  const ShoppingItemDialog({super.key, required this.item});
+  const ShoppingItemDialog({
+    super.key,
+    required this.item,
+    required this.currencyCode,
+  });
 
   final ShoppingItem item;
+  final String currencyCode;
 
   @override
   State<ShoppingItemDialog> createState() => _ShoppingItemDialogState();
 }
 
 class _ShoppingItemDialogState extends State<ShoppingItemDialog> {
+  final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.item.name);
-  late final _quantity = TextEditingController(text: widget.item.quantity);
+  late ShoppingItem _draft = widget.item;
 
   @override
   void dispose() {
     _name.dispose();
-    _quantity.dispose();
     super.dispose();
   }
 
@@ -30,22 +37,31 @@ class _ShoppingItemDialogState extends State<ShoppingItemDialog> {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
     return AlertDialog(
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            key: const ValueKey('shopping_item_name'),
-            controller: _name,
-            autofocus: true,
-            decoration: InputDecoration(labelText: strings.shoppingItemName),
+      scrollable: true,
+      content: SizedBox(
+        width: 360,
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const ValueKey('shopping_item_name'),
+                controller: _name,
+                autofocus: true,
+                decoration:
+                    InputDecoration(labelText: strings.shoppingItemName),
+              ),
+              const SizedBox(height: 12),
+              ShoppingItemFields(
+                item: _draft,
+                currencyCode: widget.currencyCode,
+                showLegacyAmountAction: true,
+                onChanged: (update) => setState(() => _draft = update(_draft)),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const ValueKey('shopping_item_quantity'),
-            controller: _quantity,
-            decoration: InputDecoration(labelText: strings.shoppingQuantity),
-          ),
-        ],
+        ),
       ),
       actions: [
         TextButton(
@@ -57,12 +73,11 @@ class _ShoppingItemDialogState extends State<ShoppingItemDialog> {
         ),
         FilledButton(
           onPressed: () {
-            if (_name.text.trim().isEmpty) return;
+            if (_name.text.trim().isEmpty || !_form.currentState!.validate()) {
+              return;
+            }
             Navigator.pop<ShoppingItemEdit>(context, (
-              item: widget.item.copyWith(
-                name: _name.text,
-                quantity: _quantity.text,
-              ),
+              item: _draft.copyWith(name: _name.text),
               remove: false,
             ));
           },

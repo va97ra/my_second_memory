@@ -46,7 +46,7 @@ class ShoppingCatalog {
         entries[key] = ShoppingCatalogEntry(
           name: item.name,
           quantity: item.quantity,
-          price: item.price ?? previous?.price,
+          price: item.total?.toString() ?? previous?.price,
           boughtCount: (previous?.boughtCount ?? 0) + (item.bought ? 1 : 0),
           lastUsed: list.updatedAt,
           section: item.section ?? previous?.section,

@@ -1,4 +1,5 @@
 import 'package:ez_design/ez_design.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -127,5 +128,54 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(sheetScale(tester), 1);
+  });
+
+  testWidgets('кнопка Material сжимается мышью и закрывает диалог',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  actions: [
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const SizedBox(width: 200, child: Text('Готово')),
+                    ),
+                  ],
+                ),
+              ),
+              child: const Text('Открыть'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Открыть'));
+    await tester.pumpAndSettle();
+
+    final confirm = find.widgetWithText(FilledButton, 'Готово');
+    final gesture = await tester.startGesture(
+      tester.getCenter(confirm),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pump();
+    await tester.pump(PressPulse.duration);
+    final pulse = tester.widget<Transform>(find.descendant(
+      of: confirm,
+      matching: find.byKey(const ValueKey('press_pulse')),
+    ));
+    expect(pulse.transform.storage[0], closeTo(0.95, 0.0001));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(confirm, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

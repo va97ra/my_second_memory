@@ -74,6 +74,28 @@ class ShoppingListsController extends Notifier<List<ShoppingList>> {
   /// Записывает новую или изменённую закупку.
   Future<void> save(ShoppingList list) async {
     await _loadFuture;
+    await _saveLoaded(list);
+  }
+
+  /// Правка отдельного поля применяется к последней версии товара.
+  Future<void> updateItem(
+    String listId,
+    String itemId,
+    ShoppingItem Function(ShoppingItem) update,
+  ) async {
+    await _loadFuture;
+    final list = _byId(listId);
+    if (list == null) return;
+    for (final item in list.items) {
+      if (item.id == itemId) {
+        final edited = update(item);
+        if (!identical(edited, item)) await _saveLoaded(list.withItem(edited));
+        return;
+      }
+    }
+  }
+
+  Future<void> _saveLoaded(ShoppingList list) async {
     final saved = list.copyWith(updatedAt: DateTime.now());
     final exists = state.any((existing) => existing.id == saved.id);
     state = exists
@@ -84,7 +106,8 @@ class ShoppingListsController extends Notifier<List<ShoppingList>> {
         : [...state, saved];
     await _persist();
     _sync.shoppingListsChanged();
-    if (saved.isConfirmed) await _refreshExpense(saved);
+    final latest = _byId(saved.id);
+    if (latest != null && latest.isConfirmed) await _refreshExpense(latest);
   }
 
   /// Записывает сумму в расходы и помечает закупку подтверждённой.

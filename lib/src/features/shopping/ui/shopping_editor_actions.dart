@@ -33,9 +33,29 @@ class ShoppingEditorActions {
 
   Future<void> save(ShoppingList list) => _controller.save(list);
 
+  Future<void> updateItem(
+    String id,
+    ShoppingItem Function(ShoppingItem) update,
+  ) =>
+      _controller.updateItem(current().id, id, update);
+
   /// Набранное в поле или выбранное в каталоге: новые строки встают сверху.
-  Future<void> addTyped(String text, [String? section]) async {
-    final lines = parseShoppingInput(text);
+  Future<void> addTyped(
+    String text, [
+    String? section,
+    String quantity = '',
+  ]) async {
+    final parsed = parseShoppingInput(text);
+    final trimmedQuantity = quantity.trim();
+    final lines = [
+      for (final line in parsed)
+        if (parsed.length == 1 &&
+            line.quantity.isEmpty &&
+            trimmedQuantity.isNotEmpty)
+          ShoppingInputLine(name: line.name, quantity: trimmedQuantity)
+        else
+          line,
+    ];
     // Вписанное руками снова возвращает убранную заготовку: человек явно
     // хочет её видеть.
     if (section != null) {
@@ -73,15 +93,20 @@ class ShoppingEditorActions {
   }
 
   Future<void> editItem(ShoppingItem item) async {
+    final list = current();
     final edit = await showDialog<ShoppingItemEdit>(
       context: context,
-      builder: (context) => ShoppingItemDialog(item: item),
+      builder: (context) => ShoppingItemDialog(
+        item: item,
+        currencyCode: list.currencyCode ?? ref.read(financeCurrencyProvider),
+      ),
     );
-    if (edit == null) return;
-    final list = current();
-    await save(
-      edit.remove ? list.withoutItem(item.id) : list.withItem(edit.item!),
-    );
+    if (edit == null || !context.mounted) return;
+    if (edit.remove) {
+      await save(current().withoutItem(item.id));
+    } else {
+      await updateItem(item.id, (_) => edit.item!);
+    }
   }
 
   Future<void> rename() async {
@@ -89,14 +114,60 @@ class ShoppingEditorActions {
       context: context,
       builder: (context) => ShoppingRenameDialog(title: current().title),
     );
-    if (title == null) return;
+    if (title == null || !context.mounted) return;
     await save(current().copyWith(title: title));
+  }
+
+  Future<void> setDate(DateTime? day) async {
+    final list = current();
+    if (list.plannedOn == day) return;
+    await save(list.copyWith(plannedOn: day, clearPlannedOn: day == null));
+  }
+
+  Future<void> pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current().plannedOn ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && context.mounted) await setDate(picked);
+  }
+
+  Future<void> pickTime() async {
+    final list = current();
+    final from = list.startMinutes ?? 9 * 60;
+    final start = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: from ~/ 60, minute: from % 60),
+    );
+    if (start == null || !context.mounted) return;
+    final startMinutes = start.hour * 60 + start.minute;
+    final to = list.endMinutes ?? startMinutes + 60;
+    final end = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: (to ~/ 60) % 24, minute: to % 60),
+    );
+    if (!context.mounted) return;
+    final endMinutes = end == null ? null : end.hour * 60 + end.minute;
+    await save(current().copyWith(clearTime: true).copyWith(
+          startMinutes: startMinutes,
+          endMinutes: endMinutes != null && endMinutes > startMinutes
+              ? endMinutes
+              : null,
+        ));
+  }
+
+  Future<void> clearTime() async {
+    final list = current();
+    if (list.startMinutes != null) await save(list.copyWith(clearTime: true));
   }
 
   Future<void> confirm() async {
     final strings = AppStrings.of(context);
     final currency = ref.read(financeCurrencyProvider.notifier);
     await currency.load();
+    if (!context.mounted) return;
     await _controller.confirm(
       current().id,
       category: strings.defaultExpenseCategories.first,
@@ -108,7 +179,7 @@ class ShoppingEditorActions {
 
   Future<void> delete() async {
     final list = current();
-    if (!await confirmShoppingDelete(context, list)) return;
+    if (!await confirmShoppingDelete(context, list) || !context.mounted) return;
     await _controller.delete(list.id);
     if (context.mounted) await context.pageTurnPop();
   }

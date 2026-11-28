@@ -1,23 +1,27 @@
+import 'package:decimal/decimal.dart';
+
 import '../finance/money_amount.dart';
+import 'shopping_input.dart';
 
 /// Одна строка закупки: что купить, сколько и за сколько купил.
-///
-/// Цена пустая, пока товар не куплен: её вписывают в магазине или дома по
-/// чеку. Количество — то, что человек написал («2», «10 шт», «1,5 кг»), а не
-/// число: считать с ним нечего, его только читают.
 class ShoppingItem {
   ShoppingItem({
     required String id,
     required String name,
     String quantity = '',
     String? price,
+    String? unitPrice,
     this.bought = false,
     this.section,
     required this.createdAt,
   })  : id = id.trim(),
         name = name.trim(),
         quantity = quantity.trim(),
-        price = price == null ? null : normalizedMoneyAmount(price) {
+        price = price == null || unitPrice != null
+            ? null
+            : normalizedMoneyAmount(price),
+        unitPrice =
+            unitPrice == null ? null : normalizedMoneyAmount(unitPrice) {
     if (this.id.isEmpty) {
       throw const FormatException('Shopping item id must not be empty');
     }
@@ -30,8 +34,11 @@ class ShoppingItem {
   final String name;
   final String quantity;
 
-  /// Цена строкой без хвостовых нулей ([normalizedMoneyAmount]) или `null`.
+  /// Сумма с чека у строки, сохранённой до ввода цены за единицу.
   final String? price;
+
+  /// Цена за единицу строкой без хвостовых нулей ([normalizedMoneyAmount]).
+  final String? unitPrice;
   final bool bought;
 
   /// Раздел заготовок, к которому товар отнесли: «dairy», «bread»… По нему
@@ -40,10 +47,21 @@ class ShoppingItem {
   final String? section;
   final DateTime createdAt;
 
+  Decimal? get total {
+    final unitPrice = this.unitPrice;
+    if (unitPrice == null) {
+      final legacyTotal = price;
+      return legacyTotal == null ? null : Decimal.parse(legacyTotal);
+    }
+    final amount = shoppingQuantityAmount(quantity);
+    return amount == null ? null : amount * Decimal.parse(unitPrice);
+  }
+
   ShoppingItem copyWith({
     String? name,
     String? quantity,
     String? price,
+    String? unitPrice,
     bool clearPrice = false,
     bool? bought,
   }) {
@@ -52,6 +70,7 @@ class ShoppingItem {
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
       price: clearPrice ? null : price ?? this.price,
+      unitPrice: clearPrice ? null : unitPrice ?? this.unitPrice,
       bought: bought ?? this.bought,
       section: section,
       createdAt: createdAt,
@@ -62,7 +81,9 @@ class ShoppingItem {
         'id': id,
         'name': name,
         'quantity': quantity,
-        'price': price,
+        // Старые версии читают price как сумму всей строки.
+        'price': total?.toString(),
+        if (unitPrice != null) 'unitPrice': unitPrice,
         'bought': bought,
         'section': section,
         'createdAt': createdAt.toUtc().toIso8601String(),
@@ -74,6 +95,7 @@ class ShoppingItem {
       name: json['name'] as String,
       quantity: json['quantity'] as String? ?? '',
       price: json['price'] as String?,
+      unitPrice: json['unitPrice'] as String?,
       bought: json['bought'] as bool? ?? false,
       section: json['section'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),

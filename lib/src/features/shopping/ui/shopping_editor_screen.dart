@@ -17,8 +17,6 @@ import 'widgets/shopping_catalog_sections.dart';
 import 'widgets/shopping_editor_menu.dart';
 import 'widgets/shopping_footer.dart';
 import 'widgets/shopping_item_row.dart';
-import 'widgets/shopping_plan_bar.dart';
-import 'widgets/shopping_total_card.dart';
 
 /// Карточка закупки: когда, что купить, за сколько купил.
 ///
@@ -47,6 +45,7 @@ class _ShoppingEditorScreenState extends ConsumerState<ShoppingEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
+    final theme = Theme.of(context);
     final loadState =
         widget.listId == null ? null : ref.watch(shoppingListsLoadProvider);
     if (loadState != null && loadState.isLoading) {
@@ -73,7 +72,9 @@ class _ShoppingEditorScreenState extends ConsumerState<ShoppingEditorScreen> {
       for (final section in strings.shoppingStarterCatalog) ...section.items,
     ];
 
-    final mark = currencyMark(list.currencyCode ?? currency);
+    final priceCurrency = list.currencyCode ?? currency;
+    final actions = _actions;
+    const cardContentInset = EdgeInsets.symmetric(horizontal: 8);
     return Scaffold(
       body: WarmGradientBackground(
         child: Column(
@@ -99,73 +100,91 @@ class _ShoppingEditorScreenState extends ConsumerState<ShoppingEditorScreen> {
               ),
               backLocation: '/shopping',
               trailing: [
-                if (stored != null)
-                  ShoppingEditorMenu(
-                    onRename: _actions.rename,
-                    onDelete: _actions.delete,
-                  ),
+                ShoppingEditorMenu(
+                  list: list,
+                  onDateChanged: actions.setDate,
+                  onPickDate: actions.pickDate,
+                  onPickTime: actions.pickTime,
+                  onClearTime: actions.clearTime,
+                  onRename: stored == null ? null : actions.rename,
+                  onDelete: stored == null ? null : actions.delete,
+                ),
               ],
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                key: const ValueKey('shopping_editor_scroll'),
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                 children: [
-                  ShoppingPlanBar(list: list, onChanged: _actions.save),
-                  const SizedBox(height: 10),
-                  ShoppingAddPanel(
-                    sections: shoppingCatalogSections(
-                      strings,
-                      catalog: catalog,
-                      now: DateTime.now(),
-                      hidden: hidden,
-                    ),
-                    isChecked: (name) => inList.contains(shoppingNameKey(name)),
-                    onToggle: _actions.toggleNamed,
-                    suggest: (query) => catalog.suggest(
-                      query,
-                      starter: starter,
-                      excluding: {...inList, ...hidden},
-                    ),
-                    onAdd: _actions.addTyped,
-                    onRemoveTemplate: _actions.removeTemplate,
-                  ),
-                  if (list.items.isNotEmpty) ...[
-                    // Закупка — на карточках страницы, как финансы: в тёмной
-                    // теме они тёмные, в светлой светлые.
-                    Card(
-                      margin: const EdgeInsets.only(top: 10),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 6,
-                        ),
-                        child: Column(
-                          children: [
-                            for (final item in list.items)
-                              ShoppingItemRow(
-                                key: ValueKey(item.id),
-                                item: item,
-                                currencyMark: mark,
-                                onChanged: (edited) =>
-                                    _actions.save(_list.withItem(edited)),
-                                onRemove: () =>
-                                    _actions.save(_list.withoutItem(item.id)),
-                                onEdit: () => _actions.editItem(item),
-                                removeTooltip: strings.shoppingRemoveItem,
-                              ),
+                  Card(
+                    key: const ValueKey('shopping_items_card'),
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: cardContentInset,
+                            child: Text(
+                              list.isConfirmed
+                                  ? strings.shoppingGoodsTitle
+                                  : strings.shoppingDraftTitle,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          for (final (index, item) in list.items.indexed) ...[
+                            if (index > 0) const SizedBox(height: 2),
+                            ShoppingItemRow(
+                              key: ValueKey(item.id),
+                              item: item,
+                              shaded: index.isEven,
+                              currencyCode: priceCurrency,
+                              onChanged: (update) =>
+                                  actions.updateItem(item.id, update),
+                              onRemove: () =>
+                                  actions.save(_list.withoutItem(item.id)),
+                              onEdit: () => actions.editItem(item),
+                              removeTooltip: strings.shoppingRemoveItem,
+                            ),
                           ],
-                        ),
+                          if (list.items.isNotEmpty) const SizedBox(height: 8),
+                          Padding(
+                            padding: cardContentInset,
+                            child: ShoppingAddPanel(
+                              key: const ValueKey('shopping_add_panel'),
+                              sections: shoppingCatalogSections(
+                                strings,
+                                catalog: catalog,
+                                now: DateTime.now(),
+                                hidden: hidden,
+                              ),
+                              isChecked: (name) =>
+                                  inList.contains(shoppingNameKey(name)),
+                              onToggle: actions.toggleNamed,
+                              suggest: (query) => catalog.suggest(
+                                query,
+                                starter: starter,
+                                excluding: {...inList, ...hidden},
+                              ),
+                              onAdd: actions.addTyped,
+                              onRemoveTemplate: actions.removeTemplate,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    ShoppingTotalCard(list: list, currencyCode: currency),
-                  ],
+                  ),
                 ],
               ),
             ),
             ShoppingFooter(
               list: list,
-              onConfirm: _actions.confirm,
-              onReopen: _actions.reopen,
+              currencyCode: currency,
+              onConfirm: actions.confirm,
+              onReopen: actions.reopen,
             ),
           ],
         ),

@@ -14,7 +14,9 @@ class FinanceMonthController extends Notifier<DateTime> {
   }
 
   /// Листает на [offset] месяцев вперёд или назад.
-  void shift(int offset) => state = DateTime(state.year, state.month + offset);
+  void shift(int offset) => show(DateTime(state.year, state.month + offset));
+
+  void show(DateTime date) => state = DateTime(date.year, date.month);
 }
 
 final financeCurrencyProvider =

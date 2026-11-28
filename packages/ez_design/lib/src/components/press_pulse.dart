@@ -61,7 +61,17 @@ class _PressPulseState extends State<PressPulse>
     super.didUpdateWidget(oldWidget);
     final pressed = widget.pressed;
     if (pressed == null || pressed == oldWidget.pressed) return;
-    pressed ? _down() : _release();
+    if (!pressed) {
+      unawaited(_release());
+      return;
+    }
+    // Кнопка Material сообщает о нажатии во время построения. Размер можно
+    // измерить после раскладки этого кадра.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.pressed != true) return;
+      _prepare();
+      _press.forward();
+    });
   }
 
   @override
@@ -71,18 +81,10 @@ class _PressPulseState extends State<PressPulse>
     super.dispose();
   }
 
-  // Палец может подняться, когда виджета уже нет: листок унесли, и на его месте
-  // другое дерево. Сообщение о пальце приходит всё равно.
   void _prepare() {
     final side = context.size?.longestSide ?? 0;
     _depth = side <= 0 ? _maxDepth : math.min(_maxDepth, _pixels / side);
     _held = true;
-  }
-
-  void _down() {
-    if (!mounted) return;
-    _prepare();
-    _press.forward();
   }
 
   void _pointerDown(PointerDownEvent event) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,12 +127,19 @@ void main() {
     expect(pinField, findsOneWidget);
     await tester.enterText(pinField, '1234');
     final unlockButton = find.widgetWithText(FilledButton, 'Открыть');
-    await tester.tap(unlockButton);
+    final mouse = await tester.startGesture(
+      tester.getCenter(unlockButton),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await mouse.up();
     await tester.tap(unlockButton);
 
     expect(security.unlockAttempts, 1);
     security.unlockCompleter.complete(null);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
 

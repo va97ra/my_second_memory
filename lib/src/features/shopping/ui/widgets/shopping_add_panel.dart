@@ -1,16 +1,13 @@
 import 'package:ez_core/ez_core.dart';
-import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import 'shopping_catalog_section.dart';
+import 'shopping_catalog_products.dart';
 import 'shopping_catalog_sections.dart';
 import 'shopping_manual_entry.dart';
+import 'shopping_plan_button.dart';
 
-/// Полоска «Добавить…»: нажатие раскрывает под ней окно добавления.
-///
-/// Сверху строка, чтобы вписать своё, с плюсом справа; ниже разделы
-/// заготовок — каждый свёрнут и раскрывается своим списком с галочками.
-/// Закрытое окно — одна строка (решение владельца 20 ноября 2026).
+/// Кнопка в карточке закупки и каталог, раскрывающийся под ней.
 class ShoppingAddPanel extends StatefulWidget {
   const ShoppingAddPanel({
     super.key,
@@ -24,11 +21,9 @@ class ShoppingAddPanel extends StatefulWidget {
 
   final List<ShoppingSection> sections;
   final bool Function(String name) isChecked;
-
-  /// Галочка у заготовки; [section] — раздел, в котором её отметили.
   final void Function(String name, bool checked, String section) onToggle;
   final List<String> Function(String query) suggest;
-  final void Function(String text, String? section) onAdd;
+  final void Function(String text, String? section, String quantity) onAdd;
   final ValueChanged<String> onRemoveTemplate;
 
   @override
@@ -36,47 +31,62 @@ class ShoppingAddPanel extends StatefulWidget {
 }
 
 class _ShoppingAddPanelState extends State<ShoppingAddPanel> {
+  final _buttonFocus = FocusNode();
   bool _open = false;
+  String? _sectionId;
+
+  @override
+  void dispose() {
+    _buttonFocus.dispose();
+    super.dispose();
+  }
+
+  void _closeWithKeyboard() {
+    setState(() => _open = false);
+    _buttonFocus.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return CallbackShortcuts(
+      bindings: {
+        if (_open)
+          const SingleActivator(LogicalKeyboardKey.escape): _closeWithKeyboard,
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          NotebookPressable(
-            key: const ValueKey('shopping_add_strip'),
-            onTap: () => setState(() => _open = !_open),
-            borderRadius: BorderRadius.zero,
-            child: SizedBox(
-              height: 52,
+          Semantics(
+            expanded: _open,
+            child: OutlinedButton(
+              key: const ValueKey('shopping_add_strip'),
+              focusNode: _buttonFocus,
+              onPressed: () => setState(() => _open = !_open),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Color.alphaBlend(
+                  colors.primary.withValues(alpha: 0.10),
+                  colors.surface,
+                ),
+                side: BorderSide(color: colors.primary.withValues(alpha: 0.28)),
+                elevation: 0,
+                minimumSize: const Size(0, 48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
               child: Row(
                 children: [
-                  const SizedBox(width: 14),
                   Icon(Icons.add_rounded, color: colors.primary),
                   const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      strings.shoppingAddHint,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
+                  Expanded(child: Text(strings.shoppingAddItems)),
+                  Icon(
+                    _open
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: colors.primary,
                   ),
-                  AnimatedRotation(
-                    turns: _open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    child:
-                        Icon(Icons.expand_more_rounded, color: colors.primary),
-                  ),
-                  const SizedBox(width: 12),
                 ],
               ),
             ),
@@ -87,34 +97,53 @@ class _ShoppingAddPanelState extends State<ShoppingAddPanel> {
             alignment: Alignment.topCenter,
             child: !_open
                 ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ShoppingManualEntry(
-                          sections: [
-                            for (final section in widget.sections)
-                              if (section.id != shoppingFrequentSectionId)
-                                (id: section.id, title: section.title),
-                          ],
-                          suggest: widget.suggest,
-                          onAdd: widget.onAdd,
-                        ),
-                        for (final section in widget.sections)
-                          if (section.items.isNotEmpty)
-                            ShoppingCatalogSection(
-                              key: ValueKey(section.title),
-                              title: section.title,
-                              items: section.items,
-                              isChecked: widget.isChecked,
-                              onToggle: (name, checked) =>
-                                  widget.onToggle(name, checked, section.id),
-                              onRemove: widget.onRemoveTemplate,
-                            ),
-                      ],
-                    ),
-                  ),
+                : _catalog(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _catalog(BuildContext context) {
+    final sections = [
+      for (final section in widget.sections)
+        if (section.id != shoppingFrequentSectionId || section.items.isNotEmpty)
+          section,
+    ];
+    final current = sections.firstWhere(
+      (section) => section.id == _sectionId,
+      orElse: () => sections
+          .firstWhere((section) => section.id != shoppingFrequentSectionId),
+    );
+    return Padding(
+      key: const ValueKey('shopping_catalog_inline'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShoppingPlanButton<String>(
+            key: const ValueKey('shopping_manual_section'),
+            icon: Icons.folder_outlined,
+            label: current.title,
+            options: [
+              for (final section in sections) (section.id, section.title)
+            ],
+            onSelected: (id) => setState(() => _sectionId = id),
+          ),
+          const SizedBox(height: 8),
+          ShoppingManualEntry(
+            section: current.id == shoppingFrequentSectionId
+                ? sections.last.id
+                : current.id,
+            suggest: widget.suggest,
+            onAdd: widget.onAdd,
+          ),
+          ShoppingCatalogProducts(
+            items: current.items,
+            isChecked: widget.isChecked,
+            onToggle: (name, checked) =>
+                widget.onToggle(name, checked, current.id),
+            onRemove: widget.onRemoveTemplate,
           ),
         ],
       ),

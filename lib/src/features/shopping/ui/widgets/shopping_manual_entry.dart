@@ -2,35 +2,30 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
-import 'shopping_plan_button.dart';
 import 'shopping_suggestion_row.dart';
 
-/// Строка, чтобы вписать своё, с плюсом справа и подсказками из каталога.
+/// Строка, чтобы вписать своё, с количеством, плюсом и подсказками.
 ///
 /// Enter или плюс добавляют набранное и оставляют клавиатуру открытой:
 /// следующую строку пишут сразу. Под строкой, пока набирают, — подходящие
 /// названия; нажатие на любое добавляет его.
-///
-/// Над строкой — выбор раздела: вписанное встанет в нём среди заготовок и в
-/// следующий раз отмечается галочкой, а не пишется заново.
 class ShoppingManualEntry extends StatefulWidget {
   const ShoppingManualEntry({
     super.key,
-    required this.sections,
+    required this.section,
     required this.suggest,
     required this.onAdd,
   });
 
-  /// Разделы, к которым можно отнести своё. Последний — «Другое»: он же
-  /// выбран, пока человек ничего не выбрал.
-  final List<({String id, String title})> sections;
+  /// Раздел, к которому относится вписанный вручную товар.
+  final String section;
 
   /// Подходящие названия для набранного.
   final List<String> Function(String query) suggest;
 
-  /// Набранное целиком и раздел; `null` у раздела — подсказка из прошлых
-  /// закупок, у неё раздел уже свой. Строку разбирает тот, кто добавляет.
-  final void Function(String text, String? section) onAdd;
+  /// Набранное целиком, раздел и количество; `null` у раздела — подсказка
+  /// из прошлых закупок, у неё раздел уже свой.
+  final void Function(String text, String? section, String quantity) onAdd;
 
   @override
   State<ShoppingManualEntry> createState() => _ShoppingManualEntryState();
@@ -38,20 +33,26 @@ class ShoppingManualEntry extends StatefulWidget {
 
 class _ShoppingManualEntryState extends State<ShoppingManualEntry> {
   final _controller = TextEditingController();
+  final _quantityController = TextEditingController();
   final _focus = FocusNode();
-  late String _section = widget.sections.last.id;
 
   @override
   void dispose() {
     _controller.dispose();
+    _quantityController.dispose();
     _focus.dispose();
     super.dispose();
   }
 
   void _add(String text, {bool fromHistory = false}) {
     if (text.trim().isEmpty) return;
-    widget.onAdd(text, fromHistory ? null : _section);
+    widget.onAdd(
+      text,
+      fromHistory ? null : widget.section,
+      _quantityController.text,
+    );
     _controller.clear();
+    _quantityController.clear();
     setState(() {});
     _focus.requestFocus();
   }
@@ -62,46 +63,57 @@ class _ShoppingManualEntryState extends State<ShoppingManualEntry> {
     final colors = Theme.of(context).colorScheme;
     final query = _controller.text;
     final suggestions = widget.suggest(query);
-
-    final chosen = widget.sections.firstWhere((s) => s.id == _section);
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(8));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShoppingPlanButton<String>(
-          key: const ValueKey('shopping_manual_section'),
-          icon: Icons.category_rounded,
-          label: '${strings.shoppingPickSection}: ${chosen.title}',
-          options: [
-            for (final section in widget.sections) (section.id, section.title),
-          ],
-          onSelected: (id) => setState(() => _section = id),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          key: const ValueKey('shopping_add_field'),
-          controller: _controller,
-          focusNode: _focus,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: _add,
-          // Своя обработка Enter: без неё поле теряло бы фокус, и клавиатура
-          // пряталась после каждой строки.
-          onEditingComplete: () {},
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: strings.shoppingManualHint,
-            suffixIcon: IconButton(
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const ValueKey('shopping_add_field'),
+                controller: _controller,
+                focusNode: _focus,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: _add,
+                // Без этого Enter снимает фокус и прячет клавиатуру.
+                onEditingComplete: () {},
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: strings.shoppingManualHint,
+                  border: border,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            SizedBox(
+              width: 82,
+              child: TextField(
+                key: const ValueKey('shopping_add_quantity_field'),
+                controller: _quantityController,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _add(_controller.text),
+                onEditingComplete: () {},
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: strings.shoppingQuantityHint,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  border: border,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
               key: const ValueKey('shopping_manual_add'),
               tooltip: strings.shoppingAddHint,
               onPressed: () => _add(_controller.text),
               icon: Icon(Icons.add_rounded, color: colors.primary),
               style: notebookIconButtonStyle(),
             ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
+          ],
         ),
         for (final name in suggestions)
           ShoppingSuggestionRow(

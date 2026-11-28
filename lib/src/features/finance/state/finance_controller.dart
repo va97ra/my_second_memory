@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
 import 'package:ez_core/ez_core.dart';
 import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
@@ -90,6 +93,45 @@ class FinanceController extends Notifier<List<FinanceEntry>> {
     state = _sorted([...state, entry]);
     await _writes.add(() => _repository.upsertAll([entry]));
     _sync.financeEntriesChanged();
+  }
+
+  Future<({FinanceEntry entry, bool added})> importReceipt(
+    FinanceReceipt receipt, {
+    required String category,
+  }) async {
+    final repository = _repository;
+    final sync = _sync;
+    await _loadFuture;
+    final digest = await Sha256().hash(utf8.encode(receipt.fiscalKey));
+    final key = digest.bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    final id = 'receipt_$key';
+    return _writes.add(() async {
+      if (!ref.mounted || !identical(repository, _repository)) {
+        throw StateError('Finance storage changed while importing a receipt');
+      }
+      final existing = state.where((entry) => entry.id == id).firstOrNull;
+      if (existing != null) return (entry: existing, added: false);
+
+      final now = DateTime.now();
+      final entry = FinanceEntry(
+        id: id,
+        kind: FinanceEntryKind.expense,
+        amount: receipt.amount,
+        currencyCode: FinanceReceipt.currencyCode,
+        category: category,
+        occurredOn: receipt.occurredOn,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await repository.upsertAll([entry]);
+      if (ref.mounted && identical(repository, _repository)) {
+        state = _sorted([...state, entry]);
+        sync.financeEntriesChanged();
+      }
+      return (entry: entry, added: true);
+    });
   }
 
   Future<void> update(FinanceEntry entry) async {

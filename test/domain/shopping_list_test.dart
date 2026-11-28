@@ -6,6 +6,7 @@ final _day = DateTime(2026, 11, 20, 9);
 ShoppingItem _item(
   String id, {
   String? price,
+  String? unitPrice,
   bool bought = false,
   String quantity = '',
 }) =>
@@ -14,6 +15,7 @@ ShoppingItem _item(
       name: id,
       quantity: quantity,
       price: price,
+      unitPrice: unitPrice,
       bought: bought,
       createdAt: _day,
     );
@@ -50,6 +52,37 @@ void main() {
     expect(() => _item('a', price: '0'), throwsFormatException);
     expect(tryNormalizedMoneyAmount('12,'), isNull);
     expect(tryNormalizedMoneyAmount(''), isNull);
+  });
+
+  test('line totals use exact decimal quantities and count bought items only',
+      () {
+    final bread =
+        _item('хлеб', quantity: '3 буханки', unitPrice: '5', bought: true);
+    final apples =
+        _item('яблоки', quantity: '1,5 кг', unitPrice: '0,2', bought: true);
+    final coffee = _item('кофе', unitPrice: '70');
+    expect(bread.total.toString(), '15');
+    expect(apples.total.toString(), '0.3');
+    expect(coffee.total.toString(), '70');
+    expect(_list([bread, apples, coffee]).total.toString(), '15.3');
+    expect(apples.copyWith(quantity: '1-2 кг').total, isNull);
+    expect(apples.copyWith(quantity: '0 кг').total, isNull);
+  });
+
+  test('legacy JSON keeps its receipt total until a unit price is entered', () {
+    final oldJson =
+        _item('хлеб', price: '17', quantity: '3', bought: true).toJson();
+    final legacy = ShoppingItem.fromJson(oldJson);
+    expect(legacy.unitPrice, isNull);
+    expect(legacy.copyWith(quantity: '4').total.toString(), '17');
+
+    final updated = legacy.copyWith(unitPrice: '5');
+    final json = updated.toJson();
+    expect(json['price'], '15');
+    expect(json['unitPrice'], '5');
+    final loaded = ShoppingItem.fromJson(json);
+    expect(loaded.copyWith(quantity: '4').total.toString(), '20');
+    expect(loaded.copyWith(clearPrice: true).total, isNull);
   });
 
   test('new goods go on top', () {

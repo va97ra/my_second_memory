@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'shopping_bound_field.dart';
 
-/// Графа цены у строки закупки. Пустая, пока не купили; вписанная цена
+/// Цена за единицу. Пустая, пока не купили; вписанная цена
 /// заодно отмечает товар купленным — в магазине это одно движение, а не два.
 class ShoppingPriceField extends StatelessWidget {
   const ShoppingPriceField({
@@ -14,56 +14,44 @@ class ShoppingPriceField extends StatelessWidget {
     required this.onChanged,
   });
 
-  static const width = 92.0;
-
   final ShoppingItem item;
 
   /// Знак валюты после вписанной цены: «89 ₽».
   final String currencyMark;
-  final ValueChanged<ShoppingItem> onChanged;
+  final ValueChanged<ShoppingItem Function(ShoppingItem)> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final filled = item.price != null;
-    return SizedBox(
-      width: width,
-      child: ShoppingBoundField(
-        key: ValueKey('shopping_price_${item.id}'),
-        value: item.price ?? '',
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textAlign: TextAlign.end,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: AppStrings.of(context).shoppingPrice,
-          suffixText: filled ? currencyMark : null,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(
-              color: filled ? colors.primary : colors.outlineVariant,
-            ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: colors.primary, width: 2),
-          ),
-        ),
-        onChanged: (text) {
-          if (text.trim().isEmpty) {
-            onChanged(item.copyWith(clearPrice: true));
-            return;
-          }
-          // Недописанное («12,») не сохраняется: дождёмся следующей цифры.
-          final price = tryNormalizedMoneyAmount(text);
-          if (price == null) return;
-          onChanged(item.copyWith(price: price, bought: true));
-        },
-      ),
+    final strings = AppStrings.of(context);
+    return ShoppingBoundField(
+      key: ValueKey('shopping_price_${item.id}'),
+      label: strings.shoppingUnitPrice,
+      value: item.unitPrice ?? '',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      style: Theme.of(context).textTheme.bodyMedium,
+      hintText: '—',
+      suffixText: item.unitPrice == null ? null : currencyMark,
+      validate: (text) {
+        if (text.trim().isEmpty) return null;
+        if (shoppingQuantityAmount(item.quantity) == null) {
+          return strings.shoppingQuantityInvalid;
+        }
+        return tryNormalizedMoneyAmount(text) == null
+            ? strings.shoppingUnitPriceInvalid
+            : null;
+      },
+      onChanged: (text) {
+        if (text.trim().isEmpty) {
+          onChanged((current) => current.copyWith(clearPrice: true));
+          return;
+        }
+        // Недописанное («12,») не сохраняется: дождёмся следующей цифры.
+        final price = tryNormalizedMoneyAmount(text);
+        if (price == null) return;
+        onChanged((current) => shoppingQuantityAmount(current.quantity) == null
+            ? current
+            : current.copyWith(unitPrice: price, bought: true));
+      },
     );
   }
 }

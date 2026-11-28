@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/features/shopping/ui/widgets/shopping_footer.dart';
 import 'package:flutter/material.dart';
@@ -20,12 +22,17 @@ ShoppingList _list({String? price}) => ShoppingList(
       updatedAt: _day,
     );
 
-Widget _footer(ShoppingList list) => MaterialApp(
+Widget _footer(ShoppingList list, {Future<void> Function()? confirm}) =>
+    MaterialApp(
       home: Scaffold(
-        body: ShoppingFooter(
-          list: list,
-          onConfirm: () {},
-          onReopen: () {},
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: ShoppingFooter(
+            list: list,
+            currencyCode: 'RUB',
+            onConfirm: confirm ?? () async {},
+            onReopen: () async {},
+          ),
         ),
       ),
     );
@@ -38,6 +45,7 @@ void main() {
     await tester.pumpWidget(_footer(_list()));
 
     expect(find.byKey(const ValueKey('shopping_confirm')), findsNothing);
+    expect(find.text('0 ₽'), findsOneWidget);
   });
 
   testWidgets('the first price brings the confirm button', (tester) async {
@@ -48,5 +56,37 @@ void main() {
     final button = find.byKey(const ValueKey('shopping_confirm'));
     expect(button, findsOneWidget);
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    expect(
+      find.descendant(of: button, matching: find.text('89 ₽')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the centered total is a single action while saving',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final saved = Completer<void>();
+    var presses = 0;
+    await tester.pumpWidget(_footer(_list(price: '89'), confirm: () {
+      presses++;
+      return saved.future;
+    }));
+    await tester.pumpAndSettle();
+    final button = find.byKey(const ValueKey('shopping_confirm'));
+    final bounds = tester.getRect(button);
+    expect(bounds.left, 12);
+    expect(bounds.right, 308);
+    expect(bounds.bottom, 592);
+    expect(bounds.height, greaterThanOrEqualTo(68));
+
+    final amount = find.byKey(const ValueKey('shopping_total'));
+    await tester.tap(amount);
+    await tester.tap(amount);
+    await tester.pump();
+    expect(presses, 1);
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    saved.complete();
+    await tester.pumpAndSettle();
   });
 }

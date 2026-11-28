@@ -12,27 +12,43 @@ extension ShoppingStrings on AppStrings {
           'time shows in the calendar. Fill in prices once bought; '
           '“Confirm purchase” records the total as an expense.';
   String get addShopping => isRu ? 'Новая закупка' : 'New shopping trip';
+  String get shoppingDraftTitle =>
+      isRu ? 'Предварительная закупка' : 'Planned purchases';
+  String get shoppingGoodsTitle => isRu ? 'Товары' : 'Items';
+  String get shoppingEditorMenu =>
+      isRu ? 'Настройки закупки' : 'Shopping trip options';
   String get shoppingEmpty =>
       isRu ? 'Закупок пока нет' : 'No shopping trips yet';
   String get shoppingItemName => isRu ? 'Что купить' : 'What to buy';
-  String get shoppingQuantity => isRu ? 'Сколько' : 'How many';
+  String get shoppingQuantity => isRu ? 'Количество' : 'Quantity';
+  String get shoppingQuantityHint => isRu ? 'кол-во' : 'qty';
+  String get shoppingQuantityInvalid =>
+      isRu ? 'Укажите число больше нуля' : 'Enter a number above zero';
   String get shoppingTitleHint =>
       isRu ? 'Название, если нужно' : 'Name, if needed';
   String get shoppingAddHint => isRu ? 'Добавить…' : 'Add…';
-  String get shoppingPickSection => isRu ? 'Раздел' : 'Section';
+  String get shoppingAddItems => isRu ? 'Добавить' : 'Add';
   String get shoppingManualHint => isRu ? 'Вписать своё…' : 'Type your own…';
   String shoppingAddNamed(String name) =>
       isRu ? 'Добавить «$name»' : 'Add “$name”';
-  String get shoppingPrice => isRu ? 'цена' : 'price';
+  String get shoppingUnitPrice => isRu ? 'Цена за единицу' : 'Unit price';
+  String get shoppingUnitPriceInvalid =>
+      isRu ? 'Укажите цену больше нуля' : 'Enter a price above zero';
+  String get shoppingClearReceiptAmount =>
+      isRu ? 'Убрать сумму по чеку' : 'Clear receipt amount';
   String get shoppingNoDate => isRu ? 'Без даты' : 'No date';
+  String get shoppingDateLabel => isRu ? 'Дата закупки' : 'Shopping date';
   String get shoppingTomorrow => isRu ? 'Завтра' : 'Tomorrow';
   String get shoppingPickDate => isRu ? 'Выбрать дату…' : 'Pick a date…';
   String get shoppingNoTime => isRu ? 'Без времени' : 'No time';
+  String get shoppingTimeLabel => isRu ? 'Время закупки' : 'Shopping time';
   String get shoppingPickTime => isRu ? 'Выбрать время…' : 'Pick a time…';
   String get shoppingAhead => isRu ? 'Впереди' : 'Ahead';
   String get shoppingConfirmedSection => isRu ? 'Подтверждённые' : 'Confirmed';
   String get shoppingFrequent => isRu ? 'Часто берёшь' : 'You often buy';
-  String get shoppingTotal => isRu ? 'Итого' : 'Total';
+  String shoppingTotalLabel([String amount = '']) =>
+      (isRu ? 'Итого $amount' : 'Total $amount').trimRight();
+  String get shoppingTotal => isRu ? 'Итоговая сумма' : 'Grand total';
   String shoppingBoughtOf(int bought, int total) =>
       isRu ? 'куплено $bought из $total' : '$bought of $total bought';
   String shoppingItemCount(int count) => isRu
@@ -40,9 +56,6 @@ extension ShoppingStrings on AppStrings {
       : '$count ${count == 1 ? 'item' : 'items'}';
   String get shoppingConfirm =>
       isRu ? 'Подтвердить покупку' : 'Confirm purchase';
-  String get shoppingConfirmedNote => isRu
-      ? 'Подтверждено · сумма в расходах'
-      : 'Confirmed · total is in expenses';
   String get shoppingReopen => isRu ? 'Вернуть в работу' : 'Reopen';
   String shoppingRemoveTemplateQuestion(String name) =>
       isRu ? 'Убрать «$name» из заготовок?' : 'Remove “$name” from presets?';
@@ -52,8 +65,9 @@ extension ShoppingStrings on AppStrings {
   String get shoppingRename => isRu ? 'Переименовать' : 'Rename';
   String get shoppingSaved => isRu ? 'Сохранено' : 'Saved';
   String get shoppingRemoveItem => isRu ? 'Убрать из списка' : 'Remove';
-  String get deleteShoppingQuestion =>
-      isRu ? 'Удалить закупку?' : 'Delete this shopping trip?';
+  String get shoppingDelete =>
+      isRu ? 'Удалить закупку' : 'Delete this shopping trip';
+  String get deleteShoppingQuestion => '$shoppingDelete?';
   String get deleteConfirmedShoppingNote => isRu
       ? 'Её расход в финансах удалится вместе с ней.'
       : 'Its expense in finance is deleted with it.';
