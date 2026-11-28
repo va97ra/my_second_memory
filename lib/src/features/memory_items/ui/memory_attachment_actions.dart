@@ -28,6 +28,7 @@ class MemoryAttachmentActions {
         : await _pickFromCameraOrGallery();
     if (file == null) return;
     final stored = await attachments.importImage(file);
+    if (!context.mounted) return;
     controller.applyForm(
       (form) => form.copyWith(imagePaths: [...form.imagePaths, stored]),
     );

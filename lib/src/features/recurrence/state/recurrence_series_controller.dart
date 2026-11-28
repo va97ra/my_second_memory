@@ -15,13 +15,13 @@ import '../../../shared/state/notification_providers.dart';
 
 class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     implements RecurrenceRepairHost {
-  late final RecurrenceRepository _repository;
-  late final RecurrenceExceptionController _exceptions;
-  late final MemoryItemsController _memoryItems;
-  late final ReminderScheduler _reminders;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
-  late final RecurrenceLegacyRepair _legacyRepair;
+  late RecurrenceRepository _repository;
+  late RecurrenceExceptionController _exceptions;
+  late MemoryItemsController _memoryItems;
+  late ReminderScheduler _reminders;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
+  late RecurrenceLegacyRepair _legacyRepair;
 
   @override
   List<RecurrenceSeries> build() {
@@ -88,10 +88,10 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     await _memoryItems.retireRow(series.originItemId);
   }
 
-  Future<void> clearFrequency(MemoryItem item) async {
+  Future<MemoryItem?> clearFrequency(MemoryItem item) async {
     await _loadFuture;
     final seriesId = item.seriesId;
-    if (seriesId == null) return;
+    if (seriesId == null) return null;
     final now = DateTime.now();
     // Make the cloud deletion durable before removing the local series. If
     // the process is interrupted during the local cleanup, the next sync must
@@ -101,15 +101,16 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     // series goes. Without this the record would have no representation left.
     final series = _find(seriesId);
     final held = _mediaOf(seriesId);
+    MemoryItem? restored;
     if (series != null) {
-      final restored = item.copyWith(
+      restored = item.copyWith(
         id: series.originItemId,
         clearSeries: true,
         clearRepeatRule: true,
         isGeneratedOccurrence: false,
         updatedAt: now,
       );
-      if (_memoryItems.state.any((entry) => entry.id == restored.id)) {
+      if (_memoryItems.state.any((entry) => entry.id == restored!.id)) {
         await _memoryItems.update(restored);
       } else {
         await _memoryItems.add(restored);
@@ -132,8 +133,9 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       for (final series in state)
         if (series.id != seriesId) series
     ];
-    await _media.release(held);
+    unawaited(_media.release(held));
     unawaited(_reconcileRecurringReminders());
+    return restored;
   }
 
   Future<void> setEnabled(String id, bool enabled) async {

@@ -107,6 +107,36 @@ void main() {
     expect(controller.state.status, SyncStatus.ready);
   });
 
+  test('immediate signInWithGoogle deduplicates concurrent auth listener',
+      () async {
+    final remote = _ImmediateCountingOAuthStore();
+    final harness = SyncHarness(
+      remote: remote,
+      keyStore: _EmptyKeyStore(),
+      tombstones: SyncTombstoneStore(),
+      data: SyncDataSources(
+        readMemoryItems: () async => <MemoryItem>[],
+        replaceMemoryItems: (_) async {},
+      ),
+    );
+    final controller = harness.controller;
+    addTearDown(() {
+      harness.dispose();
+      remote.dispose();
+    });
+
+    await controller.load();
+    final signIn = controller.signInWithGoogle();
+    await remote.vaultStarted.future;
+    remote.emitAuthEvent();
+    await Future<void>.delayed(Duration.zero);
+    remote.releaseVault.complete();
+    await signIn;
+
+    expect(remote.fetchVaultCalls, 1);
+    expect(controller.state.status, SyncStatus.needsVault);
+  });
+
   test('deletion is recorded while the sync cipher is still loading', () async {
     final remote = _ConnectedRemoteStore();
     final tombstones = _RecordingTombstoneStore();
@@ -296,4 +326,26 @@ class _OAuthRemoteStore implements SyncRemoteStore {
 
   @override
   Stream<SyncRemoteEntity?> watchChanges() => const Stream.empty();
+}
+
+class _ImmediateCountingOAuthStore extends _OAuthRemoteStore {
+  int fetchVaultCalls = 0;
+  final vaultStarted = Completer<void>();
+  final releaseVault = Completer<void>();
+
+  void emitAuthEvent() => _authChanges.add(null);
+
+  @override
+  Future<bool> signInWithGoogle() async {
+    _userId = 'google-user';
+    return true;
+  }
+
+  @override
+  Future<SyncVaultProfile?> fetchVaultProfile() async {
+    fetchVaultCalls++;
+    if (!vaultStarted.isCompleted) vaultStarted.complete();
+    await releaseVault.future;
+    return null;
+  }
 }

@@ -152,4 +152,17 @@ void main() {
     );
     expect(noteDraft.birthYear, isNull);
   });
+
+  test('copyWith clearAudio drops voice notes', () {
+    final form = MemoryEditorForm.blank(
+      date: DateTime(2026, 5, 20),
+      isUndated: false,
+    ).copyWith(
+      voiceNotes: const [VoiceNote(reference: 'voice.m4a', durationSeconds: 2)],
+    );
+
+    final cleared = form.copyWith(clearAudio: true);
+
+    expect(cleared.voiceNotes, isEmpty);
+  });
 }

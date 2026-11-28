@@ -13,11 +13,11 @@ import 'sync_scheduler.dart';
 import 'sync_state.dart';
 
 class SyncController extends Notifier<SyncState> {
-  late final SyncRemoteStore? _remote;
-  late final SyncKeyStore _keyStore;
-  late final SyncTombstoneStore _tombstones;
-  late final SyncDataSources _data;
-  late final SyncScheduler _scheduler;
+  late SyncRemoteStore? _remote;
+  late SyncKeyStore _keyStore;
+  late SyncTombstoneStore _tombstones;
+  late SyncDataSources _data;
+  late SyncScheduler _scheduler;
   final SyncVaultCrypto _vaultCrypto = const SyncVaultCrypto();
 
   /// Облако, прочитанное прошлыми прогонами этого входа: следующий прогон
@@ -106,7 +106,7 @@ class SyncController extends Notifier<SyncState> {
         throw StateError('Could not open Google sign in');
       }
       if (remote.currentUserId != null) {
-        await _afterAuthentication();
+        await _handleAuthenticatedSession();
       } else {
         // Браузер открылся, но вернулся без сессии: ждём, пока человек
         // закончит вход, и не показываем это ошибкой.

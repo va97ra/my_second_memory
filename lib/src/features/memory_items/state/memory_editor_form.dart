@@ -282,7 +282,7 @@ class MemoryEditorForm {
       reminderSoundName: clearReminderSound
           ? null
           : reminderSoundName ?? this.reminderSoundName,
-      voiceNotes: voiceNotes ?? this.voiceNotes,
+      voiceNotes: clearAudio ? const [] : voiceNotes ?? this.voiceNotes,
       imagePaths: imagePaths ?? this.imagePaths,
       recurrenceFrequency: clearRecurrence
           ? null

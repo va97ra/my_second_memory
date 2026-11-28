@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../accounts/accounts.dart';
+import '../../finance/finance.dart';
 import '../../memory_items/memory_items.dart';
 import '../../recurrence/recurrence.dart';
 import '../../shift_schedules/shift_schedules.dart';
 import '../../shopping/shopping.dart';
+import '../../tool_data/tool_data.dart';
 
 /// Перечитывает всё, что хранится под ключом PIN.
 ///
@@ -26,4 +28,8 @@ void reloadProtectedData(WidgetRef ref) {
   ref.invalidate(recurrenceExceptionRepositoryProvider);
   ref.invalidate(recurrenceExceptionControllerProvider);
   ref.invalidate(recurrenceSeriesControllerProvider);
+  ref.invalidate(financeRepositoryProvider);
+  ref.invalidate(financeControllerProvider);
+  ref.invalidate(toolDataRepositoryProvider);
+  ref.invalidate(toolDataControllerProvider);
 }

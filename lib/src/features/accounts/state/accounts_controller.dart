@@ -18,9 +18,6 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) {
       backend: ref.watch(localStorageScopeProvider).secureEntityBackend,
     );
   }
-  if (!session.hasPin) {
-    return plainRepository;
-  }
   return plainRepository;
 });
 
@@ -28,6 +25,10 @@ final accountsControllerProvider =
     NotifierProvider<AccountsController, List<AccountItem>>(
   AccountsController.new,
 );
+
+final accountsLoadProvider = FutureProvider<void>((ref) {
+  return ref.watch(accountsControllerProvider.notifier).load();
+});
 
 /// Один аккаунт по идентификатору: правка другого его карточку не трогает.
 final accountByIdProvider = Provider.family<AccountItem?, String>((ref, id) {
@@ -42,9 +43,9 @@ final accountByIdProvider = Provider.family<AccountItem?, String>((ref, id) {
 });
 
 class AccountsController extends Notifier<List<AccountItem>> {
-  late final AccountRepository _repository;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
+  late AccountRepository _repository;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
   final _writes = SequentialTaskQueue();
 
   @override
@@ -83,12 +84,12 @@ class AccountsController extends Notifier<List<AccountItem>> {
   Future<void> delete(String id) async {
     await _loadFuture;
     final deletedAt = DateTime.now();
+    await _sync.accountDeleted(id, deletedAt);
     state = [
       for (final account in state)
         if (account.id != id) account,
     ];
     await _persist();
-    await _sync.accountDeleted(id, deletedAt);
   }
 
   Future<void> _persist() {

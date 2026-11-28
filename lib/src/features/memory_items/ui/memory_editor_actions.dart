@@ -74,7 +74,7 @@ class MemoryEditorActions {
       case MemoryEditorAction.duplicate:
         if (item != null) unawaited(duplicateToDates(item));
       case MemoryEditorAction.applyToFuture:
-        if (item != null) applyToFuture(item);
+        if (item != null) unawaited(applyToFuture(item));
       case MemoryEditorAction.delete:
         if (item != null) unawaited(confirmDelete(item));
     }
@@ -87,17 +87,38 @@ class MemoryEditorActions {
     );
     if (choice == null || !context.mounted) return;
 
-    final item = controller.readItem();
+    if (choice.frequency == null) {
+      await controller.flushAutosave();
+      if (!context.mounted) return;
+      final item = controller.readItem();
+      controller.update(
+        () => controller.form = controller.form.withRecurrence(null),
+      );
+      // Снятый повтор нужно убрать и из серии, иначе запись вернётся из неё на
+      // следующем пересчёте. Отложенное сохранение ждёт этого.
+      if (item?.seriesId != null) {
+        final restored = await ref
+            .read(recurrenceSeriesControllerProvider.notifier)
+            .clearFrequency(item!);
+        if (!context.mounted) return;
+        if (restored != null) {
+          controller.loadedItemId = restored.id;
+          controller.editFutureOccurrences = false;
+          controller.refreshNewSeriesTemplate = false;
+          controller.discardPendingSave();
+          if (restored.id != item.id) {
+            context.replace('/memory/item/${Uri.encodeComponent(restored.id)}');
+          }
+        }
+        return;
+      }
+      controller.scheduleAutosave();
+      return;
+    }
+
     controller.update(
       () => controller.form = controller.form.withRecurrence(choice.frequency),
     );
-    // Снятый повтор нужно убрать и из серии, иначе запись вернётся из неё на
-    // следующем пересчёте. Отложенное сохранение ждёт этого.
-    if (choice.frequency == null && item?.seriesId != null) {
-      await ref
-          .read(recurrenceSeriesControllerProvider.notifier)
-          .clearFrequency(item!);
-    }
     controller.scheduleAutosave();
   }
 
@@ -107,9 +128,9 @@ class MemoryEditorActions {
     controller.update(() => controller.editFutureOccurrences = applyFuture);
   }
 
-  void applyToFuture(MemoryItem item) {
+  Future<void> applyToFuture(MemoryItem item) async {
     controller.update(() => controller.editFutureOccurrences = true);
-    ref.read(recurrenceSeriesControllerProvider.notifier).applyToFuture(item);
+    await controller.save();
   }
 
   Future<void> duplicateToDates(MemoryItem item) async {

@@ -47,6 +47,22 @@ class _ShoppingEditorScreenState extends ConsumerState<ShoppingEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
+    final loadState =
+        widget.listId == null ? null : ref.watch(shoppingListsLoadProvider);
+    if (loadState != null && loadState.isLoading) {
+      return const Scaffold(
+        body: WarmGradientBackground(
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    if (loadState != null && loadState.hasError) {
+      return Scaffold(
+        body: WarmGradientBackground(
+          child: Center(child: Text(strings.loadFailed)),
+        ),
+      );
+    }
     final stored = ref.watch(shoppingListByIdProvider(_id));
     final list = stored ?? _blank;
     final catalog = ref.watch(shoppingCatalogProvider);

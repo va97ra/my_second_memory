@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:ez_design/ez_design.dart';
@@ -129,9 +130,17 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
   void _move(DayTimelineSubject subject, int start, int end) {
     switch (subject) {
       case DayTimelineRecord(:final item):
-        ref.read(memoryItemsControllerProvider.notifier).update(
-              item.copyWith(timeMinutes: start, endMinutes: end),
-            );
+        unawaited(
+          saveMemoryEdit(
+            ref,
+            item.copyWith(
+              timeMinutes: start,
+              endMinutes: end,
+              updatedAt: DateTime.now(),
+            ),
+            original: item,
+          ),
+        );
       case DayTimelineShopping(:final list):
         ref.read(shoppingListsControllerProvider.notifier).save(
               list.copyWith(startMinutes: start, endMinutes: end),

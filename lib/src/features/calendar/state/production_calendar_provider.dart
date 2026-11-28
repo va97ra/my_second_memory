@@ -27,7 +27,7 @@ class ProductionCalendarController extends Notifier<ProductionCalendarState> {
   ProductionCalendarController(this.year);
 
   final int year;
-  late final ProductionCalendarRepository _repository;
+  late ProductionCalendarRepository _repository;
   bool _busy = false;
 
   @override

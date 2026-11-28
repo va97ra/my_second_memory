@@ -38,9 +38,9 @@ final shoppingHiddenTemplateKeysProvider = Provider<Set<String>>((ref) {
 /// Убранные из разделов заготовки.
 class ShoppingHiddenTemplatesController
     extends Notifier<List<ShoppingHiddenTemplate>> {
-  late final ShoppingHiddenTemplateRepository _repository;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
+  late ShoppingHiddenTemplateRepository _repository;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
   final _writes = SequentialTaskQueue();
 
   @override
@@ -77,12 +77,13 @@ class ShoppingHiddenTemplatesController
     await _loadFuture;
     final key = shoppingNameKey(name);
     if (!state.any((template) => template.id == key)) return;
+    final deletedAt = DateTime.now();
+    await _sync.shoppingHiddenTemplateDeleted(key, deletedAt);
     state = [
       for (final template in state)
         if (template.id != key) template,
     ];
     await _persist();
-    await _sync.shoppingHiddenTemplateDeleted(key, DateTime.now());
   }
 
   Future<void> replaceAll(List<ShoppingHiddenTemplate> templates) async {

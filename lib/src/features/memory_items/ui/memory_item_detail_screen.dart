@@ -218,7 +218,7 @@ class _MemoryItemDetailScreenState extends ConsumerState<MemoryItemDetailScreen>
   }
 
   void _onRecordCreated(MemoryItem item) {
-    if (!mounted || widget.itemId != null) return;
+    if (!mounted || widget.itemId != null || _controller.isLeaving) return;
     // Записку заводят с панели, поэтому новый адрес несёт её пункт: иначе
     // панель исчезнет в тот момент, когда автосохранение сменит адрес.
     final panel = widget.createUndated ? '&panel=notes' : '';
@@ -235,5 +235,5 @@ class _MemoryItemDetailScreenState extends ConsumerState<MemoryItemDetailScreen>
     return id == null ? null : ref.read(memoryItemByIdProvider(id));
   }
 
-  String? _currentItemId() => widget.itemId ?? _controller.currentItemId;
+  String? _currentItemId() => _controller.currentItemId ?? widget.itemId;
 }

@@ -28,7 +28,6 @@ class EzhednevnikV2App extends ConsumerStatefulWidget {
 
 class _EzhednevnikV2AppState extends ConsumerState<EzhednevnikV2App> {
   StreamSubscription<String>? _notificationSubscription;
-  Locale? _desktopLocale;
   late final AppLifecycleListener _lifecycleObserver;
   late final ProviderSubscription<bool> _securityUnlockSubscription;
 
@@ -67,7 +66,6 @@ class _EzhednevnikV2AppState extends ConsumerState<EzhednevnikV2App> {
   Future<void> _attachWindowsDesktop() async {
     if (!windowsDesktopPlatform.isSupported) return;
     final locale = ref.read(appLocaleControllerProvider);
-    _desktopLocale = locale;
     try {
       await windowsDesktopPlatform.attach(
         labels: _desktopLabels(locale),
@@ -132,10 +130,11 @@ class _EzhednevnikV2AppState extends ConsumerState<EzhednevnikV2App> {
   @override
   Widget build(BuildContext context) {
     final locale = ref.watch(appLocaleControllerProvider);
-    if (windowsDesktopPlatform.isSupported && _desktopLocale != locale) {
-      _desktopLocale = locale;
-      unawaited(_updateWindowsDesktopLabels(locale));
-    }
+    ref.listen<Locale>(appLocaleControllerProvider, (previous, next) {
+      if (windowsDesktopPlatform.isSupported && previous != next) {
+        unawaited(_updateWindowsDesktopLabels(next));
+      }
+    });
     final themeStyle = ref.watch(appThemeControllerProvider);
     final contentFont = ref.watch(appContentFontControllerProvider);
     final brightness = brightnessOf(themeStyle);

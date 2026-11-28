@@ -1,12 +1,18 @@
+import 'dart:convert';
+
+import 'package:ez_data/ez_data.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_entry.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_geometry.dart';
+import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_item_selectors.dart';
 import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_items_controller.dart';
+import 'package:ezhednevnik_v2/src/features/recurrence/recurrence.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/widget_test_harness.dart';
 
@@ -313,6 +319,117 @@ void main() {
         (tester) async {
       await open(tester, record(end: 555, body: 'Дело и ещё много слов тут'));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'перетаскивание повторяющегося вхождения сохраняет исключение, а не строку, и обновляет updatedAt',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final start = DateTime(2026, 5, 10);
+      final day = DateTime(2026, 6, 10);
+      final oldUpdatedAt = DateTime(2026, 5, 10);
+      final origin = MemoryItem(
+        id: 'origin',
+        title: 'Повтор',
+        type: MemoryType.task,
+        memoryDate: start,
+        createdAt: start,
+        updatedAt: oldUpdatedAt,
+        timeMinutes: 540,
+        endMinutes: 600,
+        seriesId: 'series',
+        repeatRule: RecurrenceFrequency.monthly.name,
+      );
+      final series = RecurrenceSeries(
+        id: 'series',
+        frequency: RecurrenceFrequency.monthly,
+        template: origin,
+        startDate: start,
+        originItemId: 'origin',
+        createdAt: start,
+        updatedAt: start,
+      );
+      SharedPreferences.setMockInitialValues({
+        LocalRecurrenceRepository.storageKey: jsonEncode([series.toJson()]),
+        LocalRecurrenceExceptionRepository.storageKey: '[]',
+      });
+      final repository = EmptyMemoryRepository()..savedItems = [origin];
+      await tester.pumpWidget(testProviderScope(
+        overrides: [memoryRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          theme: buildNotebookTheme(),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => DayTimeline(
+                items: ref.watch(memoryItemsForDayProvider(day)),
+                onCreate: (_, __) {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      final gesture =
+          await tester.startGesture(tester.getCenter(find.text('Повтор')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveBy(const Offset(0, 64));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(DayTimeline)),
+      );
+      expect(repository.savedItems, isEmpty);
+      final exceptions = container.read(recurrenceExceptionControllerProvider);
+      expect(exceptions, hasLength(1));
+      expect(exceptions.single.item?.timeMinutes, 600);
+      expect(exceptions.single.item?.endMinutes, 660);
+      expect(
+        container
+            .read(memoryItemsForDayProvider(day))
+            .single
+            .timeMinutes,
+        600,
+      );
+
+      // Для обычной записи перенос по шкале тоже обновляет updatedAt.
+      final plainRepo = EmptyMemoryRepository()
+        ..savedItems = [
+          MemoryItem(
+            id: 'plain',
+            title: 'Обычная',
+            type: MemoryType.task,
+            memoryDate: day,
+            createdAt: oldUpdatedAt,
+            updatedAt: oldUpdatedAt,
+            timeMinutes: 540,
+            endMinutes: 600,
+          ),
+        ];
+      await tester.pumpWidget(testProviderScope(
+        overrides: [memoryRepositoryProvider.overrideWithValue(plainRepo)],
+        child: MaterialApp(
+          theme: buildNotebookTheme(),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => DayTimeline(
+                items: ref.watch(memoryItemsForDayProvider(day)),
+                onCreate: (_, __) {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final plainGesture =
+          await tester.startGesture(tester.getCenter(find.text('Обычная')));
+      await tester.pump(const Duration(milliseconds: 600));
+      await plainGesture.moveBy(const Offset(0, 64));
+      await plainGesture.up();
+      await tester.pumpAndSettle();
+      expect(plainRepo.savedItems.single.updatedAt.isAfter(oldUpdatedAt), isTrue);
     });
   });
 }

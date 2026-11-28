@@ -26,9 +26,9 @@ final toolDataControllerProvider =
 );
 
 class ToolDataController extends Notifier<AsyncValue<ToolDataSnapshot>> {
-  late final ToolDataRepository _repository;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
+  late ToolDataRepository _repository;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
 
   @override
   AsyncValue<ToolDataSnapshot> build() {
@@ -66,13 +66,13 @@ class ToolDataController extends Notifier<AsyncValue<ToolDataSnapshot>> {
     await _loadFuture;
     final current = snapshot;
     final deletedAt = DateTime.now();
+    await _sync.toolCalculationDeleted(id, deletedAt);
     await _save(ToolDataSnapshot(
       calculations: [
         for (final item in current.calculations)
           if (item.id != id) item,
       ],
     ));
-    await _sync.toolCalculationDeleted(id, deletedAt);
   }
 
   Future<void> renameCalculation(String id, String name) async {

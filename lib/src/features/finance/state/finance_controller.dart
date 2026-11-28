@@ -61,14 +61,14 @@ final financeSummaryProvider = Provider<FinanceSummary>((ref) {
 });
 
 class FinanceController extends Notifier<List<FinanceEntry>> {
-  late final FinanceRepository _repository;
-  late final SyncMutationObserver _sync;
+  late FinanceRepository _repository;
+  late SyncMutationObserver _sync;
 
   /// Записи в хранилище идут по одной и в том порядке, в каком сделаны
   /// правки: в хранилище уходит разница, и две правки одной операции,
   /// легшие в обратном порядке, оставили бы старую.
   final _writes = SequentialTaskQueue();
-  late final Future<void> _loadFuture;
+  late Future<void> _loadFuture;
 
   @override
   List<FinanceEntry> build() {
@@ -105,12 +105,12 @@ class FinanceController extends Notifier<List<FinanceEntry>> {
   Future<void> delete(String id) async {
     await _loadFuture;
     final deletedAt = DateTime.now();
+    await _sync.financeEntryDeleted(id, deletedAt);
     state = [
       for (final entry in state)
         if (entry.id != id) entry
     ];
     await _writes.add(() => _repository.deleteAll([id]));
-    await _sync.financeEntryDeleted(id, deletedAt);
   }
 
   Future<void> replaceAll(List<FinanceEntry> entries) async {

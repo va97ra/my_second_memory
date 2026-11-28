@@ -43,11 +43,15 @@ final shiftSchedulesControllerProvider =
   ShiftSchedulesController.new,
 );
 
+final shiftSchedulesLoadProvider = FutureProvider<void>((ref) {
+  return ref.watch(shiftSchedulesControllerProvider.notifier).load();
+});
+
 class ShiftSchedulesController extends Notifier<List<ShiftSchedule>> {
-  late final ShiftScheduleRepository _repository;
-  late final ShiftAlarmScheduler _alarms;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
+  late ShiftScheduleRepository _repository;
+  late ShiftAlarmScheduler _alarms;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
   final _writes = SequentialTaskQueue();
 
   @override
@@ -127,12 +131,12 @@ class ShiftSchedulesController extends Notifier<List<ShiftSchedule>> {
   Future<void> delete(String id) async {
     await _loadFuture;
     final deletedAt = DateTime.now();
+    await _sync.shiftScheduleDeleted(id, deletedAt);
     state = [
       for (final schedule in state)
         if (schedule.id != id) schedule,
     ];
     await _persist();
-    await _sync.shiftScheduleDeleted(id, deletedAt);
     await _safeReconcileAlarms(force: true);
   }
 

@@ -7,9 +7,9 @@ import 'recurrence_providers.dart';
 
 class RecurrenceExceptionController
     extends Notifier<List<RecurrenceOccurrenceException>> {
-  late final RecurrenceExceptionRepository _repository;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
+  late RecurrenceExceptionRepository _repository;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
 
   @override
   List<RecurrenceOccurrenceException> build() {

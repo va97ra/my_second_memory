@@ -24,7 +24,7 @@ final financeCurrencyProvider =
 
 class FinanceCurrencyController extends Notifier<String> {
   static const _storageKey = 'finance_selected_currency_v1';
-  late final Future<void> _loadFuture;
+  late Future<void> _loadFuture;
 
   @override
   String build() {

@@ -27,26 +27,40 @@ class ShiftScheduleEditorScreen extends ConsumerStatefulWidget {
 
 class _ShiftScheduleEditorScreenState
     extends ConsumerState<ShiftScheduleEditorScreen> {
-  late final ShiftSchedule? _schedule;
-  late final ShiftEditorDraft _draft;
-
-  @override
-  void initState() {
-    super.initState();
-    final id = widget.scheduleId;
-    _schedule = id == null ? null : ref.read(shiftScheduleByIdProvider(id));
-    _draft = ShiftEditorDraft(_schedule);
-  }
+  ShiftSchedule? _schedule;
+  ShiftEditorDraft? _draft;
 
   @override
   void dispose() {
-    _draft.dispose();
+    _draft?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
+    final id = widget.scheduleId;
+    final loadState =
+        id == null ? null : ref.watch(shiftSchedulesLoadProvider);
+    if (loadState != null && loadState.isLoading) {
+      return const Scaffold(
+        body: WarmGradientBackground(
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    if (loadState != null && loadState.hasError) {
+      return Scaffold(
+        body: WarmGradientBackground(
+          child: Center(child: Text(strings.loadFailed)),
+        ),
+      );
+    }
+    if (_draft == null) {
+      _schedule = id == null ? null : ref.read(shiftScheduleByIdProvider(id));
+      _draft = ShiftEditorDraft(_schedule);
+    }
+    final draft = _draft!;
 
     return Scaffold(
       body: WarmGradientBackground(
@@ -70,9 +84,9 @@ class _ShiftScheduleEditorScreenState
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 640),
                     child: ListenableBuilder(
-                      listenable: _draft.updates,
+                      listenable: draft.updates,
                       builder: (context, _) => ShiftEditorCards(
-                        draft: _draft,
+                        draft: draft,
                         scheduleId: widget.scheduleId,
                       ),
                     ),
@@ -100,7 +114,9 @@ class _ShiftScheduleEditorScreenState
   }
 
   Future<void> _save() async {
-    final schedule = _draft.toSchedule(_schedule?.id);
+    final draft = _draft;
+    if (draft == null) return;
+    final schedule = draft.toSchedule(_schedule?.id);
     if (schedule == null) return;
 
     final controller = ref.read(shiftSchedulesControllerProvider.notifier);

@@ -42,10 +42,10 @@ final memoryItemsLoadProvider = FutureProvider<void>((ref) {
 });
 
 class MemoryItemsController extends Notifier<List<MemoryItem>> {
-  late final MemoryRepository _repository;
-  late final MemoryReminders _reminders;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
+  late MemoryRepository _repository;
+  late MemoryReminders _reminders;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
   final _writes = SequentialTaskQueue();
 
   @override

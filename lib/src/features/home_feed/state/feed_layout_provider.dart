@@ -94,7 +94,9 @@ final feedLayoutProvider = Provider<FeedLayout>((ref) {
   final source = <MemoryItem>[];
   if (state.allDates) {
     source
-      ..addAll(ref.watch(memoryItemsControllerProvider))
+      ..addAll(
+        ref.watch(memoryItemsIndexProvider.select((index) => index.byId.values)),
+      )
       ..addAll(ref.watch(nextRecurrenceItemsProvider));
   } else {
     final itemsByDate = ref.watch(memoryItemsByDateProvider);

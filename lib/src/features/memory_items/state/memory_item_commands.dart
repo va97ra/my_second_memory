@@ -87,6 +87,7 @@ Future<void> moveMemoryToDay(WidgetRef ref, MemoryItem item, DateTime day) async
       memoryDate: date,
       remindAt: remindAt,
       clearReminder: remindAt == null,
+      updatedAt: DateTime.now(),
     ),
     original: item,
   );
@@ -124,10 +125,13 @@ Future<void> dropMemoryOn(
   day.removeWhere((item) => item.id == moved.id);
   day.insert(day.indexWhere((item) => item.id == target.id), moved);
   final items = ref.read(memoryItemsControllerProvider.notifier);
+  final now = DateTime.now();
   for (var index = 0; index < day.length; index++) {
     final priority = day.length - index;
     if (day[index].priority != priority) {
-      await items.update(day[index].copyWith(priority: priority));
+      await items.update(
+        day[index].copyWith(priority: priority, updatedAt: now),
+      );
     }
   }
 }

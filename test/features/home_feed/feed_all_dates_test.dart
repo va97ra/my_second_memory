@@ -1,13 +1,19 @@
+import 'dart:convert';
+
+import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/app/app.dart';
+import 'package:ezhednevnik_v2/src/app/local_storage_scope_provider.dart';
 import 'package:ezhednevnik_v2/src/features/home_feed/state/feed_layout_provider.dart';
 import 'package:ezhednevnik_v2/src/features/home_feed/state/feed_providers.dart';
 import 'package:ezhednevnik_v2/src/features/home_feed/ui/widgets/feed_group_divider.dart';
-import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_items_controller.dart';
+import 'package:ezhednevnik_v2/src/features/memory_items/memory_items.dart';
+import 'package:ezhednevnik_v2/src/features/recurrence/recurrence.dart';
 import 'package:ezhednevnik_v2/src/features/security/security.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/widget_test_harness.dart';
 
 void main() {
@@ -118,5 +124,74 @@ void main() {
     expect(c.read(feedLayoutProvider).itemIds, ['today']);
     expect(c.read(feedViewProvider).anchorDate, anchor);
     expect(tester.takeException(), isNull);
+  });
+
+  test('«Все записи» скрывает пропущенную строку вхождения повтора',
+      () async {
+    final start = DateTime(2026, 1, 10);
+    final skippedDate = DateTime(2026, 2, 10);
+    final template = MemoryItem(
+      id: 'origin',
+      type: MemoryType.task,
+      title: 'Повтор',
+      body: 'Повтор',
+      memoryDate: start,
+      createdAt: start,
+      updatedAt: start,
+      seriesId: 'series',
+      repeatRule: RecurrenceFrequency.monthly.name,
+    );
+    final series = RecurrenceSeries(
+      id: 'series',
+      frequency: RecurrenceFrequency.monthly,
+      template: template,
+      startDate: start,
+      originItemId: 'origin',
+      createdAt: start,
+      updatedAt: start,
+    );
+    final legacySkippedRow = template.copyWith(
+      id: occurrenceId('series', skippedDate),
+      title: 'Пропущенное вхождение',
+      memoryDate: skippedDate,
+      isGeneratedOccurrence: true,
+    );
+    final skippedMarker = RecurrenceOccurrenceException(
+      id: recurrenceExceptionId('series', skippedDate),
+      seriesId: 'series',
+      occurrenceDate: skippedDate,
+      kind: RecurrenceOccurrenceExceptionKind.skipped,
+      item: legacySkippedRow,
+      createdAt: skippedDate,
+      updatedAt: skippedDate,
+    );
+    SharedPreferences.setMockInitialValues({
+      LocalRecurrenceRepository.storageKey: jsonEncode([series.toJson()]),
+      LocalRecurrenceExceptionRepository.storageKey:
+          jsonEncode([skippedMarker.toJson()]),
+    });
+    final repo = EmptyMemoryRepository();
+    final container = ProviderContainer(overrides: [
+      localStorageScopeFactoryProvider.overrideWithValue(
+        TestLocalStorageScope.new,
+      ),
+      memoryRepositoryProvider.overrideWithValue(repo),
+    ]);
+    addTearDown(container.dispose);
+
+    await container.read(memoryItemsLoadProvider.future);
+    await container.read(recurrenceSeriesControllerProvider.notifier).load();
+    await container.read(recurrenceExceptionControllerProvider.notifier).load();
+    // Симулируем приход устаревшей пропущенной строки после стартовой чистки
+    // (например, после облачной синхронизации со старого устройства).
+    await container
+        .read(memoryItemsControllerProvider.notifier)
+        .add(legacySkippedRow);
+    container.read(feedViewProvider.notifier).selectFilter(FeedFilter.all);
+
+    expect(
+      container.read(feedLayoutProvider).itemIds,
+      isNot(contains(legacySkippedRow.id)),
+    );
   });
 }

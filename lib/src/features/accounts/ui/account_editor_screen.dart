@@ -30,20 +30,7 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
   final _website = TextEditingController();
   final _note = TextEditingController();
   bool _showPassword = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final id = widget.accountId;
-    final account = id == null ? null : ref.read(accountByIdProvider(id));
-    if (account == null) return;
-    _service.text = account.serviceName;
-    _login.text = account.login;
-    _password.text = account.password;
-    _email.text = account.email;
-    _website.text = account.website;
-    _note.text = account.note;
-  }
+  bool _initialized = false;
 
   @override
   void dispose() {
@@ -59,7 +46,35 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final isNew = widget.accountId == null;
+    final id = widget.accountId;
+    final isNew = id == null;
+    final loadState = id == null ? null : ref.watch(accountsLoadProvider);
+    final existing = id == null ? null : ref.watch(accountByIdProvider(id));
+    if (loadState != null && loadState.isLoading) {
+      return const Scaffold(
+        body: WarmGradientBackground(
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    if (loadState != null && loadState.hasError) {
+      return Scaffold(
+        body: WarmGradientBackground(
+          child: Center(child: Text(strings.loadFailed)),
+        ),
+      );
+    }
+    if (!_initialized) {
+      _initialized = true;
+      if (existing != null) {
+        _service.text = existing.serviceName;
+        _login.text = existing.login;
+        _password.text = existing.password;
+        _email.text = existing.email;
+        _website.text = existing.website;
+        _note.text = existing.note;
+      }
+    }
 
     return Scaffold(
       body: WarmGradientBackground(

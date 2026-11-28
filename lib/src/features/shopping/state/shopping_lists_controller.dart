@@ -27,6 +27,10 @@ final shoppingListsControllerProvider =
   ShoppingListsController.new,
 );
 
+final shoppingListsLoadProvider = FutureProvider<void>((ref) {
+  return ref.watch(shoppingListsControllerProvider.notifier).load();
+});
+
 /// Одна закупка по идентификатору: правка другой её карточку не трогает.
 final shoppingListByIdProvider =
     Provider.family<ShoppingList?, String>((ref, id) {
@@ -47,9 +51,9 @@ final shoppingListByIdProvider =
 /// свой расход в финансах в согласии с собой: правка цены переписывает его,
 /// удаление закупки удаляет и его.
 class ShoppingListsController extends Notifier<List<ShoppingList>> {
-  late final ShoppingListRepository _repository;
-  late final SyncMutationObserver _sync;
-  late final Future<void> _loadFuture;
+  late ShoppingListRepository _repository;
+  late SyncMutationObserver _sync;
+  late Future<void> _loadFuture;
   final _writes = SequentialTaskQueue();
 
   @override
@@ -121,12 +125,12 @@ class ShoppingListsController extends Notifier<List<ShoppingList>> {
     final list = _byId(id);
     if (list == null) return;
     final deletedAt = DateTime.now();
+    await _sync.shoppingListDeleted(id, deletedAt);
     state = [
       for (final existing in state)
         if (existing.id != id) existing,
     ];
     await _persist();
-    await _sync.shoppingListDeleted(id, deletedAt);
     if (list.isConfirmed) await _deleteExpense(list);
   }
 

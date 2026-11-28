@@ -58,7 +58,7 @@ class SecuritySessionState {
 }
 
 class SecuritySessionController extends Notifier<SecuritySessionState> {
-  late final SecurityService _service;
+  late SecurityService _service;
 
   @override
   SecuritySessionState build() {
