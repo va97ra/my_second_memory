@@ -89,4 +89,20 @@ void main() {
     saved.complete();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('with a receipt the footer shows the receipt total',
+      (tester) async {
+    final list = _list(price: '89').copyWith(
+      receipt: ShoppingReceipt(
+        id: 'receipt_abc',
+        amount: '611.5',
+        occurredOn: _day,
+      ),
+    );
+    await tester.pumpWidget(_footer(list));
+
+    expect(find.text('Receipt total'), findsOneWidget);
+    expect(find.text('611.5 ₽'), findsOneWidget);
+    expect(find.byKey(const ValueKey('shopping_confirm')), findsOneWidget);
+  });
 }

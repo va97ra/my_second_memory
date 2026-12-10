@@ -63,10 +63,13 @@ class _ShoppingFooterState extends State<ShoppingFooter> {
     final theme = Theme.of(context);
     final confirmed = widget.list.isConfirmed;
     final amount = formatMoneyWithMark(
-      widget.list.total.toString(),
-      widget.list.currencyCode ?? widget.currencyCode,
+      widget.list.spent.toString(),
+      widget.list.spentCurrencyCode ?? widget.currencyCode,
     );
     final content = ShoppingFooterSummary(
+      title: widget.list.receipt == null
+          ? strings.shoppingTotal
+          : strings.shoppingTotalByReceipt,
       amount: amount,
       action: hasAction
           ? (confirmed ? strings.shoppingReopen : strings.shoppingConfirm)

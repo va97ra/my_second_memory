@@ -5,6 +5,7 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/features/finance/state/finance_controller.dart';
 import 'package:ezhednevnik_v2/src/features/finance/state/finance_receipt_capture.dart';
 import 'package:ezhednevnik_v2/src/features/finance/ui/finance_screen.dart';
+import 'package:ezhednevnik_v2/src/features/shopping/state/shopping_lists_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,5 +95,46 @@ void main() {
     expect(await repository.loadAll(), hasLength(1));
     expect(find.text('Этот чек уже в расходах (611.5 ₽)'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'a receipt already attached to a shopping trip is not added again',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final receipt = FinanceReceipt.tryParse(_receipt)!;
+    const repository = LocalFinanceRepository();
+    const lists = LocalShoppingListRepository();
+    final id = await tester.runAsync(() => financeReceiptEntryId(receipt));
+    await lists.saveLists([
+      ShoppingList(
+        id: 'groceries',
+        receipt: ShoppingReceipt(
+          id: id!,
+          amount: receipt.amount,
+          occurredOn: receipt.occurredOn,
+        ),
+        createdAt: DateTime(2026, 11, 27),
+        updatedAt: DateTime(2026, 11, 27),
+      ),
+    ]);
+    await tester.pumpWidget(testProviderScope(
+        overrides: [
+          financeRepositoryProvider.overrideWithValue(repository),
+          shoppingListRepositoryProvider.overrideWithValue(lists),
+          financeReceiptCaptureProvider.overrideWithValue(() async => receipt),
+        ],
+        child: MaterialApp(
+          locale: const Locale('ru'),
+          supportedLocales: const [Locale('ru'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: const Scaffold(body: FinanceScreen()),
+        )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('finance_scan_receipt')));
+    await tester.pumpAndSettle();
+
+    expect(await repository.loadAll(), isEmpty);
+    expect(find.text('Этот чек уже учтён в закупке'), findsOneWidget);
   });
 }

@@ -1,5 +1,7 @@
 import 'package:decimal/decimal.dart';
 
+import '../finance/finance_receipt.dart';
+import '../finance/money_amount.dart';
 import 'shopping_item.dart';
 
 /// Закупка: список того, что купить, с днём и примерным временем.
@@ -13,6 +15,9 @@ import 'shopping_item.dart';
 /// держит расход в финансах под идентификатором [expenseId]: он выводится
 /// из идентификатора закупки, поэтому связь не хранится вторым полем и не
 /// может разойтись.
+///
+/// К закупке можно приложить кассовый чек ([receipt]): тогда потрачено
+/// столько, сколько в чеке, а не сколько набралось по ценам строк.
 class ShoppingList {
   ShoppingList({
     required String id,
@@ -23,6 +28,7 @@ class ShoppingList {
     this.items = const [],
     this.currencyCode,
     this.confirmedAt,
+    this.receipt,
     required this.createdAt,
     required this.updatedAt,
   })  : id = id.trim(),
@@ -54,6 +60,9 @@ class ShoppingList {
   /// Валюта цен. Запоминается при подтверждении: это валюта расхода.
   final String? currencyCode;
   final DateTime? confirmedAt;
+
+  /// Приложенный кассовый чек или `null`.
+  final ShoppingReceipt? receipt;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -69,7 +78,7 @@ class ShoppingList {
           if (item.bought) item,
       ];
 
-  /// Сколько потрачено: купленные строки с ценой.
+  /// Сумма купленных строк с ценой.
   Decimal get total {
     var sum = Decimal.zero;
     for (final item in boughtItems) {
@@ -77,6 +86,16 @@ class ShoppingList {
     }
     return sum;
   }
+
+  /// Сколько потрачено: по чеку, если он приложен, иначе [total].
+  Decimal get spent {
+    final receipt = this.receipt;
+    return receipt == null ? total : Decimal.parse(receipt.amount);
+  }
+
+  /// Валюта [spent]: у чека всегда рубли, иначе запомненная подтверждением.
+  String? get spentCurrencyCode =>
+      receipt == null ? currencyCode : FinanceReceipt.currencyCode;
 
   ShoppingList copyWith({
     String? title,
@@ -89,6 +108,8 @@ class ShoppingList {
     String? currencyCode,
     DateTime? confirmedAt,
     bool clearConfirmation = false,
+    ShoppingReceipt? receipt,
+    bool clearReceipt = false,
     DateTime? updatedAt,
   }) {
     return ShoppingList(
@@ -101,6 +122,7 @@ class ShoppingList {
       currencyCode:
           clearConfirmation ? null : currencyCode ?? this.currencyCode,
       confirmedAt: clearConfirmation ? null : confirmedAt ?? this.confirmedAt,
+      receipt: clearReceipt ? null : receipt ?? this.receipt,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -129,6 +151,7 @@ class ShoppingList {
         'items': [for (final item in items) item.toJson()],
         'currencyCode': currencyCode,
         'confirmedAt': confirmedAt?.toUtc().toIso8601String(),
+        if (receipt case final receipt?) 'receipt': receipt.toJson(),
         'createdAt': createdAt.toUtc().toIso8601String(),
         'updatedAt': updatedAt.toUtc().toIso8601String(),
       };
@@ -136,6 +159,7 @@ class ShoppingList {
   factory ShoppingList.fromJson(Map<String, Object?> json) {
     final plannedOn = json['plannedOn'] as String?;
     final confirmedAt = json['confirmedAt'] as String?;
+    final receipt = json['receipt'] as Map?;
     return ShoppingList(
       id: json['id'] as String,
       title: json['title'] as String? ?? '',
@@ -149,10 +173,52 @@ class ShoppingList {
       currencyCode: json['currencyCode'] as String?,
       confirmedAt:
           confirmedAt == null ? null : DateTime.parse(confirmedAt).toLocal(),
+      receipt: receipt == null
+          ? null
+          : ShoppingReceipt.fromJson(Map<String, Object?>.from(receipt)),
       createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
       updatedAt: DateTime.parse(json['updatedAt'] as String).toLocal(),
     );
   }
+}
+
+/// Кассовый чек, приложенный к закупке.
+class ShoppingReceipt {
+  ShoppingReceipt({
+    required String id,
+    required String amount,
+    required DateTime occurredOn,
+  })  : id = id.trim(),
+        amount = normalizedMoneyAmount(amount),
+        occurredOn =
+            DateTime(occurredOn.year, occurredOn.month, occurredOn.day) {
+    if (this.id.isEmpty) {
+      throw const FormatException('Shopping receipt id must not be empty');
+    }
+  }
+
+  /// Тот же идентификатор, под которым чек лёг бы в финансы отдельным
+  /// расходом. По нему один чек узнаётся в закупке и в финансах.
+  final String id;
+
+  /// Сумма чека в рублях строкой без хвостовых нулей.
+  final String amount;
+
+  /// День покупки по чеку.
+  final DateTime occurredOn;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'amount': amount,
+        'occurredOn': _dateKey(occurredOn),
+      };
+
+  factory ShoppingReceipt.fromJson(Map<String, Object?> json) =>
+      ShoppingReceipt(
+        id: json['id'] as String,
+        amount: json['amount'] as String,
+        occurredOn: DateTime.parse(json['occurredOn'] as String),
+      );
 }
 
 /// День без времени и без часового пояса: `2026-11-20`. Так день закупки не

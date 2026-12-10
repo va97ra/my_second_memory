@@ -47,6 +47,8 @@ class ShoppingItem {
   final String? section;
   final DateTime createdAt;
 
+  /// Сумма строки. Как и касса, округляет её до копейки половиной вверх:
+  /// 1,333 кг по 99,99 — это 133,29, а не 133,28667.
   Decimal? get total {
     final unitPrice = this.unitPrice;
     if (unitPrice == null) {
@@ -54,7 +56,8 @@ class ShoppingItem {
       return legacyTotal == null ? null : Decimal.parse(legacyTotal);
     }
     final amount = shoppingQuantityAmount(quantity);
-    return amount == null ? null : amount * Decimal.parse(unitPrice);
+    if (amount == null) return null;
+    return (amount * Decimal.parse(unitPrice)).round(scale: 2);
   }
 
   ShoppingItem copyWith({

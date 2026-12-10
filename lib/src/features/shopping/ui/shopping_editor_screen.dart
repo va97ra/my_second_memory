@@ -106,6 +106,8 @@ class _ShoppingEditorScreenState extends ConsumerState<ShoppingEditorScreen> {
                   onPickDate: actions.pickDate,
                   onPickTime: actions.pickTime,
                   onClearTime: actions.clearTime,
+                  onAddReceipt: actions.attachReceipt,
+                  onRemoveReceipt: actions.detachReceipt,
                   onRename: stored == null ? null : actions.rename,
                   onDelete: stored == null ? null : actions.delete,
                 ),

@@ -177,6 +177,47 @@ class ShoppingEditorActions {
 
   Future<void> reopen() => _controller.reopen(current().id);
 
+  /// Снимок QR кассового чека: закупка подтверждается на сумму чека.
+  Future<void> attachReceipt() async {
+    final strings = AppStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+
+    final FinanceReceipt? scanned;
+    try {
+      scanned = await ref.read(financeReceiptCaptureProvider)();
+    } on FormatException {
+      return say(strings.financeReceiptUnreadable);
+    } catch (_) {
+      return say(strings.financeReceiptPhotoFailed);
+    }
+    if (scanned == null || !context.mounted) return;
+    final receipt = ShoppingReceipt(
+      id: await financeReceiptEntryId(scanned),
+      amount: scanned.amount,
+      occurredOn: scanned.occurredOn,
+    );
+    if (!context.mounted) return;
+    final ShoppingList? holder;
+    try {
+      holder = await _controller.attachReceipt(
+        current(),
+        receipt,
+        category: strings.defaultExpenseCategories.first,
+      );
+    } catch (_) {
+      return say(strings.financeReceiptSaveFailed);
+    }
+    say(holder != null
+        ? strings.shoppingReceiptElsewhere
+        : strings.shoppingReceiptAttached(
+            formatMoneyWithMark(receipt.amount, FinanceReceipt.currencyCode)));
+  }
+
+  Future<void> detachReceipt() => _controller.detachReceipt(current().id);
+
   Future<void> delete() async {
     final list = current();
     if (!await confirmShoppingDelete(context, list) || !context.mounted) return;

@@ -3,6 +3,7 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shopping/shopping.dart';
 import '../../state/finance_controller.dart';
 import '../../state/finance_preferences.dart';
 import '../../state/finance_receipt_capture.dart';
@@ -50,6 +51,22 @@ class _FinanceReceiptButtonState extends ConsumerState<FinanceReceiptButton> {
       if (receipt == null || !mounted) return;
       if (!identical(repository, ref.read(financeRepositoryProvider))) {
         _message(strings.financeReceiptSaveFailed);
+        return;
+      }
+
+      // Чек, приложенный к закупке, уже в её расходе: второй не заводим.
+      final ShoppingList? holder;
+      try {
+        holder = await ref
+            .read(shoppingListsControllerProvider.notifier)
+            .holderOfReceipt(await financeReceiptEntryId(receipt));
+      } catch (_) {
+        if (mounted) _message(strings.financeReceiptSaveFailed);
+        return;
+      }
+      if (!mounted) return;
+      if (holder != null) {
+        _message(strings.financeReceiptInShopping);
         return;
       }
 

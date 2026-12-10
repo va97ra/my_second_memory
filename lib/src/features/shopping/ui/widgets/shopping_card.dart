@@ -92,8 +92,8 @@ class ShoppingCard extends ConsumerWidget {
                     list.isConfirmed
                         ? strings.shoppingTotalLabel(
                             formatMoneyWithMark(
-                              list.total.toString(),
-                              list.currencyCode ?? '',
+                              list.spent.toString(),
+                              list.spentCurrencyCode ?? '',
                             ),
                           )
                         : strings.shoppingBoughtOf(

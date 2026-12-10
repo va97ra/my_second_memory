@@ -6,6 +6,9 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
 import '../shopping_plan_text.dart';
+import 'shopping_date_menu_entry.dart';
+import 'shopping_menu_value_label.dart';
+import 'shopping_receipt_menu_entry.dart';
 
 /// Меню закупки. Планирование доступно и в черновике.
 class ShoppingEditorMenu extends StatefulWidget {
@@ -16,6 +19,8 @@ class ShoppingEditorMenu extends StatefulWidget {
     required this.onPickDate,
     required this.onPickTime,
     required this.onClearTime,
+    required this.onAddReceipt,
+    required this.onRemoveReceipt,
     this.onRename,
     this.onDelete,
   });
@@ -25,6 +30,8 @@ class ShoppingEditorMenu extends StatefulWidget {
   final VoidCallback onPickDate;
   final VoidCallback onPickTime;
   final VoidCallback onClearTime;
+  final VoidCallback onAddReceipt;
+  final VoidCallback onRemoveReceipt;
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
 
@@ -46,35 +53,8 @@ class _ShoppingEditorMenuState extends State<ShoppingEditorMenu> {
     final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final width = math.min(264.0, MediaQuery.sizeOf(context).width - 16);
-    final now = DateTime.now();
-    final today = DateUtils.dateOnly(now);
-    final day = widget.list.plannedOn;
-    final dayText = day == null
-        ? strings.shoppingNoDate
-        : shoppingDayText(
-            strings,
-            Localizations.localeOf(context).languageCode,
-            day,
-            today: now,
-          );
     final timeText = shoppingTimeText(widget.list) ?? strings.shoppingNoTime;
-
-    Widget scheduleLabel(String label, String value) => SizedBox(
-          width: width - 92,
-          child: Row(
-            children: [
-              Expanded(child: Text(label)),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ),
-            ],
-          ),
-        );
+    final labelWidth = width - 92;
 
     return MenuAnchor(
       childFocusNode: _focus,
@@ -84,29 +64,11 @@ class _ShoppingEditorMenuState extends State<ShoppingEditorMenu> {
         maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
       ),
       menuChildren: [
-        SubmenuButton(
-          key: const ValueKey('shopping_day'),
-          leadingIcon: const Icon(Icons.event_rounded),
-          menuChildren: [
-            MenuItemButton(
-              onPressed: () => widget.onDateChanged(today),
-              child: Text(strings.today),
-            ),
-            MenuItemButton(
-              onPressed: () =>
-                  widget.onDateChanged(DateUtils.addDaysToDate(today, 1)),
-              child: Text(strings.shoppingTomorrow),
-            ),
-            MenuItemButton(
-              onPressed: widget.onPickDate,
-              child: Text(strings.shoppingPickDate),
-            ),
-            MenuItemButton(
-              onPressed: () => widget.onDateChanged(null),
-              child: Text(strings.shoppingNoDate),
-            ),
-          ],
-          child: scheduleLabel(strings.shoppingDateLabel, dayText),
+        ShoppingDateMenuEntry(
+          day: widget.list.plannedOn,
+          labelWidth: labelWidth,
+          onChanged: widget.onDateChanged,
+          onPick: widget.onPickDate,
         ),
         SubmenuButton(
           key: const ValueKey('shopping_time'),
@@ -121,7 +83,17 @@ class _ShoppingEditorMenuState extends State<ShoppingEditorMenu> {
               child: Text(strings.shoppingNoTime),
             ),
           ],
-          child: scheduleLabel(strings.shoppingTimeLabel, timeText),
+          child: ShoppingMenuValueLabel(
+            label: strings.shoppingTimeLabel,
+            value: timeText,
+            width: labelWidth,
+          ),
+        ),
+        ShoppingReceiptMenuEntry(
+          receipt: widget.list.receipt,
+          labelWidth: labelWidth,
+          onAdd: widget.onAddReceipt,
+          onRemove: widget.onRemoveReceipt,
         ),
         if (widget.onRename != null || widget.onDelete != null)
           const Divider(indent: 8, endIndent: 8),

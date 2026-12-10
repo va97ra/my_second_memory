@@ -69,6 +69,25 @@ void main() {
     expect(apples.copyWith(quantity: '0 кг').total, isNull);
   });
 
+  test('each line total is rounded to kopecks half up, like a cash register',
+      () {
+    final cheese =
+        _item('сыр', quantity: '1,333 кг', unitPrice: '99,99', bought: true);
+    final nails =
+        _item('гвозди', quantity: '0,5', unitPrice: '0,05', bought: true);
+    expect(cheese.total.toString(), '133.29');
+    expect(nails.total.toString(), '0.03');
+    expect(cheese.toJson()['price'], '133.29');
+
+    // Каждая строка округляется сама, как в чеке, а итог складывает уже
+    // округлённые строки.
+    final list = _list([cheese, nails, nails.copyWith(name: 'шурупы')]);
+    expect(list.total.toString(), '133.35');
+    final expense = shoppingExpense(list,
+        category: 'Продукты', currencyCode: 'RUB', now: _day);
+    expect(expense.amount, '133.35');
+  });
+
   test('legacy JSON keeps its receipt total until a unit price is entered', () {
     final oldJson =
         _item('хлеб', price: '17', quantity: '3', bought: true).toJson();
@@ -175,5 +194,34 @@ void main() {
     expect(catalog.namesIn('dairy'), ['Ряженка']);
     expect(catalog.entryFor('ряженка')!.section, 'dairy');
     expect(catalog.namesIn('bread'), isEmpty);
+  });
+
+  test('a receipt sets what was spent, its day and its currency', () {
+    final receipt = ShoppingReceipt(
+      id: 'receipt_abc',
+      amount: '611.50',
+      occurredOn: DateTime(2026, 11, 27, 14, 23),
+    );
+    final bread = _item('хлеб', unitPrice: '50', bought: true);
+    final list = _list([bread]).copyWith(receipt: receipt);
+    expect(list.total.toString(), '50');
+    expect(list.spent.toString(), '611.5');
+    expect(list.spentCurrencyCode, 'RUB');
+
+    final expense = shoppingExpense(list,
+        category: 'Продукты', currencyCode: 'RUB', now: _day);
+    expect(expense.amount, '611.5');
+    expect(expense.occurredOn, DateTime(2026, 11, 27));
+
+    // Чек без единой цены в строках — тоже покупка.
+    expect(
+        canConfirmShopping(_list(const []).copyWith(receipt: receipt)), isTrue);
+
+    final loaded = ShoppingList.fromJson(list.toJson());
+    expect(loaded.receipt?.id, 'receipt_abc');
+    expect(loaded.receipt?.amount, '611.5');
+    expect(loaded.receipt?.occurredOn, DateTime(2026, 11, 27));
+    expect(loaded.copyWith(clearReceipt: true).spent.toString(), '50');
+    expect(ShoppingList.fromJson(_list([bread]).toJson()).receipt, isNull);
   });
 }

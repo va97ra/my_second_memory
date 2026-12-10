@@ -7,10 +7,12 @@ extension ShoppingStrings on AppStrings {
   String get shoppingPageHint => isRu
       ? 'Закупки живут только здесь. У закупки есть день и примерное время: '
           'с ними она видна в календаре. Цену вписывают, когда купили, а '
-          '«Подтвердить покупку» записывает сумму в расходы.'
+          '«Подтвердить покупку» записывает сумму в расходы. Чек из меню «⋯» '
+          'подтверждает покупку на сумму чека.'
       : 'Shopping trips live only here. A trip with a day and an approximate '
           'time shows in the calendar. Fill in prices once bought; '
-          '“Confirm purchase” records the total as an expense.';
+          '“Confirm purchase” records the total as an expense. A receipt '
+          'added from the “⋯” menu confirms it for the receipt total.';
   String get addShopping => isRu ? 'Новая закупка' : 'New shopping trip';
   String get shoppingDraftTitle =>
       isRu ? 'Предварительная закупка' : 'Planned purchases';
@@ -49,6 +51,17 @@ extension ShoppingStrings on AppStrings {
   String shoppingTotalLabel([String amount = '']) =>
       (isRu ? 'Итого $amount' : 'Total $amount').trimRight();
   String get shoppingTotal => isRu ? 'Итоговая сумма' : 'Grand total';
+  String get shoppingTotalByReceipt => isRu ? 'Сумма по чеку' : 'Receipt total';
+  String get shoppingReceipt => isRu ? 'Чек' : 'Receipt';
+  String get shoppingReceiptAdd => isRu ? 'Добавить чек' : 'Add receipt';
+  String get shoppingReceiptReplace => isRu ? 'Другой чек' : 'Another receipt';
+  String get shoppingReceiptRemove => isRu ? 'Убрать чек' : 'Remove receipt';
+  String shoppingReceiptAttached(String amount) => isRu
+      ? 'Чек на $amount, покупка подтверждена'
+      : 'Receipt for $amount, purchase confirmed';
+  String get shoppingReceiptElsewhere => isRu
+      ? 'Этот чек уже приложен к другой закупке'
+      : 'This receipt is already attached to another shopping trip';
   String shoppingBoughtOf(int bought, int total) =>
       isRu ? 'куплено $bought из $total' : '$bought of $total bought';
   String shoppingItemCount(int count) => isRu

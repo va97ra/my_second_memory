@@ -26,6 +26,16 @@ final financeRepositoryProvider = Provider<FinanceRepository>((ref) {
   return plainRepository;
 });
 
+/// Идентификатор, под которым кассовый чек ложится в финансы. По нему же
+/// чек узнаётся в закупке ([ShoppingReceipt.id]). Номера накопителя и
+/// документа в него не попадают — только их свёртка.
+Future<String> financeReceiptEntryId(FinanceReceipt receipt) async {
+  final digest = await Sha256().hash(utf8.encode(receipt.fiscalKey));
+  final key =
+      digest.bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+  return 'receipt_$key';
+}
+
 final financeControllerProvider =
     NotifierProvider<FinanceController, List<FinanceEntry>>(
   FinanceController.new,
@@ -102,11 +112,7 @@ class FinanceController extends Notifier<List<FinanceEntry>> {
     final repository = _repository;
     final sync = _sync;
     await _loadFuture;
-    final digest = await Sha256().hash(utf8.encode(receipt.fiscalKey));
-    final key = digest.bytes
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
-    final id = 'receipt_$key';
+    final id = await financeReceiptEntryId(receipt);
     return _writes.add(() async {
       if (!ref.mounted || !identical(repository, _repository)) {
         throw StateError('Finance storage changed while importing a receipt');

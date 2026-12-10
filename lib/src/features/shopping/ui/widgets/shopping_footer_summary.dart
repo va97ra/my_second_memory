@@ -1,15 +1,16 @@
-import 'package:ez_core/ez_core.dart';
 import 'package:flutter/material.dart';
 
 class ShoppingFooterSummary extends StatelessWidget {
   const ShoppingFooterSummary({
     super.key,
+    required this.title,
     required this.amount,
     required this.action,
     required this.icon,
     required this.busy,
   });
 
+  final String title;
   final String amount;
   final String? action;
   final IconData icon;
@@ -28,7 +29,7 @@ class ShoppingFooterSummary extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                AppStrings.of(context).shoppingTotal,
+                title,
                 style: theme.textTheme.labelLarge?.copyWith(color: ink),
               ),
               if (action case final label?) ...[

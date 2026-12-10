@@ -123,15 +123,69 @@ class ShoppingListsController extends Notifier<List<ShoppingList>> {
     final finance = ref.read(financeControllerProvider.notifier);
     await finance.load();
     final existing = ref.read(financeEntryByIdProvider(list.expenseId));
+    final currency = list.spentCurrencyCode ?? currencyCode;
     final expense = shoppingExpense(
       list,
       category: existing?.category ?? category,
-      currencyCode: currencyCode,
+      currencyCode: currency,
       now: now,
       createdAt: existing?.createdAt,
     );
     await (existing == null ? finance.add(expense) : finance.update(expense));
-    await save(list.copyWith(confirmedAt: now, currencyCode: currencyCode));
+    await save(list.copyWith(confirmedAt: now, currencyCode: currency));
+  }
+
+  /// Закупка, к которой приложен чек с этим идентификатором, или `null`.
+  Future<ShoppingList?> holderOfReceipt(String receiptId) async {
+    await _loadFuture;
+    for (final list in state) {
+      if (list.receipt?.id == receiptId) return list;
+    }
+    return null;
+  }
+
+  /// Прикладывает чек и подтверждает закупку на его сумму.
+  ///
+  /// Тот же чек, раньше заведённый в финансах отдельно, сливается в расход
+  /// закупки: покупка одна — и расход один. Если чек уже лежит в другой
+  /// закупке, ничего не меняется, а возвращается та закупка.
+  Future<ShoppingList?> attachReceipt(
+    ShoppingList list,
+    ShoppingReceipt receipt, {
+    required String category,
+  }) async {
+    final holder = await holderOfReceipt(receipt.id);
+    if (holder != null && holder.id != list.id) return holder;
+    final now = DateTime.now();
+    final attached = (_byId(list.id) ?? list).copyWith(
+      receipt: receipt,
+      confirmedAt: now,
+      currencyCode: FinanceReceipt.currencyCode,
+    );
+    final finance = ref.read(financeControllerProvider.notifier);
+    await finance.load();
+    final existing = ref.read(financeEntryByIdProvider(attached.expenseId));
+    final separate = ref.read(financeEntryByIdProvider(receipt.id));
+    final expense = shoppingExpense(
+      attached,
+      category: existing?.category ?? separate?.category ?? category,
+      currencyCode: FinanceReceipt.currencyCode,
+      now: now,
+      createdAt: existing?.createdAt,
+    );
+    await (existing == null ? finance.add(expense) : finance.update(expense));
+    if (separate != null) await finance.delete(separate.id);
+    await save(attached);
+    return null;
+  }
+
+  /// Убирает чек: сумма снова складывается из строк. Если без чека ничего
+  /// не куплено, подтверждение снимается.
+  Future<void> detachReceipt(String id) async {
+    await _loadFuture;
+    final list = _byId(id);
+    if (list == null || list.receipt == null) return;
+    await _saveLoaded(list.copyWith(clearReceipt: true));
   }
 
   /// Снимает подтверждение: расход уходит из финансов.
@@ -197,11 +251,12 @@ class ShoppingListsController extends Notifier<List<ShoppingList>> {
     final expense = shoppingExpense(
       list,
       category: existing.category,
-      currencyCode: list.currencyCode ?? existing.currencyCode,
+      currencyCode: list.spentCurrencyCode ?? existing.currencyCode,
       now: DateTime.now(),
       createdAt: existing.createdAt,
     );
     if (expense.amount == existing.amount &&
+        expense.currencyCode == existing.currencyCode &&
         expense.description == existing.description &&
         expense.occurredOn == existing.occurredOn) {
       return;

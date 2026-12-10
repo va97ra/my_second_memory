@@ -17,6 +17,9 @@ extension FinanceReceiptStrings on AppStrings {
       : 'The receipt is in expenses. The currency preference could not be saved.';
   String financeReceiptSaved(String amount) =>
       isRu ? 'Добавлен расход $amount' : 'Added expense of $amount';
+  String get financeReceiptInShopping => isRu
+      ? 'Этот чек уже учтён в закупке'
+      : 'This receipt is already counted in a shopping trip';
   String financeReceiptDuplicate(String amount) => isRu
       ? 'Этот чек уже в расходах ($amount)'
       : 'This receipt is already in expenses ($amount)';
