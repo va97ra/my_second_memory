@@ -86,8 +86,9 @@ class FinanceCategoryField extends StatelessWidget {
             focusNode: focusNode,
             decoration: InputDecoration(labelText: strings.category),
             onChanged: onChanged,
-            validator: (value) =>
-                value == null || value.trim().isEmpty ? strings.category : null,
+            validator: (value) => value == null || value.trim().isEmpty
+                ? strings.financeCategoryRequired
+                : null,
           );
         },
       ),

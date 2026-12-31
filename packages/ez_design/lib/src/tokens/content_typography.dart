@@ -97,15 +97,16 @@ class AppContentTypography extends ThemeExtension<AppContentTypography> {
     );
   }
 
-  double measuredLineHeight(TextStyle style, {String sample = 'АЁgj'}) {
+  double measuredLineHeight(TextStyle style, {required TextScaler scaler}) {
     final painter = TextPainter(
-      text: TextSpan(text: sample, style: apply(style)),
+      text: TextSpan(text: 'АЁgj', style: apply(style)),
+      textScaler: scaler,
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
     final metrics = painter.computeLineMetrics();
     return metrics.isEmpty
-        ? (style.fontSize ?? 14) * (style.height ?? 1.2)
+        ? scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.2)
         : metrics.first.height;
   }
 

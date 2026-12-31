@@ -2,12 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../components/keycap/keycap_surface.dart';
+import '../../components/lens/lens_glass.dart';
 import '../../tokens/app_textures.dart';
 
 abstract final class NotebookAssets {
   /// Светлая тема — серебристая кожа и под страницей, и на панелях.
   static const lightPage = AppTextures.silverLeather;
   static const lightLeather = AppTextures.silverLeather;
+
+  /// Сколько точек картинки кожи приходится на один dp. Кожа везде кладётся
+  /// плиткой этого размера: растянутая на экран, она шла крупными пятнами.
+  static const grain = 3.0;
 
   /// Зерно бумаги: карточки и дни в обеих темах.
   static const paper = AppTextures.paperGrain;
@@ -16,11 +22,23 @@ abstract final class NotebookAssets {
   static const darkPaper = AppTextures.blackLeather;
   static const darkLeather = AppTextures.blackLeather;
 
-  /// Decodes only the two textures required to paint the first visible frame.
+  /// Decodes only what the first visible frame needs: the leather, the paper,
+  /// the sheets pinned to the wall and the shaders of the keys and the lens.
   static Future<void> preloadCurrent({required bool dark}) async {
     await Future.wait([
       _load(AssetImage(dark ? darkLeather : lightLeather)),
       _load(const AssetImage(paper)),
+      for (final picture in const [
+        ...AppTextures.wideSheets,
+        ...AppTextures.squareSheets,
+        ...AppTextures.wideShades,
+        ...AppTextures.squareShades,
+        AppTextures.redPin,
+        AppTextures.whitePin,
+      ])
+        _load(AssetImage(picture)),
+      KeycapSurface.shader.load(),
+      LensGlass.asset.load(),
     ]).timeout(const Duration(seconds: 2));
   }
 

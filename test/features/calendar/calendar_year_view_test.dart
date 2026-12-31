@@ -8,6 +8,7 @@ import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/calendar_mini_mo
 import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_items_controller.dart';
 import 'package:ezhednevnik_v2/src/features/security/state/security_provider.dart';
 import 'package:ezhednevnik_v2/src/features/shift_schedules/state/shift_schedules_controller.dart';
+import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/calendar_day_slot.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -117,6 +118,45 @@ void main() {
     expect(find.byKey(const ValueKey('calendar_month_grid')), findsNothing);
   });
 
+  testWidgets('щипок двигает готовые страницы, а не собирает их заново',
+      (tester) async {
+    await openCalendar(tester);
+    Map<Key?, Element> days() => {
+          for (final day
+              in find.byType(CalendarDaySlot, skipOffstage: false).evaluate())
+            day.widget.key: day,
+        };
+    final before = days();
+    final looks = {for (final day in before.entries) day.key: day.value.widget};
+    final center = tester.getCenter(swipeArea);
+    final still = await tester.startGesture(
+      center - const Offset(100, 0),
+      pointer: 1,
+    );
+    final moving = await tester.startGesture(
+      center + const Offset(100, 0),
+      pointer: 2,
+    );
+    await tester.pump();
+    // Страницы готовы, пока пальцы ещё стоят.
+    expect(miniMonth(today.year, 1), findsOneWidget);
+    final year = tester.element(miniMonth(today.year, 1));
+    for (var step = 0; step < 5; step++) {
+      await moving.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final during = days();
+    expect(during.keys, before.keys);
+    for (final day in during.entries) {
+      expect(day.value, same(before[day.key]), reason: '${day.key}');
+      expect(day.value.widget, same(looks[day.key]), reason: '${day.key}');
+    }
+    await moving.up();
+    await still.up();
+    await tester.pumpAndSettle();
+    expect(tester.element(miniMonth(today.year, 1)), same(year));
+  });
+
   testWidgets('слабый щипок возвращает месяц на место', (tester) async {
     await openCalendar(tester);
     await pinch(tester, 0.85);
@@ -188,7 +228,7 @@ void main() {
     await second.up();
     await tester.pumpAndSettle();
 
-    expect(find.byType(CalendarDayScreen), findsNothing);
+    expect(find.byType(CalendarDayPages), findsNothing);
     expect(find.byKey(const ValueKey('calendar_month_grid')), findsOneWidget);
   });
 

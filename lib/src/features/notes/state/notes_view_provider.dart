@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../memory_items/memory_items.dart';
+import '../../search/search.dart';
 
 /// Что человек выбрал в окне записок: фильтр и поиск.
 @immutable
@@ -68,13 +69,19 @@ final notesFiltersProvider = Provider<List<FeedFilter>>((ref) {
 final notesIdsProvider =
     Provider<({List<String> active, List<String> done})>((ref) {
   final view = ref.watch(notesViewProvider);
-  final search = MemorySearch(view.searchQuery);
+  final matches = view.hasQuery
+      ? ref.watch(
+          matchingRecordIdsProvider((SearchSection.notes, view.searchQuery)))
+      : null;
+  final sealing = ref.watch(sealingItemsProvider);
   final notes = splitDoneItems(
     ref.watch(undatedNotesProvider).where(
           (item) =>
-              matchesFeedFilter(item, view.filter) && search.matches(item),
+              matchesFeedFilter(item, view.filter, sealing: sealing) &&
+              (matches == null || matches.contains(item.id)),
         ),
     view.filter,
+    sealing: sealing,
   );
   return (
     active: [for (final item in notes.active) item.id],

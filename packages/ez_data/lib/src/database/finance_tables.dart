@@ -12,6 +12,10 @@ class FinanceEntries extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
+  /// Лимит, в счёт которого идёт операция.
+  TextColumn get budgetId => text().nullable()();
+  TextColumn get timeDetailsJson => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

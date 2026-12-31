@@ -2,6 +2,8 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'converter_typing.dart';
+
 final converterControllerProvider =
     NotifierProvider<ConverterController, ConverterState>(
   ConverterController.new,
@@ -30,6 +32,7 @@ class ConverterState {
     required this.to,
     required this.raw,
     required this.entry,
+    this.fresh = true,
   });
 
   ConverterState.initial()
@@ -37,7 +40,8 @@ class ConverterState {
         from = 'm',
         to = 'cm',
         raw = '1',
-        entry = ConverterSide.left;
+        entry = ConverterSide.left,
+        fresh = true;
 
   final UnitCategory category;
 
@@ -56,6 +60,9 @@ class ConverterState {
   /// то поле, которого коснулись последним: набрал слева — ответ справа, начал
   /// править справа — ответ появился слева.
   final ConverterSide entry;
+
+  /// Число на табло ещё не трогали: первая же цифра начинает новое.
+  final bool fresh;
 
   List<UnitDefinition> get units => UnitConverter.units[category]!;
 
@@ -88,6 +95,7 @@ class ConverterState {
     String? to,
     String? raw,
     ConverterSide? entry,
+    bool? fresh,
   }) =>
       ConverterState(
         category: category ?? this.category,
@@ -95,6 +103,7 @@ class ConverterState {
         to: to ?? this.to,
         raw: raw ?? this.raw,
         entry: entry ?? this.entry,
+        fresh: fresh ?? this.fresh,
       );
 }
 
@@ -102,8 +111,27 @@ class ConverterController extends Notifier<ConverterState> {
   @override
   ConverterState build() => ConverterState.initial();
 
-  void setValue(ConverterSide side, String raw) =>
-      state = state.copyWith(raw: raw, entry: side);
+  /// Набирать дальше на этой стороне. Её число остаётся на табло, пока не
+  /// начали новое.
+  void activate(ConverterSide side) {
+    if (side == state.entry) return;
+    final shown = state.reading(side)?.number ?? '0';
+    state = state.copyWith(
+      entry: side,
+      // «≈» и «″» ставит показ, а не человек.
+      raw: shown.replaceAll(RegExp('[≈″]'), ''),
+      fresh: true,
+    );
+  }
+
+  /// Нажатая клавиша: цифра, `00`, `.`, `/`, пробел, `±`, `backspace`, `C`.
+  void press(String key) {
+    final next = converterTyped(state.raw, key, fresh: state.fresh);
+    state = state.copyWith(
+      raw: next,
+      fresh: next == '0' || (key == '±' && state.fresh),
+    );
+  }
 
   void setCategory(UnitCategory category) {
     final units = UnitConverter.units[category]!;
@@ -112,6 +140,7 @@ class ConverterController extends Notifier<ConverterState> {
       from: units.first.id,
       to: units.length > 1 ? units[1].id : units.first.id,
       entry: ConverterSide.left,
+      fresh: true,
     );
   }
 

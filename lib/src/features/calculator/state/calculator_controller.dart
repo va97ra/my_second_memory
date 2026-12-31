@@ -25,6 +25,13 @@ class CalculatorState {
   final CalculatorAngleUnit angleUnit;
   final String? memory;
 
+  /// Есть ли команде памяти с чем работать: `MC` и `MR` нужна сама память,
+  /// остальным — готовый результат.
+  bool canRunMemory(String command) => switch (command) {
+        'MC' || 'MR' => memory != null,
+        _ => evaluation.value != null,
+      };
+
   CalculatorState copyWith({
     String? expression,
     CalculatorEvaluation? evaluation,
@@ -85,20 +92,20 @@ class CalculatorController extends Notifier<CalculatorState> {
   }
 
   void memoryCommand(String command) {
+    if (!state.canRunMemory(command)) return;
     final result = state.evaluation.value;
     switch (command) {
       case 'MC':
         state = state.copyWith(clearMemory: true);
         return;
       case 'MR':
-        if (state.memory != null) updateExpression(state.memory!);
+        updateExpression(state.memory!);
         return;
       case 'MS':
-        if (result != null) state = state.copyWith(memory: result);
+        state = state.copyWith(memory: result);
         return;
       case 'M+':
       case 'M-':
-        if (result == null) return;
         final memory = state.memory ?? '0';
         final evaluation = _engine.evaluate(
           '$memory${command == 'M+' ? '+' : '-'}($result)',

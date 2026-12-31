@@ -1,9 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
 import 'sticker_strip_label.dart';
 
-/// Цветная полоса квадратной карточки: мелкая подпись слева и, если есть, справа.
+/// Подписи на цветной полосе листка: слева и, если есть, справа.
 class StickerStrip extends StatelessWidget {
   const StickerStrip({
     super.key,
@@ -25,33 +27,33 @@ class StickerStrip extends StatelessWidget {
       height: 1,
     );
 
-    return ColoredBox(
-      color: accent,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: Row(
-          children: [
+    return Padding(
+      // Булавка воткнута в верх полосы, подпись стоит под ней.
+      padding: const EdgeInsets.fromLTRB(5, 7, 5, 0),
+      child: Row(
+        children: [
+          Expanded(
+            // Места каждой подписи столько, сколько в ней букв: ужимаются обе
+            // одинаково, а середина под булавкой остаётся свободной.
+            flex: math.max(1, label.length),
+            child: StickerStripLabel(
+              alignment: Alignment.centerLeft,
+              text: label,
+              style: style,
+            ),
+          ),
+          if (trailingLabel case final trailing?) ...[
+            const SizedBox(width: 3),
             Expanded(
-              flex: 3,
+              flex: math.max(1, trailing.length),
               child: StickerStripLabel(
-                alignment: Alignment.centerLeft,
-                text: label,
+                alignment: Alignment.centerRight,
+                text: trailing,
                 style: style,
               ),
             ),
-            if (trailingLabel case final trailing?) ...[
-              const SizedBox(width: 3),
-              Expanded(
-                flex: 2,
-                child: StickerStripLabel(
-                  alignment: Alignment.centerRight,
-                  text: trailing,
-                  style: style,
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

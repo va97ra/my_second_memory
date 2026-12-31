@@ -37,7 +37,7 @@ String shoppingPlanText(
   required DateTime today,
 }) {
   final day = list.plannedOn;
-  if (day == null) return strings.shoppingNoDate;
+  if (day == null) return strings.noDate;
   final dayText = shoppingDayText(strings, locale, day, today: today);
   final time = shoppingTimeText(list);
   return time == null ? dayText : '$dayText, $time';

@@ -5,82 +5,85 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/app_hints_provider.dart';
 import '../page_hint_button.dart';
 import 'app_back_button.dart';
-import 'header_metrics.dart';
 
+/// Шапка вложенной страницы: стрелка «назад», название и действия. Тот же
+/// ряд, что у главных страниц, только стоит на месте и не прокручивается.
 class AppPageAppBar extends ConsumerWidget implements PreferredSizeWidget {
   const AppPageAppBar({
     required this.title,
+    this.live,
     this.fallbackLocation,
     this.onBack,
     this.hint,
-    this.actions,
+    this.actions = const [],
+    this.last,
     this.bottom,
-    this.toolbarHeight = 48,
     super.key,
   }) : assert(fallbackLocation != null || onBack != null);
 
   final Widget title;
+  final Widget? live;
   final String? fallbackLocation;
   final VoidCallback? onBack;
-
-  /// Что можно сделать на этой странице. Кнопка встаёт рядом со стрелкой
-  /// «назад», а справа заводится пустой слот той же ширины, иначе заголовок
-  /// съедет с середины. Выключенные подсказки убирают и кнопку, и слот.
   final String? hint;
-  final List<Widget>? actions;
+
+  /// Кнопки слева от подсказки.
+  final List<Widget> actions;
+
+  /// Кнопка у самого края.
+  final Widget? last;
   final PreferredSizeWidget? bottom;
-  final double toolbarHeight;
 
   @override
-  Size get preferredSize =>
-      Size.fromHeight(toolbarHeight + (bottom?.preferredSize.height ?? 0));
+  Size get preferredSize => Size.fromHeight(
+        notebookHeaderHeight + (bottom?.preferredSize.height ?? 0),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final showHint = hint != null && ref.watch(appHintsProvider);
-
     return AppBar(
-      toolbarHeight: toolbarHeight,
-      leadingWidth: notebookHeaderSlot * (showHint ? 2 : 1) + headerEdgeInset,
-      titleSpacing: 4,
-      centerTitle: true,
+      toolbarHeight: notebookHeaderHeight,
+      automaticallyImplyLeading: false,
+      titleSpacing: notebookHeaderInset,
+      centerTitle: false,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      // AppBar растягивает leading на весь слот, и клавиша выросла бы до
-      // ширины слота против размера клавиши в остальных шапках. Align
-      // оставляет кнопке её размер, чтобы она была одной и той же везде.
-      leading: Padding(
-        padding: const EdgeInsets.only(left: headerEdgeInset),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Каждая клавиша стоит в своём слоте одной ширины. Прижатые друг
-            // к другу, они читались рядом разного размера: у стрелки поле
-            // вокруг значка меньше, чем у круглого знака вопроса.
-            SizedBox(
-              width: notebookHeaderSlot,
-              child: Center(
-                child: AppBackButton(
-                  fallbackLocation: fallbackLocation,
-                  onPressed: onBack,
-                ),
-              ),
-            ),
-            if (showHint) PageHintButton(hint: hint!),
-          ],
+      title: NotebookPageHeader(
+        back: AppBackButton(
+          fallbackLocation: fallbackLocation,
+          onPressed: onBack,
+        ),
+        buttons: [
+          ...actions,
+          if (showHint) PageHintButton(hint: hint!),
+          if (last case final last?) last,
+        ],
+        // Высота здесь одна, поэтому лишнее ужимается, а не вылезает.
+        child: FittedHeaderTitle(
+          child: NotebookHeaderTitle(title: title, live: live),
         ),
       ),
-      title: title,
-      actions: [
-        for (final action in actions ?? const <Widget>[])
-          SizedBox(
-            width: notebookHeaderSlot,
-            child: Center(child: action),
-          ),
-        if (showHint) const SizedBox(width: notebookHeaderSlot),
-        const SizedBox(width: headerEdgeInset),
-      ],
       bottom: bottom,
     );
   }
+}
+
+/// Держит название в высоту шапки при самом крупном шрифте.
+class FittedHeaderTitle extends StatelessWidget {
+  const FittedHeaderTitle({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => SizedBox(
+          height: notebookHeaderHeight,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: SizedBox(width: box.maxWidth, child: child),
+          ),
+        ),
+      );
 }

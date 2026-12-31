@@ -78,6 +78,26 @@ void main() {
     );
   });
 
+  test('на смене месяца значок совпадает с утренним сигналом', () {
+    final schedule = ShiftSchedule(
+      id: 'night',
+      organizationName: 'Смена',
+      colorValue: 0,
+      startDate: DateTime(2026, 12, 31),
+      workDays: 1,
+      restDays: 3,
+      alarms: const [ShiftAlarm(), ShiftAlarm(isEnabled: true)],
+    );
+    final data = CalendarMonthData.build(
+      month: DateTime(2027, 1),
+      items: const [],
+      shiftSchedules: [schedule],
+    );
+    expect(data.cellFor(DateTime(2026, 12, 31)).hasAlarm, isFalse);
+    expect(data.cellFor(DateTime(2027, 1, 1)).hasAlarm, isTrue);
+    expect(data.cellFor(DateTime(2027, 1, 2)).hasAlarm, isFalse);
+  });
+
   test('holidays can be excluded from month data', () {
     final data = CalendarMonthData.build(
       month: DateTime(2026, 7),

@@ -25,6 +25,16 @@ class AccountItem {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Какой это сайт: адрес без протокола, пути и `www`. В полном адресе бывает
+  /// и личное, поэтому на общий экран идёт только он. Не адрес — `null`.
+  String? get siteName {
+    final text = website.trim();
+    final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+    final host = Uri.decodeComponent(uri?.host ?? '');
+    if (!host.contains('.')) return null;
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
   AccountItem copyWith({
     String? serviceName,
     String? login,

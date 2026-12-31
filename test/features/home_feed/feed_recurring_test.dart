@@ -37,10 +37,9 @@ void main() {
     expect(find.text('Постоянная записка'), findsNothing);
     // Закладка задаёт день, а не разновидность записи: повтор, выпавший на
     // сегодня, стоит рядом с обычными записями.
-    expect(find.text('Лента дня'), findsOneWidget);
-    expect(find.text('Фокус сегодня'), findsOneWidget);
-    expect(find.text('Ежемесячный информер'), findsOneWidget);
-    expect(find.text('Ежегодный информер'), findsOneWidget);
+    expect(findSticker('Фокус сегодня'), findsOneWidget);
+    expect(findSticker('Ежемесячный информер'), findsOneWidget);
+    expect(findSticker('Ежегодный информер'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('feed_filter')));
     await tester.pumpAndSettle();
@@ -48,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Каждый месяц').last);
     await tester.pumpAndSettle();
-    expect(find.text('Ежемесячный информер'), findsOneWidget);
+    expect(findSticker('Ежемесячный информер'), findsOneWidget);
     expect(find.text('Ежегодный информер'), findsNothing);
     expect(find.text('Фокус сегодня'), findsNothing);
 
@@ -59,7 +58,7 @@ void main() {
     await tester.tap(find.text('Каждый год').last);
     await tester.pumpAndSettle();
     expect(find.text('Ежемесячный информер'), findsNothing);
-    expect(find.text('Ежегодный информер'), findsOneWidget);
+    expect(findSticker('Ежегодный информер'), findsOneWidget);
   });
 
   testWidgets('feed marks a projected occurrence done through its series',
@@ -114,7 +113,7 @@ void main() {
     await openTab(tester, 'feed');
 
     // Сегодняшнее вхождение спроецировано: сохранённой строки у него нет.
-    expect(find.text('Подписка'), findsOneWidget);
+    expect(findSticker('Подписка'), findsOneWidget);
     final done = find.byWidgetPredicate(
       (widget) =>
           widget.key is ValueKey<String> &&

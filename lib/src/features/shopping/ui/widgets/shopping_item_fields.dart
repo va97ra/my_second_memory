@@ -2,7 +2,6 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
-import 'shopping_bound_field.dart';
 import 'shopping_item_field_label.dart';
 import 'shopping_price_field.dart';
 import 'shopping_quantity_field.dart';
@@ -40,15 +39,8 @@ class ShoppingItemFields extends StatelessWidget {
         Container(
           constraints: const BoxConstraints(minHeight: 32),
           alignment: AlignmentDirectional.centerStart,
-          padding: ShoppingBoundField.contentPadding,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.08),
-            borderRadius: ShoppingBoundField.borderRadius,
-          ),
           child: Text(
-            total == null
-                ? '—'
-                : formatMoneyWithMark(total.toString(), currencyCode),
+            total == null ? '—' : strings.money(total.toString(), currencyCode),
             key: ValueKey('shopping_item_total_${item.id}'),
             style: theme.textTheme.bodyMedium
                 ?.copyWith(fontWeight: FontWeight.w800),

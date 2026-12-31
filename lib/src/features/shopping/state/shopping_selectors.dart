@@ -1,4 +1,5 @@
 import 'package:ez_domain/ez_domain.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'shopping_lists_controller.dart';
@@ -25,16 +26,58 @@ final shoppingTabProvider =
   );
 });
 
+/// Ближайшая закупка, в которой ещё есть что купить, и сколько в ней осталось.
+/// Просроченная ближе завтрашней, а закупки без даты — после всех; `null` —
+/// всё куплено.
+final shoppingNextProvider = Provider<({DateTime? day, int left})?>((ref) {
+  ({DateTime? day, int left})? nearest;
+  for (final list in ref.watch(shoppingListsControllerProvider)) {
+    final left = list.items.length - list.boughtItems.length;
+    if (list.isConfirmed || left == 0) continue;
+    final day = list.plannedOn;
+    final best = nearest?.day;
+    if (nearest == null ||
+        (day != null && (best == null || day.isBefore(best)))) {
+      nearest = (day: day, left: left);
+    }
+  }
+  return nearest;
+});
+
+/// Список покупок, сетка и шкала дня используют одну дату закупки.
+final _shoppingByDayProvider = Provider<Map<int, List<ShoppingList>>>((ref) {
+  final byDay = <int, List<ShoppingList>>{};
+  for (final list in ref.watch(shoppingListsControllerProvider)) {
+    if (list.plannedOn case final date?) {
+      (byDay[dateKey(date)] ??= []).add(list);
+    }
+  }
+  return byDay;
+});
+
+/// Цена или галочка не меняют набор дней. Календарю не придётся заново
+/// вычислять смены и праздники всего года при правке строки покупки.
+@immutable
+class ShoppingDays {
+  ShoppingDays._(Iterable<int> keys) : dates = Set.unmodifiable(keys);
+  final Set<int> dates;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShoppingDays && setEquals(dates, other.dates);
+
+  @override
+  int get hashCode => Object.hashAllUnordered(dates);
+}
+
+final shoppingDaysProvider = Provider<ShoppingDays>(
+    (ref) => ShoppingDays._(ref.watch(_shoppingByDayProvider).keys));
+
 /// Закупки одного дня — то, что показывает календарь.
 final shoppingListsForDayProvider =
-    Provider.family<List<ShoppingList>, DateTime>((ref, day) {
-  final date = DateTime(day.year, day.month, day.day);
-  return ref.watch(
-    shoppingListsControllerProvider.select((lists) => [
-          for (final list in lists)
-            if (list.plannedOn == date) list,
-        ]),
-  );
+    Provider.autoDispose.family<List<ShoppingList>, DateTime>((ref, day) {
+  final lists = ref.watch(_shoppingByDayProvider)[dateKey(day)];
+  return lists == null ? const [] : List.unmodifiable(lists);
 });
 
 /// Каталог товаров, выведенный из всех закупок.

@@ -90,6 +90,7 @@ void main() {
     final backup = jsonEncode({
       'format': BackupService.format,
       'version': BackupService.version,
+      ...BackupRestoreData.empty.toPayload(),
       'memoryItems': [
         MemoryItem(
           id: 'record',
@@ -101,8 +102,6 @@ void main() {
           imagePaths: const ['image_from_backup.jpg'],
         ).toJson(),
       ],
-      'shiftSchedules': const [],
-      'accounts': const [],
       'mediaFiles': [
         {
           'fileName': 'image_from_backup.jpg',
@@ -125,9 +124,8 @@ void main() {
     final backup = jsonEncode({
       'format': BackupService.format,
       'version': BackupService.version,
+      ...BackupRestoreData.empty.toPayload(),
       'memoryItems': const [],
-      'shiftSchedules': const [],
-      'accounts': const [],
       'mediaFiles': [
         {
           'fileName': 'image_kept.jpg',

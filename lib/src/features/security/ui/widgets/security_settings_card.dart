@@ -2,13 +2,16 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
-import '../../../settings/settings.dart';
+import '../../../../shared/ui/settings_rows.dart';
 import '../../state/security_provider.dart';
+import 'pin_field.dart';
 
-/// Настройки защиты: что включено — плитками, ниже поле нового PIN.
+/// Настройки защиты: что включено, ниже поле нового PIN.
 class SecuritySettingsCard extends StatelessWidget {
   const SecuritySettingsCard({
     super.key,
+    this.busy = false,
+    this.showProgress = true,
     required this.session,
     required this.pinController,
     required this.message,
@@ -17,6 +20,8 @@ class SecuritySettingsCard extends StatelessWidget {
     required this.onBiometricsChanged,
   });
 
+  final bool busy;
+  final bool showProgress;
   final SecuritySessionState session;
   final TextEditingController pinController;
   final String? message;
@@ -34,32 +39,24 @@ class SecuritySettingsCard extends StatelessWidget {
       children: [
         SettingsSection(
           children: [
-            SettingsTile(
+            SettingsRow(
               key: const ValueKey('security_pin_status'),
-              icon: Icons.lock_rounded,
-              color: AppPalette.indigo,
+              icon: AppIcons.pin,
+              color: AppPalette.income,
               title: strings.pinStatus,
-              subtitle: session.hasPin ? strings.enabled : strings.disabled,
+              value: session.hasPin ? strings.enabled : strings.disabled,
               lit: session.hasPin,
-              trailing: session.hasPin
-                  ? const Icon(
-                      Icons.check_circle_rounded,
-                      size: 20,
-                      color: AppPalette.success,
-                    )
-                  : null,
             ),
-            SettingsTile(
+            SettingsRow(
               key: const ValueKey('security_biometrics'),
               icon: Icons.fingerprint_rounded,
-              color: AppPalette.turquoise,
+              color: AppPalette.income,
               title: strings.biometrics,
               // Биометрия отпирает тот же ключ, что и PIN: без PIN отпирать нечего.
-              subtitle: session.hasPin ? null : strings.biometricsNeedsPin,
+              note: session.hasPin ? null : Text(strings.biometricsNeedsPin),
               lit: biometrics,
               toggled: biometrics,
-              enabled: session.hasPin,
-              trailing: SettingsToggle(value: biometrics),
+              enabled: !busy && session.hasPin,
               onTap: () => onBiometricsChanged(!biometrics),
             ),
           ],
@@ -70,25 +67,14 @@ class SecuritySettingsCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
+              PinField(
                 controller: pinController,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 8,
-                // Длину и так не дадут превысить, а счётчик висел бы служебной
-                // цифрой, не совпадающей с краем поля.
-                buildCounter: (
-                  _, {
-                  required currentLength,
-                  required isFocused,
-                  maxLength,
-                }) =>
-                    null,
-                decoration: const InputDecoration(labelText: 'PIN'),
+                enabled: !busy,
+                onSubmitted: onSavePin,
               ),
               const SizedBox(height: 10),
               FilledButton.icon(
-                onPressed: onSavePin,
+                onPressed: busy ? null : onSavePin,
                 icon: const Icon(Icons.lock_rounded),
                 label: Text(
                   session.hasPin ? strings.changePin : strings.enablePin,
@@ -97,14 +83,19 @@ class SecuritySettingsCard extends StatelessWidget {
               if (session.hasPin) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: onDisablePin,
+                  onPressed: busy ? null : onDisablePin,
                   icon: const Icon(Icons.lock_open_rounded),
                   label: Text(strings.disablePin),
                 ),
               ],
-              if (message case final text?) ...[
+              if (busy && showProgress) ...[
+                const SizedBox(height: 12),
+                const LinearProgressIndicator(),
+              ] else if (message case final text?) ...[
                 const SizedBox(height: 10),
-                Text(text, textAlign: TextAlign.center),
+                Semantics(
+                    liveRegion: true,
+                    child: Text(text, textAlign: TextAlign.center)),
               ],
             ],
           ),

@@ -17,17 +17,6 @@ class PaperTextureCache {
   /// Загруженная текстура или null, пока её нет.
   ui.Image? get image => _image;
 
-  /// Переключает кэш на другой ассет и забывает всё, что было загружено для
-  /// прежнего. Возвращает false, если ассет тот же и трогать нечего.
-  bool changeAsset(String? asset) {
-    if (asset == _asset) return false;
-    _image?.dispose();
-    _image = null;
-    _load = null;
-    _asset = asset;
-    return true;
-  }
-
   Future<ui.Image?> load(BuildContext context, String? asset) {
     if (asset == null) return SynchronousFuture(null);
     if (_image != null && _asset == asset) return SynchronousFuture(_image);

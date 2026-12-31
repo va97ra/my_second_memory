@@ -78,6 +78,9 @@ sealed class DayTimelineSubject {
   String get id;
   int? get startMinutes;
   int? get endMinutes;
+
+  /// Дело сделано или закупка подтверждена.
+  bool get isDone;
 }
 
 final class DayTimelineRecord extends DayTimelineSubject {
@@ -93,6 +96,9 @@ final class DayTimelineRecord extends DayTimelineSubject {
 
   @override
   int? get endMinutes => item.endMinutes;
+
+  @override
+  bool get isDone => item.isDone;
 }
 
 final class DayTimelineShopping extends DayTimelineSubject {
@@ -108,6 +114,9 @@ final class DayTimelineShopping extends DayTimelineSubject {
 
   @override
   int? get endMinutes => list.endMinutes;
+
+  @override
+  bool get isDone => list.isConfirmed;
 }
 
 /// Конец таблички на шкале.

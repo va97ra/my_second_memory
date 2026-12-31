@@ -3,56 +3,73 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../navigation/page_turn_navigation.dart';
+import '../../../../navigation/page_navigation.dart';
+import '../../../../shared/state/notification_providers.dart';
+import '../../../../shared/ui/settings_rows.dart';
 import '../../../calendar/calendar.dart';
-import 'settings_chevron.dart';
-import 'settings_section.dart';
-import 'settings_switch_tile.dart';
-import 'settings_tile.dart';
+import '../../../shift_schedules/shift_schedules.dart';
 
 /// Что видно в календаре: праздники, производственный календарь и смены.
 class CalendarSettingsSection extends ConsumerWidget {
-  const CalendarSettingsSection({super.key, required this.isRu});
+  const CalendarSettingsSection({super.key});
 
-  final bool isRu;
+  static const _color = AppPalette.magenta;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppStrings.of(context);
 
     return SettingsSection(
-      title: isRu ? 'Календарь' : 'Calendar',
+      title: strings.calendar,
       children: [
-        SettingsSwitchTile(
-          icon: Icons.celebration_rounded,
-          color: AppPalette.magenta,
-          title: isRu ? 'Показывать праздники' : 'Show holidays',
-          subtitle: isRu ? 'В сетке и на экране дня' : 'In the grid and day',
+        SettingsSwitchRow(
+          icon: AppIcons.holidays,
+          color: _color,
+          title: strings.settingsHolidays,
           setting: appHolidaysProvider,
         ),
-        SettingsSwitchTile(
-          icon: Icons.public_rounded,
-          color: AppPalette.turquoise,
-          title: isRu ? 'Международные дни' : 'International observances',
-          subtitle: isRu ? 'Только на экране дня' : 'On the day view only',
+        SettingsSwitchRow(
+          icon: AppIcons.observances,
+          color: _color,
+          title: strings.settingsObservances,
           setting: appObservancesProvider,
           enabled: ref.watch(appHolidaysProvider),
         ),
-        SettingsTile(
-          icon: Icons.calendar_month_rounded,
-          color: AppPalette.indigo,
-          title: strings.productionCalendar,
-          trailing: const SettingsChevron(),
-          onTap: () => context.pageTurnPush('/calendar/preferences'),
-        ),
-        SettingsTile(
-          icon: Icons.work_history_rounded,
-          color: AppPalette.cyan,
+        SettingsRow(
+          icon: AppIcons.shifts,
+          color: _color,
           title: strings.shiftSchedules,
-          trailing: const SettingsChevron(),
-          onTap: () => context.pageTurnGo('/settings/shifts'),
+          value: _schedules(ref),
+          onTap: () => context.openPage('/settings/shifts'),
+        ),
+        if (ref.watch(reminderAccessProvider) != null)
+          SettingsRow(
+            icon: Icons.alarm_rounded,
+            color: _color,
+            title: strings.alarmSettings,
+            onTap: () => context.openPage('/settings/reminders'),
+          ),
+        SettingsRow(
+          icon: AppIcons.productionCalendar,
+          color: _color,
+          title: strings.productionCalendar,
+          onTap: () => context.openPage('/calendar/preferences'),
         ),
       ],
     );
+  }
+
+  /// Один график назван по имени, несколько — числом.
+  String? _schedules(WidgetRef ref) {
+    final enabled = [
+      for (final schedule in ref.watch(shiftSchedulesControllerProvider))
+        if (schedule.isEnabled) schedule,
+    ];
+    return switch (enabled) {
+      [] => null,
+      [final only] =>
+        '${only.organizationName} ${only.workDays}/${only.restDays}'.trim(),
+      _ => '${enabled.length}',
+    };
   }
 }

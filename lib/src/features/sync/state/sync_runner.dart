@@ -14,7 +14,8 @@ class SyncRunner {
     required this.remote,
     required this.tombstones,
     required this.data,
-    this.atRestCipher,
+    required this.atRestCipher,
+    required this.checkSession,
     this.snapshot,
   });
 
@@ -24,25 +25,44 @@ class SyncRunner {
 
   /// Ключ местного шифрования вложений на диске: он свой у каждого устройства
   /// и не тот, которым шифруется облако. Null — PIN не задан.
-  final AppCipher? Function()? atRestCipher;
+  final AppCipher? atRestCipher;
+  final void Function() checkSession;
 
   /// Облако, прочитанное прошлыми прогонами, см. [CloudSnapshot].
   final CloudSnapshot? snapshot;
 
   Future<SyncRunResult> run(AppCipher cipher) async {
+    Future<List<T>> read<T>(Future<List<T>> Function() load) async {
+      checkSession();
+      final records = await load();
+      checkSession();
+      return records;
+    }
+
+    Future<void> Function(List<T>) merge<T>(
+        List<T> baseline, Future<void> Function(List<T>, List<T>) save) {
+      return (items) async {
+        checkSession();
+        await save(items, baseline);
+        checkSession();
+      };
+    }
+
     // Всё читается до слияния: движку нужно и то, что лежит сейчас, и то, что
     // лежало до его правок, — иначе он не отличит чужое изменение от своего.
-    final memoryItems = await data.readMemoryItems();
-    final shiftSchedules = await data.readShiftSchedules();
-    final accounts = await data.readAccounts();
-    final recurrenceSeries = await data.readRecurrenceSeries();
-    final recurrenceExceptions = await data.readRecurrenceExceptions();
-    final financeEntries = await data.readFinanceEntries();
-    final toolCalculations = await data.readToolCalculations();
-    final shoppingLists = await data.readShoppingLists();
-    final hiddenTemplates = await data.readShoppingHiddenTemplates();
+    final memoryItems = await read(data.readMemoryItems);
+    final shiftSchedules = await read(data.readShiftSchedules);
+    final accounts = await read(data.readAccounts);
+    final recurrenceSeries = await read(data.readRecurrenceSeries);
+    final recurrenceExceptions = await read(data.readRecurrenceExceptions);
+    final financeEntries = await read(data.readFinanceEntries);
+    final toolCalculations = await read(data.readToolCalculations);
+    final shoppingLists = await read(data.readShoppingLists);
+    final hiddenTemplates = await read(data.readShoppingHiddenTemplates);
+    final financeBudgets = await read(data.readFinanceBudgets);
 
-    return AppSyncEngine(
+    final result = await AppSyncEngine(
+      checkSession: checkSession,
       remote: remote,
       cipher: cipher,
       tombstones: tombstones,
@@ -56,34 +76,36 @@ class SyncRunner {
               remote: remote,
               storage: MediaStorage(),
               vault: cipher,
-              atRest: atRestCipher?.call(),
+              atRest: atRestCipher,
+              checkSession: checkSession,
             ),
     ).synchronize(
       memoryItems: memoryItems,
-      replaceMemoryItems: (items) => data.mergeMemoryItems(items, memoryItems),
+      replaceMemoryItems: merge(memoryItems, data.mergeMemoryItems),
       shiftSchedules: shiftSchedules,
-      replaceShiftSchedules: (items) =>
-          data.mergeShiftSchedules(items, shiftSchedules),
+      replaceShiftSchedules: merge(shiftSchedules, data.mergeShiftSchedules),
       accounts: accounts,
-      replaceAccounts: (items) => data.mergeAccounts(items, accounts),
+      replaceAccounts: merge(accounts, data.mergeAccounts),
       recurrenceSeries: recurrenceSeries,
-      replaceRecurrenceSeries: (items) =>
-          data.mergeRecurrenceSeries(items, recurrenceSeries),
+      replaceRecurrenceSeries:
+          merge(recurrenceSeries, data.mergeRecurrenceSeries),
       recurrenceExceptions: recurrenceExceptions,
-      replaceRecurrenceExceptions: (items) =>
-          data.mergeRecurrenceExceptions(items, recurrenceExceptions),
+      replaceRecurrenceExceptions:
+          merge(recurrenceExceptions, data.mergeRecurrenceExceptions),
       financeEntries: financeEntries,
-      replaceFinanceEntries: (entries) =>
-          data.mergeFinanceEntries(entries, financeEntries),
+      replaceFinanceEntries: merge(financeEntries, data.mergeFinanceEntries),
       toolCalculations: toolCalculations,
-      replaceToolCalculations: (items) =>
-          data.mergeToolCalculations(items, toolCalculations),
+      replaceToolCalculations:
+          merge(toolCalculations, data.mergeToolCalculations),
       shoppingLists: shoppingLists,
-      replaceShoppingLists: (items) =>
-          data.mergeShoppingLists(items, shoppingLists),
+      replaceShoppingLists: merge(shoppingLists, data.mergeShoppingLists),
       shoppingHiddenTemplates: hiddenTemplates,
-      replaceShoppingHiddenTemplates: (items) =>
-          data.mergeShoppingHiddenTemplates(items, hiddenTemplates),
+      replaceShoppingHiddenTemplates:
+          merge(hiddenTemplates, data.mergeShoppingHiddenTemplates),
+      financeBudgets: financeBudgets,
+      replaceFinanceBudgets: merge(financeBudgets, data.mergeFinanceBudgets),
     );
+    checkSession();
+    return result;
   }
 }

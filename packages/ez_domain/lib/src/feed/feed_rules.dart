@@ -69,12 +69,19 @@ RecurrenceFrequency? recurrenceFrequencyOf(MemoryItem item) {
   return null;
 }
 
-bool matchesFeedFilter(MemoryItem item, FeedFilter filter) {
+/// Подходит ли запись под фильтр. [sealing] — дела, на которые ставят печать:
+/// пока она не ушла, они считаются ещё в работе.
+bool matchesFeedFilter(
+  MemoryItem item,
+  FeedFilter filter, {
+  Set<String> sealing = const {},
+}) {
   return switch (filter) {
     FeedFilter.day || FeedFilter.all => true,
-    FeedFilter.active => !item.isDone,
+    FeedFilter.active => !item.isDone || sealing.contains(item.id),
     FeedFilter.done => item.isDone,
-    FeedFilter.recurringMonthly || FeedFilter.recurringYearly =>
+    FeedFilter.recurringMonthly ||
+    FeedFilter.recurringYearly =>
       recurrenceFrequencyOf(item) == filter.recurringFrequency,
     // Остальные фильтры отбирают по виду записи, и какой вид за каким
     // фильтром стоит, знает сам фильтр.
@@ -84,18 +91,21 @@ bool matchesFeedFilter(MemoryItem item, FeedFilter filter) {
 
 /// Делит записи на те, что в работе, и выполненные: выполненные уходят вниз,
 /// под полосу. Порядок внутри каждой части не меняется. В фильтре выполненных
-/// делить нечего, они все идут обычным списком.
+/// делить нечего, они все идут обычным списком. Дело, на которое ставят печать
+/// ([sealing]), ждёт на своём месте, пока она не уйдёт.
 ({List<MemoryItem> active, List<MemoryItem> done}) splitDoneItems(
   Iterable<MemoryItem> items,
-  FeedFilter filter,
-) {
+  FeedFilter filter, {
+  Set<String> sealing = const {},
+}) {
   if (filter == FeedFilter.done) {
     return (active: items.toList(growable: false), done: const []);
   }
   final active = <MemoryItem>[];
   final done = <MemoryItem>[];
   for (final item in items) {
-    (item.isDone ? done : active).add(item);
+    final settled = item.isDone && !sealing.contains(item.id);
+    (settled ? done : active).add(item);
   }
   return (active: active, done: done);
 }

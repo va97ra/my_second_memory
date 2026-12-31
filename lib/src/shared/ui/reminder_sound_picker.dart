@@ -3,47 +3,29 @@ import 'package:flutter/material.dart';
 import 'package:ez_core/ez_core.dart';
 import 'package:ez_data/ez_data.dart';
 
+import 'keycap_picker_sheet.dart';
+import 'rows/choice_row.dart';
+
 Future<ReminderSoundSource?> showReminderSoundSourcePicker(
   BuildContext context,
 ) {
   final strings = AppStrings.of(context);
-  return showModalBottomSheet<ReminderSoundSource>(
-    context: context,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Text(
-                  strings.chooseSound,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.alarm_rounded),
-              title: Text(strings.systemMelody),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.pop(context, ReminderSoundSource.system),
-            ),
-            ListTile(
-              leading: const Icon(Icons.audio_file_rounded),
-              title: Text(strings.chooseAudioFile),
-              subtitle: Text(strings.chooseAudioFileSubtitle),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () =>
-                  Navigator.pop(context, ReminderSoundSource.audioFile),
-            ),
-          ],
-        ),
+  return showKeycapMenu(
+    context,
+    title: strings.chooseSound,
+    options: [
+      KeycapOption(
+        ReminderSoundSource.system,
+        strings.systemMelody,
+        icon: Icons.alarm_rounded,
       ),
-    ),
+      KeycapOption(
+        ReminderSoundSource.audioFile,
+        strings.chooseAudioFile,
+        icon: Icons.audio_file_rounded,
+        detail: strings.chooseAudioFileSubtitle,
+      ),
+    ],
   );
 }
 
@@ -94,11 +76,13 @@ Future<ReminderSoundSelection?> pickReminderSound(
                 itemBuilder: (context, index) {
                   final sound = sounds[index];
                   final selected = sound.uri == currentUri;
-                  return ListTile(
-                    leading: const Icon(Icons.music_note_rounded),
-                    title: Text(sound.name),
-                    trailing: selected ? const Icon(Icons.check_rounded) : null,
-                    onTap: () => Navigator.pop(context, sound),
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: ChoiceRow(
+                      selected: selected,
+                      onTap: () => Navigator.pop(context, sound),
+                      child: Text(sound.name),
+                    ),
                   );
                 },
               ),

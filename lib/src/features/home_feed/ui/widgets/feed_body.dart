@@ -18,6 +18,8 @@ class FeedBody extends StatefulWidget {
     required this.filter,
     required this.layout,
     required this.loadState,
+    this.head,
+    this.foot,
   });
 
   /// Показаны ли записи всех дат, а не одной страницы.
@@ -28,6 +30,10 @@ class FeedBody extends StatefulWidget {
   final FeedFilter filter;
   final FeedLayout layout;
   final AsyncValue<void> loadState;
+
+  /// Что стоит над записями и под ними и прокручивается вместе с ними.
+  final Widget? head;
+  final Widget? foot;
 
   @override
   State<FeedBody> createState() => _FeedBodyState();
@@ -71,6 +77,8 @@ class _FeedBodyState extends State<FeedBody> {
               layout: layout,
               columns: memoryStickerColumns(constraints.maxWidth),
               carry: _carry,
+              head: widget.head,
+              foot: widget.foot,
             ),
           ),
         ),

@@ -1,9 +1,12 @@
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../shared/ui/memory_card/memory_item_presentation.dart';
 import 'day_timeline_card.dart';
 import 'day_timeline_drag.dart';
 import 'day_timeline_frame.dart';
 import 'day_timeline_geometry.dart';
+import 'day_timeline_shopping_body.dart';
 
 /// Табличка на шкале — запись или закупка. Пока её тянут, двигается только
 /// картинка: в хранилище она попадает один раз, когда палец отпустили, а не
@@ -23,6 +26,7 @@ class DayTimelineEntry extends StatefulWidget {
   final bool selected;
   final VoidCallback onSelect;
   final VoidCallback onOpen;
+
   /// Новое время таблички: начало и конец в минутах от полуночи.
   final void Function(int start, int end) onSave;
 
@@ -48,6 +52,10 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
     _show(moved, moved + length);
   }
 
+  void _cancel() {
+    if (_preview != null) setState(() => _preview = null);
+  }
+
   void _commit() {
     final shown = _preview;
     final block = widget.block;
@@ -57,6 +65,13 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
     }
     setState(() => _preview = null);
   }
+
+  Color _accent(BuildContext context) => switch (widget.block.subject) {
+        DayTimelineRecord(:final item) =>
+          memoryAccentColor(AppThemeColors.of(context), item),
+        DayTimelineShopping(:final list) =>
+          DayTimelineShoppingBody.accentOf(context, list),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +91,7 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
         dayTimelineDraggedEnd(anchor, travelled, start: shown.start),
       ),
       onRelease: _commit,
+      onCancel: _cancel,
       child: DayTimelineDrag(
         minutes: shown.start,
         // Выбранную запись тянут сразу, остальные — с удержания: иначе с них
@@ -86,9 +102,11 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
         // Первое нажатие поднимает запись наверх и даёт флажки, второе открывает.
         onTap: widget.selected ? widget.onOpen : widget.onSelect,
         onLift: widget.onSelect,
-        onCancel: () => setState(() => _preview = null),
+        onCancel: _cancel,
         child: DayTimelineCard(
+          accent: _accent(context),
           selected: widget.selected,
+          done: shown.subject.isDone,
           child: widget.body(shown),
         ),
       ),

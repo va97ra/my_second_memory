@@ -49,10 +49,7 @@ void main() {
     addTearDown(cipher.destroy);
     final service = SecurityDataMigrationService(storage);
 
-    await service.encryptPlainData(
-      cipher: cipher,
-      snapshot: const SecurityDataMigrationSnapshot(),
-    );
+    await service.encryptPlainData(cipher: cipher);
 
     expect(await storage.financeRepository.loadAll(), isEmpty);
     expect(

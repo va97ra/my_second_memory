@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/checked_preferences.dart';
+
 import 'tool_data_repository.dart';
 
 class LocalToolDataRepository implements ToolDataRepository {
@@ -24,6 +26,6 @@ class LocalToolDataRepository implements ToolDataRepository {
   @override
   Future<void> replaceAll(ToolDataSnapshot snapshot) async {
     final prefs = preferences ?? await SharedPreferences.getInstance();
-    await prefs.setString(storageKey, jsonEncode(snapshot.toJson()));
+    await prefs.saveDiaryString(storageKey, jsonEncode(snapshot.toJson()));
   }
 }

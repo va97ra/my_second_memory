@@ -1,6 +1,10 @@
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../shared/ui/settings_rows.dart';
+import '../../../../shared/ui/keycap_picker_sheet.dart';
+import '../../../../shared/ui/keycap_select.dart';
+
 /// Выбор срока подписки в месяцах.
 class SubscriptionTermSheet extends StatefulWidget {
   const SubscriptionTermSheet({super.key, required this.initialMonths});
@@ -55,64 +59,47 @@ class SubscriptionTermSheetState extends State<SubscriptionTermSheet> {
                     ),
               ),
               const SizedBox(height: 10),
-              SwitchListTile.adaptive(
+              SettingsRow(
                 key: const ValueKey('subscription_term_unlimited'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(ru ? 'Без срока' : 'No end date'),
-                value: _unlimited,
-                onChanged: (value) => setState(() {
-                  _unlimited = value;
-                  if (!value && _years == 0 && _months == 0) {
-                    _months = 3;
-                  }
+                icon: Icons.all_inclusive_rounded,
+                color: Theme.of(context).colorScheme.primary,
+                title: ru ? 'Без срока' : 'No end date',
+                toggled: _unlimited,
+                lit: _unlimited,
+                onTap: () => setState(() {
+                  _unlimited = !_unlimited;
+                  if (!_unlimited && _years == 0 && _months == 0) _months = 3;
                 }),
               ),
               if (!_unlimited) ...[
                 const SizedBox(height: 4),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
+                Row(
+                  spacing: 8,
                   children: [
-                    SizedBox(
-                      width: 160,
-                      child: DropdownButtonFormField<int>(
+                    Expanded(
+                      child: KeycapSelect(
                         key: const ValueKey('subscription_term_years'),
-                        initialValue: _years,
-                        decoration: InputDecoration(
-                          labelText: ru ? 'Лет' : 'Years',
-                          border: const OutlineInputBorder(),
-                        ),
-                        items: [
+                        label: ru ? 'Лет' : 'Years',
+                        short: true,
+                        selected: _years,
+                        options: [
                           for (var value = 0; value <= 30; value++)
-                            DropdownMenuItem(
-                              value: value,
-                              child: Text('$value'),
-                            ),
+                            KeycapOption(value, '$value'),
                         ],
-                        onChanged: (value) {
-                          if (value != null) setState(() => _years = value);
-                        },
+                        onSelected: (value) => setState(() => _years = value),
                       ),
                     ),
-                    SizedBox(
-                      width: 160,
-                      child: DropdownButtonFormField<int>(
+                    Expanded(
+                      child: KeycapSelect(
                         key: const ValueKey('subscription_term_months'),
-                        initialValue: _months,
-                        decoration: InputDecoration(
-                          labelText: ru ? 'Месяцев' : 'Months',
-                          border: const OutlineInputBorder(),
-                        ),
-                        items: [
+                        label: ru ? 'Месяцев' : 'Months',
+                        short: true,
+                        selected: _months,
+                        options: [
                           for (var value = 0; value < 12; value++)
-                            DropdownMenuItem(
-                              value: value,
-                              child: Text('$value'),
-                            ),
+                            KeycapOption(value, '$value'),
                         ],
-                        onChanged: (value) {
-                          if (value != null) setState(() => _months = value);
-                        },
+                        onSelected: (value) => setState(() => _months = value),
                       ),
                     ),
                   ],

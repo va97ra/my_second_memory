@@ -5,6 +5,7 @@
 /// подключается условным импортом; напрямую этот вход нужен тестам базы.
 library;
 
+export 'src/backup/restore_journal_io.dart';
 export 'src/database/app_database.dart';
 export 'src/database/drift_secure_entity_backend.dart';
 export 'src/database/memory_tables.dart';

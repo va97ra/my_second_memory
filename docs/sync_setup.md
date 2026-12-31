@@ -10,11 +10,25 @@ payloads, timestamps, deletion markers, and opaque entity identifiers.
    projects must also apply newly added migrations: each of the entity ones
    drops and rebuilds the whole `sync_entity_kind_supported` constraint, so
    running only the newest of those is enough to catch a project up. The
-   finance migration is what allows encrypted `finance_entry` rows, and the
-   tools migration adds `tool_calculation` and `tool_bookmark`. A missing kind
-   is still a failure: uploads travel in `apply_sync_changes` calls of 200 rows
-   each, a single rejected row aborts its call and the run, and every later
-   run stops at the same row.
+   latest list in `202612300001_sync_finance_budgets.sql` adds
+   `finance_budget` and keeps the ten earlier kinds. Apply the complete
+   ALTER statement in one operation. A failed check leaves the old constraint
+   in place. The same kind carries encrypted links for entries edited by
+   1.2.x clients. Each entry and its link change share one transaction
+   (up to 100 pairs). The budgets and any remaining link repairs follow.
+   Only a check violation (23514) naming `sync_entity_kind_supported`
+   permits retrying entries on their own against the old schema. The client
+   reports the failure and retries missing changes after migration.
+
+   Verify the constraint without reading diary entries. Expect one validated
+   check with all eleven types, including `finance_budget`.
+
+   ```sql
+   select convalidated, pg_get_constraintdef(oid)
+   from pg_constraint
+   where conrelid = 'public.sync_entities'::regclass
+     and conname = 'sync_entity_kind_supported';
+   ```
 
    `202611120001_sync_ordered_revisions.sql` makes one user's revisions follow
    commit order. Devices read the cloud incrementally by revision

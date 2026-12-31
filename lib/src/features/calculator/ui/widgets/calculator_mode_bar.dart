@@ -1,9 +1,10 @@
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../shared/ui/page_hint_button.dart';
+import '../../../../shared/ui/page_hint_row.dart';
 
 /// Высота полосы выбора режима: её держит сама полоса, а не экран вокруг.
-const double calculatorModeBarHeight = 40;
+const double calculatorModeBarHeight = 44;
 
 /// Полоса над калькулятором: подсказка страницы и выбор режима.
 ///
@@ -29,45 +30,15 @@ class CalculatorModeBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: calculatorModeBarHeight,
-      child: Row(
-        children: [
-          PageHintButton(hint: hint),
-          Expanded(
-            child: _modes(),
-          ),
-        ],
-      ),
+      child: PageHintRow(hint: hint, child: _modes()),
     );
   }
 
-  Widget _modes() {
-    return SegmentedButton<bool>(
-      key: const ValueKey('calculator_mode'),
-      segments: [
-        ButtonSegment(value: false, label: _label(standardLabel)),
-        ButtonSegment(value: true, label: _label(scientificLabel)),
-      ],
-      showSelectedIcon: false,
-      expandedInsets: EdgeInsets.zero,
-      // Сжатая плотность отнимала у сегмента 8 px, а рамку полосы рисуют по
-      // полной высоте: заливка не доходила ни до низа, ни до скруглённых углов.
-      style: const ButtonStyle(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        minimumSize: WidgetStatePropertyAll(
-          Size.fromHeight(calculatorModeBarHeight),
-        ),
-        padding: WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 8),
-        ),
-      ),
-      selected: {scientific},
-      onSelectionChanged: (value) => onModeChanged(value.single),
-    );
-  }
-
-  Widget _label(String value) => Text(
-        value,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+  Widget _modes() => KeycapChoice<bool>(
+        key: const ValueKey('calculator_mode'),
+        height: calculatorModeBarHeight,
+        options: {false: standardLabel, true: scientificLabel},
+        selected: scientific,
+        onSelected: onModeChanged,
       );
 }

@@ -1,3 +1,4 @@
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
 /// Крупная кнопка резервной копии: снять или восстановить.
@@ -23,10 +24,9 @@ class BackupActionButton extends StatelessWidget {
       label: Text(title),
       style: FilledButton.styleFrom(
         alignment: Alignment.centerLeft,
-        backgroundColor: color,
-        foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ).merge(
+        keycapInColor(Theme.of(context).filledButtonTheme.style, color),
       ),
     );
   }

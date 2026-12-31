@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/ui/memory_card/sticker_paper.dart';
@@ -18,16 +19,18 @@ class AccountGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: StickerPaper.gridEdge,
-        vertical: 4,
+      padding: const EdgeInsets.fromLTRB(
+        StickerPaper.gridEdge,
+        StickerPaper.headroom,
+        StickerPaper.gridEdge,
+        4,
       ),
-      sliver: SliverLayoutBuilder(
-        builder: (context, constraints) => SliverGrid.builder(
+      sliver: SliverWidthBuilder(
+        builder: (width) => SliverGrid.builder(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: accountCardColumns(constraints.crossAxisExtent),
+            crossAxisCount: accountCardColumns(width),
             mainAxisExtent: AccountCard.heightOf(context),
-            mainAxisSpacing: StickerPaper.gridGap,
+            mainAxisSpacing: StickerPaper.rowGap,
             crossAxisSpacing: StickerPaper.gridGap,
           ),
           itemCount: accountIds.length,

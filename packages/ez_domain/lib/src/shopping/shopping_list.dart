@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 
 import '../finance/finance_receipt.dart';
 import '../finance/money_amount.dart';
+import 'shopping_input.dart';
 import 'shopping_item.dart';
 
 /// Закупка: список того, что купить, с днём и примерным временем.
@@ -128,9 +129,30 @@ class ShoppingList {
     );
   }
 
-  /// Новые строки встают сверху.
-  ShoppingList withItemsAdded(List<ShoppingItem> added) =>
-      copyWith(items: [...added.reversed, ...items]);
+  /// Положенное встаёт сверху. Товар, который уже ждёт в списке, второй
+  /// строкой не повторяется: количество складывается. К купленному и к строке
+  /// с суммой по чеку ничего не прибавляют — их цена уже посчитана.
+  ShoppingList withItemsAdded(List<ShoppingItem> added) {
+    final rest = [...items];
+    final top = <ShoppingItem>[];
+    for (final item in added) {
+      final key = shoppingNameKey(item.name);
+      final at = rest.indexWhere((waiting) =>
+          !waiting.bought &&
+          waiting.price == null &&
+          shoppingNameKey(waiting.name) == key &&
+          shoppingQuantitySum(waiting.quantity, item.quantity) != null);
+      if (at < 0) {
+        top.add(item);
+        continue;
+      }
+      final waiting = rest.removeAt(at);
+      top.add(waiting.copyWith(
+        quantity: shoppingQuantitySum(waiting.quantity, item.quantity),
+      ));
+    }
+    return copyWith(items: [...top.reversed, ...rest]);
+  }
 
   ShoppingList withItem(ShoppingItem item) => copyWith(items: [
         for (final existing in items)

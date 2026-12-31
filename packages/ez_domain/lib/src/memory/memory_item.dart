@@ -60,6 +60,7 @@ class MemoryItem {
   final String? projectId;
   final List<String> personIds;
   final String? placeId;
+
   /// Голосовые заметки записи по порядку записи.
   ///
   /// Их может быть несколько: раньше поле было одно, и вторая запись голоса
@@ -82,7 +83,10 @@ class MemoryItem {
 
   bool get isDone => status == MemoryStatus.done;
 
-  bool get isVoiceNote => type == MemoryType.voiceNote;
+  /// Настройка хранится и после выполнения, но действует только у активной записи.
+  /// Для постановки сигнала отдельно проверяется время в wantsReminder.
+  bool get hasActiveReminder =>
+      status == MemoryStatus.active && remindAt != null;
 
   /// Все вложения записи одним списком: снимки и голосовые.
   ///

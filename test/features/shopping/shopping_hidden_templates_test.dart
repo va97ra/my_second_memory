@@ -48,15 +48,16 @@ void main() {
   });
 
   test('a removed template is not offered as frequent either', () {
-    final frequent = shoppingCatalogSections(
+    final sections = shoppingCatalogSections(
       _strings,
       catalog: _history(),
       now: _day,
       hidden: {'ряженка'},
-    ).first;
+    );
 
-    expect(frequent.id, shoppingFrequentSectionId);
-    expect(frequent.items, isEmpty);
+    // Пустой отдел на полке не стоит.
+    expect(sections.map((section) => section.id),
+        isNot(contains(shoppingFrequentSectionId)));
   });
 
   test('hiding is kept and typing the name again brings it back', () async {

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/checked_preferences.dart';
+
 import 'package:ez_domain/ez_domain.dart';
 import 'recurrence_exception_repository.dart';
 
@@ -85,7 +87,7 @@ class LocalRecurrenceExceptionRepository
   Future<void> replaceAll(
     List<RecurrenceOccurrenceException> exceptions,
   ) async {
-    await (await SharedPreferences.getInstance()).setString(
+    await (await SharedPreferences.getInstance()).saveDiaryString(
       storageKey,
       jsonEncode(exceptions.map((item) => item.toJson()).toList()),
     );

@@ -6,16 +6,15 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../navigation/page_turn_navigation.dart';
+import '../../../../navigation/page_navigation.dart';
 import '../../../memory_items/memory_items.dart';
 import '../../../shopping/shopping.dart';
 import 'day_timeline_card_body.dart';
-import 'day_timeline_geometry.dart';
-import 'day_timeline_shopping_body.dart';
-
 import 'day_timeline_draft_frame.dart';
 import 'day_timeline_entry.dart';
+import 'day_timeline_geometry.dart';
 import 'day_timeline_hour_rules.dart';
+import 'day_timeline_shopping_body.dart';
 
 /// Шкала дня: записи и закупки на своих часах. Жесты рамки и табличек живут в
 /// их собственных виджетах.
@@ -79,6 +78,7 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
                   child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTapUp: (details) => setState(() {
+                  PressFeedbackScope.of(context)?.press(PressFeel.card);
                   _selectedId = null;
                   _draftStart = dayTimelineMinutesAt(details.localPosition.dy)
                       .clamp(0, 23 * 60);
@@ -94,7 +94,7 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
                     _selectedId = block.subject.id;
                     _draftStart = null;
                   }),
-                  onOpen: () => context.pageTurnPush(_pathOf(block.subject)),
+                  onOpen: () => context.openPage(_pathOf(block.subject)),
                   onSave: (start, end) => _move(block.subject, start, end),
                   body: (shown) => switch (shown.subject) {
                     DayTimelineRecord(:final item) =>

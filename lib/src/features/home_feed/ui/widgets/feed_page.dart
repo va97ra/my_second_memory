@@ -4,11 +4,16 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/state/clock_provider.dart';
+import '../../../search/search.dart';
 import '../../state/feed_layout_provider.dart';
+import '../../state/feed_plan_provider.dart';
 import '../../state/feed_providers.dart';
 import '../feed_labels.dart';
 import 'feed_body.dart';
 import 'feed_header.dart';
+import 'feed_period_card.dart';
+import 'feed_tomorrow.dart';
 
 /// Страница ленты: шапка и содержимое на одном листе.
 class FeedPage extends ConsumerWidget {
@@ -36,7 +41,31 @@ class FeedPage extends ConsumerWidget {
     final dated = !view.allDates;
     final feed = ref.read(feedViewProvider.notifier);
     final strings = AppStrings.of(context);
-    final content = Column(
+    final now = ref.watch(minuteProvider);
+    final day = dated && view.filter.recurringFrequency == null;
+    final body = FeedBody(
+      allDates: view.allDates,
+      searching: view.hasQuery,
+      filter: view.filter,
+      layout: layout,
+      loadState: loadState,
+      head: dated
+          ? Appear(
+              child: FeedPeriodCard(
+                onPrevious: () => onMovePeriod(-1),
+                onNext: () => onMovePeriod(1),
+                onGoToToday: onGoToToday,
+              ),
+            )
+          : null,
+      foot: day && onGoToToday == null
+          ? Appear(
+              order: 2,
+              child: FeedTomorrow(onOpenDay: () => onMovePeriod(1)),
+            )
+          : null,
+    );
+    return Column(
       children: [
         FeedHeader(
           searching: view.searching,
@@ -45,29 +74,24 @@ class FeedPage extends ConsumerWidget {
           onToggleSearch: feed.toggleSearch,
           searchQuery: view.searchQuery,
           onSearch: feed.search,
-          title: view.filterSpansAllDates ? strings.feed : strings.dayFeed,
-          periodLabel: feedPeriodLabel(context, view),
+          title: feedPeriodTitle(context, view, now),
+          live: feedLiveLine(strings, view, ref.watch(feedPlanProvider), now),
           filter: view.filter,
           filters: FeedFilter.values,
-          onGoToToday: onGoToToday,
           onFilterSelected: onFilterSelected,
           onPickDate: dated ? onPickDate : null,
-          onPrevious: dated ? () => onMovePeriod(-1) : null,
-          onNext: dated ? () => onMovePeriod(1) : null,
+          onGoToToday: dated || view.searching ? null : onGoToToday,
         ),
         Expanded(
-          child: FeedBody(
-            allDates: view.allDates,
-            searching: view.searchQuery.trim().isNotEmpty,
-            filter: view.filter,
-            layout: layout,
-            loadState: loadState,
+          child: SectionSearch(
+            section: SearchSection.feed,
+            bar: view.search,
+            onSearch: feed.search,
+            found: layout.itemCount > 0,
+            child: body,
           ),
         ),
       ],
     );
-
-    if (NotebookVisuals.maybeOf(context) == null) return content;
-    return NotebookPageSurface(showLines: true, child: content);
   }
 }

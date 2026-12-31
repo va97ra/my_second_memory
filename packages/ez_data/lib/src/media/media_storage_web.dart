@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 
 import '../security/app_cipher.dart';
+import 'media_migration.dart';
 
 class MediaStorage {
   static const encryptedExtension = '.ezm';
@@ -45,21 +46,21 @@ class MediaStorage {
     required Set<String> usedPaths,
   }) async {}
 
-  Future<Map<String, String>> stageEncryption(
+  Future<MediaMigration> stageEncryption(
     Iterable<String> paths,
     AppCipher cipher,
   ) async =>
-      const {};
+      MediaMigration();
 
-  Future<Map<String, String>> stageDecryption(
+  Future<MediaMigration> stageDecryption(
     Iterable<String> paths,
     AppCipher cipher,
   ) async =>
-      const {};
+      MediaMigration();
 
-  Future<void> commitMigration(Map<String, String> mapping) async {}
+  Future<void> commitMigration(MediaMigration staged) async {}
 
-  Future<void> rollbackMigration(Map<String, String> mapping) async {}
+  Future<void> rollbackMigration(MediaMigration staged) async {}
 
   Future<String> materializeAudio(String path, AppCipher? atRest) async => path;
 

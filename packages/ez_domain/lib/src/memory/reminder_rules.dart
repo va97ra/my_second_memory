@@ -1,5 +1,4 @@
 import 'memory_item.dart';
-import 'memory_status.dart';
 
 /// Ждёт ли запись напоминания.
 ///
@@ -7,10 +6,8 @@ import 'memory_status.dart';
 /// выполненная или архивная запись напоминать о себе не должна, а прошедшее
 /// время уже не наступит.
 bool wantsReminder(MemoryItem item, {DateTime? now}) {
-  final remindAt = item.remindAt;
-  return item.status == MemoryStatus.active &&
-      remindAt != null &&
-      remindAt.isAfter(now ?? DateTime.now());
+  return item.hasActiveReminder &&
+      item.remindAt!.isAfter(now ?? DateTime.now());
 }
 
 /// Откуда взялось напоминание: у обычной записи и у вхождения повтора разные

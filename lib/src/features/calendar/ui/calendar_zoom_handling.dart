@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +15,7 @@ import 'widgets/calendar_year_geometry.dart';
 /// или вырастает из неё; между переходами он `null`, и на экране одна
 /// страница — месяца или года.
 mixin CalendarZoomHandling on ConsumerState<CalendarScreen>, TickerProvider {
-  static const _duration = Duration(milliseconds: 320);
+  static const _duration = Duration(milliseconds: 240);
 
   late final AnimationController zoom = AnimationController(
     vsync: this,
@@ -38,7 +40,7 @@ mixin CalendarZoomHandling on ConsumerState<CalendarScreen>, TickerProvider {
     return DateTime(today.year, today.month);
   }
 
-  /// Пальцы двигаются: страница следует за ними. На годовом виде из клетки
+  /// Пальцы легли или двигаются: страница следует за ними. На годовом виде из клетки
   /// растёт сегодняшний месяц — даже если показан другой год.
   void pinchUpdate(double scale, CalendarYearGeometry geometry) {
     if (isTurningPage || zoom.isAnimating) return;
@@ -73,7 +75,14 @@ mixin CalendarZoomHandling on ConsumerState<CalendarScreen>, TickerProvider {
       view = view.zoomInto(month);
     });
     zoom.value = 1;
-    _settle();
+    unawaited(_growOnceBuilt());
+  }
+
+  /// Первый кадр страницы месяца самый тяжёлый: движение ждёт его, а не
+  /// проскакивает начало.
+  Future<void> _growOnceBuilt() async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && isZooming) _settle();
   }
 
   void openTodayMonth() => openMonth(_todayMonth);

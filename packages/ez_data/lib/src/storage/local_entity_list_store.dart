@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'checked_preferences.dart';
+
 import 'entity_list_format.dart';
 
 /// Открытый список вещей одной строкой в SharedPreferences.
@@ -19,7 +21,7 @@ class LocalEntityListStore<T> {
 
   Future<void> saveAll(List<T> items) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
+    await prefs.saveDiaryString(
       format.plainKey,
       jsonEncode(format.encodeList(items)),
     );

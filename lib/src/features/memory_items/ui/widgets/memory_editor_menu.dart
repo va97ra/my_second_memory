@@ -1,6 +1,9 @@
 import 'package:ez_core/ez_core.dart';
-import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
+
+import '../memory_copy_strings.dart';
+
+import '../../../../shared/ui/keycap_picker_sheet.dart';
 
 /// Что можно сделать с записью из меню редактора.
 enum MemoryEditorAction {
@@ -45,8 +48,7 @@ class MemoryEditorMenu extends StatelessWidget {
   final String dateText;
   final String? timeText;
 
-  /// Колокольчик на пункте времени: раньше он висел значком на плашке, и без
-  /// него не видно, что напоминание вообще заведено.
+  /// Напоминание заведено: его клавиша в меню горит.
   final bool reminderEnabled;
 
   /// Показывать ли дату и время в меню.
@@ -63,98 +65,86 @@ class MemoryEditorMenu extends StatelessWidget {
     final strings = AppStrings.of(context);
     final ru = Localizations.localeOf(context).languageCode == 'ru';
 
-    return PopupMenuButton<MemoryEditorAction>(
+    return IconButton(
       key: const ValueKey('memory_editor_menu'),
       tooltip: isUndated
           ? strings.delete
           : ru
               ? 'Когда и что с записью'
               : 'When and what to do',
-      iconSize: 22,
-      // Размер кнопки задаётся полем вокруг значка: `constraints` у этой
-      // кнопки ограничивает выпадающий список, а не её саму — с ним меню
-      // сжималось в полоску шириной с кнопку.
-      padding: const EdgeInsets.all((notebookIconButtonSize - 22) / 2),
       icon: Icon(
         Icons.settings_rounded,
-        color: hasRecurrence
-            ? Theme.of(context).colorScheme.primary
-            : Theme.of(context).colorScheme.onSurface,
+        color: hasRecurrence ? Theme.of(context).colorScheme.primary : null,
       ),
-      onSelected: onSelected,
-      itemBuilder: (context) => [
+      onPressed: () async {
+        final action =
+            await showKeycapMenu(context, options: _options(strings, ru));
+        if (action != null) onSelected(action);
+      },
+    );
+  }
+
+  List<KeycapOption<MemoryEditorAction>> _options(
+    AppStrings strings,
+    bool ru,
+  ) =>
+      [
         if (!isUndated && showDateAndTime) ...[
-          _item(
-            value: MemoryEditorAction.date,
+          KeycapOption(
+            MemoryEditorAction.date,
+            strings.date,
             icon: Icons.event_rounded,
-            title: '${strings.date}: $dateText',
+            detail: dateText,
           ),
-          _item(
-            value: MemoryEditorAction.time,
-            icon: reminderEnabled
-                ? Icons.notifications_active_rounded
-                : Icons.schedule_rounded,
-            title: '${strings.time}: ${timeText ?? strings.timeNotSet}',
+          KeycapOption(
+            MemoryEditorAction.time,
+            strings.time,
+            icon: Icons.schedule_rounded,
+            detail: timeText ?? strings.timeNotSet,
           ),
           if (timeText != null)
-            _item(
-              value: MemoryEditorAction.clearTime,
+            KeycapOption(
+              MemoryEditorAction.clearTime,
+              ru ? 'Убрать время' : 'Clear time',
               icon: Icons.timer_off_rounded,
-              title: ru ? 'Убрать время' : 'Clear time',
             ),
         ],
         // Напоминание живёт отдельным пунктом, а не внутри времени: время
         // выбирают рамкой на шкале, а напомнить о деле нужно всё равно.
-        if (!isUndated)
-          _item(
-            value: MemoryEditorAction.reminder,
+        if (!isUndated) ...[
+          KeycapOption(
+            MemoryEditorAction.reminder,
+            ru ? 'Напоминание' : 'Reminder',
             icon: reminderEnabled
                 ? Icons.notifications_active_rounded
                 : Icons.notifications_none_rounded,
-            title: ru ? 'Напоминание' : 'Reminder',
+            lit: reminderEnabled,
           ),
-        if (!isUndated)
-          _item(
-            value: MemoryEditorAction.repeat,
+          KeycapOption(
+            MemoryEditorAction.repeat,
+            ru ? 'Настроить повтор' : 'Set recurrence',
             icon: Icons.event_repeat_rounded,
-            title: ru ? 'Настроить повтор' : 'Set recurrence',
+            lit: hasRecurrence,
           ),
+        ],
         if (!isUndated && hasItem)
-          _item(
-            value: MemoryEditorAction.duplicate,
+          KeycapOption(
+            MemoryEditorAction.duplicate,
+            strings.duplicateToDates,
             icon: Icons.content_copy_rounded,
-            title: ru ? 'Дублировать на даты' : 'Duplicate to dates',
           ),
         if (!isUndated && hasSeries)
-          _item(
-            value: MemoryEditorAction.applyToFuture,
+          KeycapOption(
+            MemoryEditorAction.applyToFuture,
+            ru ? 'Применить к будущим' : 'Apply to future',
             icon: Icons.update_rounded,
-            title: ru ? 'Применить к будущим' : 'Apply to future',
           ),
         if (hasItem)
-          _item(
-            value: MemoryEditorAction.delete,
+          KeycapOption(
+            MemoryEditorAction.delete,
+            strings.delete,
             icon: Icons.delete_rounded,
-            title: strings.delete,
-            color: Theme.of(context).colorScheme.error,
+            danger: true,
           ),
-      ],
-    );
-  }
-
-  PopupMenuItem<MemoryEditorAction> _item({
-    required MemoryEditorAction value,
-    required IconData icon,
-    required String title,
-    Color? color,
-  }) {
-    return PopupMenuItem(
-      value: value,
-      child: ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(icon, color: color),
-        title: Text(title),
-      ),
-    );
-  }
+      ];
 }

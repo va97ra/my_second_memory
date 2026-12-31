@@ -3,10 +3,7 @@
 /// Снаружи фича видна только отсюда: остальное — её кухня.
 library;
 
+export 'ui/presses_screen.dart';
+export 'ui/reminder_settings_screen.dart';
 export 'ui/settings_screen.dart';
 export 'ui/theme_screen.dart';
-export 'ui/widgets/settings_chevron.dart';
-export 'ui/widgets/settings_icon_plate.dart';
-export 'ui/widgets/settings_section.dart';
-export 'ui/widgets/settings_tile.dart';
-export 'ui/widgets/settings_toggle.dart';

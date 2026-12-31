@@ -11,16 +11,19 @@ class PinField extends StatelessWidget {
     required this.controller,
     required this.onSubmitted,
     this.enabled = true,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
   final VoidCallback onSubmitted;
   final bool enabled;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      autofocus: autofocus,
       enabled: enabled,
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.done,

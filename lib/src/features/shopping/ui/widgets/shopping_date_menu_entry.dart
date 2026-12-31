@@ -26,7 +26,7 @@ class ShoppingDateMenuEntry extends StatelessWidget {
     final today = DateUtils.dateOnly(now);
     final day = this.day;
     final dayText = day == null
-        ? strings.shoppingNoDate
+        ? strings.noDate
         : shoppingDayText(
             strings,
             Localizations.localeOf(context).languageCode,
@@ -51,7 +51,7 @@ class ShoppingDateMenuEntry extends StatelessWidget {
         ),
         MenuItemButton(
           onPressed: () => onChanged(null),
-          child: Text(strings.shoppingNoDate),
+          child: Text(strings.noDate),
         ),
       ],
       child: ShoppingMenuValueLabel(

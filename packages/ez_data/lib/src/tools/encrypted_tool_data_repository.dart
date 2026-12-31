@@ -27,7 +27,14 @@ class EncryptedToolDataRepository implements ToolDataRepository {
     if (backend case final secureBackend?) {
       var rows = await secureBackend.loadSecureEntities(entityKind);
       if (rows.isEmpty) {
-        final snapshot = await _loadLegacyOrPlain();
+        final plain = await plainRepository?.load() ?? const ToolDataSnapshot();
+        final snapshot = await store.contains(storageKey)
+            ? ToolDataSnapshot.fromJson(await store.readMap(storageKey))
+            : plain;
+        if (!_same(plain, const ToolDataSnapshot()) &&
+            !_same(plain, snapshot)) {
+          throw StateError('Conflicting saved calculations');
+        }
         await replaceAll(snapshot);
         rows = await secureBackend.loadSecureEntities(entityKind);
         final verified = await _decodeRows(rows);
@@ -38,12 +45,26 @@ class EncryptedToolDataRepository implements ToolDataRepository {
         await plainRepository?.replaceAll(const ToolDataSnapshot());
         return verified;
       }
-      return _decodeRows(rows);
+      final current = await _decodeRows(rows);
+      if (await store.contains(storageKey)) {
+        final legacy =
+            ToolDataSnapshot.fromJson(await store.readMap(storageKey));
+        if (!_same(current, legacy)) {
+          throw StateError('Conflicting saved calculations');
+        }
+        await store.remove(storageKey);
+      }
+      return current;
     }
     if (!await store.contains(storageKey)) {
       final snapshot =
           await plainRepository?.load() ?? const ToolDataSnapshot();
       await replaceAll(snapshot);
+      final verified =
+          ToolDataSnapshot.fromJson(await store.readMap(storageKey));
+      if (!_same(snapshot, verified)) {
+        throw StateError('Encrypted tool data migration verification failed');
+      }
       await plainRepository?.replaceAll(const ToolDataSnapshot());
       return snapshot;
     }
@@ -61,13 +82,6 @@ class EncryptedToolDataRepository implements ToolDataRepository {
       return;
     }
     await store.writeMap(storageKey, snapshot.toJson());
-  }
-
-  Future<ToolDataSnapshot> _loadLegacyOrPlain() async {
-    if (await store.contains(storageKey)) {
-      return ToolDataSnapshot.fromJson(await store.readMap(storageKey));
-    }
-    return plainRepository?.load() ?? Future.value(const ToolDataSnapshot());
   }
 
   Future<ToolDataSnapshot> _decodeRows(List<SecureEntityRecord> rows) async {

@@ -1,57 +1,73 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
+import 'package:ez_design/src/components/page_turn/page_sheet_geometry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:ez_design/ez_design.dart';
-
 void main() {
-  test('page geometry keeps the left-bound sheet length while curling', () {
-    const width = 400.0;
-    const geometry = PageTurnGeometry(width: width, progress: 0.52);
-    const samples = 800;
-    for (final verticalT in [0.0, 0.5, 1.0]) {
-      var previous = geometry.project(0, verticalT: verticalT);
-      var measuredLength = 0.0;
-      for (var sample = 1; sample <= samples; sample++) {
-        final point = geometry.project(
-          width * sample / samples,
-          verticalT: verticalT,
-        );
-        measuredLength += math.sqrt(
-          math.pow(point.x - previous.x, 2) +
-              math.pow(point.depth - previous.depth, 2),
-        );
-        previous = point;
-      }
+  const size = Size(400, 800);
 
-      expect(measuredLength, closeTo(width, 0.8));
+  test('лист не растягивается, пока загибается', () {
+    final sheet = PageSheetGeometry(size, 0.5);
+    const samples = 800;
+    var length = 0.0;
+    var last = (across: 0.0, height: 0.0);
+    // Вдоль нормали сгиба: поперёк неё бумага остаётся прямой.
+    final start = Offset(sheet.fold, size.height / 2);
+    for (var i = 0; i <= samples; i++) {
+      final bend = sheet.radius * math.pi * i / samples;
+      final angle = sheet.angleOf(bend);
+      final now = (
+        across: sheet.radius * math.sin(angle),
+        height: sheet.radius * (1 - math.cos(angle)),
+      );
+      if (i > 0) {
+        length += math.sqrt(
+          math.pow(now.across - last.across, 2) +
+              math.pow(now.height - last.height, 2),
+        );
+      }
+      last = now;
+    }
+    expect(length, closeTo(math.pi * sheet.radius, 0.1));
+    expect(sheet.place(start.dx, start.dy).angle, 0);
+  });
+
+  test('в начале лист лежит, в конце весь ушёл за корешок', () {
+    final flat = PageSheetGeometry(size, 0);
+    final turned = PageSheetGeometry(size, 1);
+    for (final corner in const [
+      Offset.zero,
+      Offset(400, 0),
+      Offset(0, 800),
+      Offset(400, 800),
+    ]) {
+      expect(flat.place(corner.dx, corner.dy).position, corner);
+      expect(
+        turned.place(corner.dx, corner.dy).position.dx,
+        lessThanOrEqualTo(0.5),
+        reason: '$corner',
+      );
     }
   });
 
-  test('page fold becomes gently diagonal only while the sheet is moving', () {
-    const flat = PageTurnGeometry(width: 360, progress: 0);
-    const moving = PageTurnGeometry(width: 360, progress: 0.5);
-    const finished = PageTurnGeometry(width: 360, progress: 1);
-
-    expect(flat.foldXAt(0), flat.foldXAt(1));
-    expect(moving.foldXAt(0), isNot(moving.foldXAt(1)));
-    expect(
-      (moving.foldXAt(1) - moving.foldXAt(0)).abs(),
-      inInclusiveRange(8, 24),
-    );
-    expect(finished.foldXAt(0), closeTo(finished.foldXAt(1), 0.001));
+  test('берут лист за нижний угол, а под конец он загибается ровно', () {
+    final moving = PageSheetGeometry(size, 0.4);
+    expect(moving.bendOf(400, 800), greaterThan(moving.bendOf(400, 0)));
+    expect(PageSheetGeometry(size, 1).normal.dy, closeTo(0, 0.001));
   });
 
-  test('page geometry starts flat and finishes beyond the left binding', () {
-    const width = 360.0;
-    const flat = PageTurnGeometry(width: width, progress: 0);
-    const turned = PageTurnGeometry(width: width, progress: 1);
-
-    expect(flat.foldX, width);
-    expect(flat.project(0).x, 0);
-    expect(flat.project(width).x, width);
-    expect(turned.foldX, lessThan(0));
-    expect(turned.project(0).x, lessThan(0));
-    expect(turned.project(width).x, lessThan(0));
+  test('доля переворота находится по месту сгиба', () {
+    expect(
+      PageSheetGeometry.progressAt(size, PageSheetGeometry.startOf(size)),
+      0,
+    );
+    var last = 0.0;
+    for (var fold = 400.0; fold >= 0; fold -= 50) {
+      final progress = PageSheetGeometry.progressAt(size, fold);
+      expect(progress, greaterThan(last));
+      last = progress;
+    }
+    expect(PageSheetGeometry.progressAt(size, -1000), 1);
   });
 }

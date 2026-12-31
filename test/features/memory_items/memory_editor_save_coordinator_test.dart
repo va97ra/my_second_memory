@@ -27,6 +27,16 @@ void main() {
     coordinator.dispose();
   });
 
+  test('Явное сохранение забирает ожидающую правку только один раз', () async {
+    final coordinator = MemoryEditorSaveCoordinator(delay: Duration.zero);
+    addTearDown(coordinator.dispose);
+    var saves = 0;
+    coordinator.schedule(canSave: true, save: () async => saves++);
+    coordinator.beginSave();
+    await Future<void>.delayed(Duration.zero);
+    expect(saves, 0);
+  });
+
   test('queued saves execute sequentially', () async {
     final coordinator = MemoryEditorSaveCoordinator();
     final firstCanFinish = Completer<void>();

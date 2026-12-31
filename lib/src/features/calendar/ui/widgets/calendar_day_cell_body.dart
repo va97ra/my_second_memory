@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../state/calendar_month_data.dart';
 import 'calendar_day_cell_layout.dart';
 import 'calendar_day_header_row.dart';
+import 'calendar_day_overflow.dart';
 import 'calendar_day_stamp.dart';
 import 'calendar_event_bar.dart';
 import 'holiday_bar.dart';
@@ -24,7 +25,9 @@ class CalendarDayCellBody extends StatelessWidget {
     required this.shiftSchedules,
     required this.holidays,
     required this.hasAlarm,
+    this.hasShopping = false,
     required this.foreground,
+    required this.paperInk,
     required this.todayColor,
     this.stamp,
     this.productionDay,
@@ -39,7 +42,11 @@ class CalendarDayCellBody extends StatelessWidget {
   final List<ShiftSchedule> shiftSchedules;
   final List<HolidayOccurrence> holidays;
   final bool hasAlarm;
+  final bool hasShopping;
+
+  /// Чернила числа и чернила на самой бумаге: у дня со сменой они разные.
   final Color foreground;
+  final Color paperInk;
 
   /// Цвет кружка под сегодняшним числом.
   final Color todayColor;
@@ -53,11 +60,12 @@ class CalendarDayCellBody extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(1);
         final layout = CalendarDayCellLayout.forCell(
           height: constraints.maxHeight,
           items: items,
           hasHoliday: holidays.isNotEmpty,
-          textScale: MediaQuery.textScalerOf(context).scale(1),
+          textScale: textScale,
         );
 
         return Stack(
@@ -70,7 +78,8 @@ class CalendarDayCellBody extends StatelessWidget {
                 left: 0,
                 right: 0,
                 top: ShiftMarks.headerHeight,
-                bottom: layout.showsHoliday ? HolidayBar.extent : 0,
+                bottom:
+                    layout.showsHoliday ? HolidayBar.extentFor(textScale) : 0,
                 child: CalendarDayStamp(label: label),
               ),
             if (hasShift)
@@ -99,7 +108,7 @@ class CalendarDayCellBody extends StatelessWidget {
                     isInVisibleMonth: isInVisibleMonth,
                     isToday: isToday,
                     hasAlarm: hasAlarm,
-                    items: items,
+                    hasShopping: hasShopping,
                     todayColor: todayColor,
                   ),
                   if (layout.showsEvents) ...[
@@ -113,7 +122,11 @@ class CalendarDayCellBody extends StatelessWidget {
                       const SizedBox(height: CalendarDayCellLayout.eventGap),
                     ],
                     if (layout.showsOverflow && constraints.maxHeight >= 48)
-                      _overflowLabel(context, layout.overflowCount),
+                      CalendarDayOverflow(
+                        count: layout.overflowCount,
+                        locale: locale,
+                        ink: paperInk,
+                      ),
                     if (layout.showsHoliday) ...[
                       const Spacer(),
                       HolidayBar(locale: locale, isMuted: !isInVisibleMonth),
@@ -126,23 +139,6 @@ class CalendarDayCellBody extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-
-  Widget _overflowLabel(BuildContext context, int count) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Text(
-        locale == 'ru' ? '+ ещё $count' : '+ $count more',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 8,
-              fontWeight: FontWeight.w900,
-              height: 1,
-            ),
-      ),
     );
   }
 }

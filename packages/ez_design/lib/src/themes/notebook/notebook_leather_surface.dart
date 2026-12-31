@@ -1,8 +1,8 @@
-import '../../tokens/app_palette.dart';
 import 'package:flutter/material.dart';
 
 import '../surface_palette.dart';
 import '../surface_textures.dart';
+import 'notebook_assets.dart';
 import 'notebook_visuals.dart';
 
 class NotebookLeatherSurface extends StatelessWidget {
@@ -10,17 +10,12 @@ class NotebookLeatherSurface extends StatelessWidget {
     required this.color,
     required this.child,
     this.lightweight = false,
-    this.grainScale,
     super.key,
   });
 
   final Color color;
   final Widget child;
   final bool lightweight;
-
-  /// Мельче ли поры, чем на снимке кожи: кожа кладётся плиткой и не зависит от
-  /// размера поверхности. Без него снимок растянут на всю поверхность.
-  final double? grainScale;
 
   @override
   Widget build(BuildContext context) {
@@ -60,12 +55,10 @@ class NotebookLeatherSurface extends StatelessWidget {
           image: AssetImage(
             notebook == null ? textures!.accentAsset : notebook.leatherAsset,
           ),
-          fit: grainScale == null ? BoxFit.cover : BoxFit.none,
-          repeat:
-              grainScale == null ? ImageRepeat.noRepeat : ImageRepeat.repeat,
-          scale: grainScale ?? 1,
-          filterQuality:
-              grainScale == null ? FilterQuality.low : FilterQuality.medium,
+          fit: notebook == null ? BoxFit.cover : BoxFit.none,
+          repeat: notebook == null ? ImageRepeat.noRepeat : ImageRepeat.repeat,
+          scale: notebook == null ? 1 : NotebookAssets.grain,
+          filterQuality: FilterQuality.medium,
           opacity: notebook == null ? textures!.accentOpacity : 1,
           colorFilter: ColorFilter.mode(
             color.withValues(
@@ -108,14 +101,4 @@ class NotebookLeatherSurface extends StatelessWidget {
       ),
     );
   }
-}
-
-Color notebookLeatherForeground(Color color) {
-  final tintedLeather = Color.alphaBlend(
-    color.withValues(alpha: 0.55),
-    AppPalette.paper,
-  );
-  return ThemeData.estimateBrightnessForColor(tintedLeather) == Brightness.dark
-      ? Colors.white
-      : AppPalette.paperInk;
 }

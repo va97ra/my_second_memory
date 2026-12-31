@@ -3,8 +3,6 @@ import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
-import 'account_info_line.dart';
-import 'account_row_button.dart';
 import 'service_avatar.dart';
 
 /// Верх карточки: буква сервиса, рядом название или полоска выбора цвета.
@@ -24,46 +22,57 @@ class AccountCardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return SizedBox(
-      height: AccountInfoLine.heightOf(context),
-      child: Row(
-        children: [
-          Tooltip(
-            message: AppStrings.of(context).accountColor,
-            child: NotebookPressable(
-              key: ValueKey('account_color_${account.id}'),
-              onTap: onAvatarTap,
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                width: AccountRowButton.rowWidth,
-                height: double.infinity,
-                child: Center(
-                  child: ServiceAvatar(
-                    name: account.serviceName,
-                    color: accent,
-                  ),
-                ),
+    return Row(
+      spacing: 6,
+      children: [
+        Tooltip(
+          message: AppStrings.of(context).accountColor,
+          child: NotebookPressable(
+            key: ValueKey('account_color_${account.id}'),
+            onTap: onAvatarTap,
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox.square(
+              dimension: notebookIconButtonSize,
+              child: Center(
+                child: ServiceAvatar(name: account.serviceName, color: accent),
               ),
             ),
           ),
-          const SizedBox(width: 2),
-          Expanded(
-            child: picker ??
-                Text(
-                  account.serviceName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+        ),
+        Expanded(child: picker ?? _name(context)),
+      ],
+    );
+  }
+
+  Widget _name(BuildContext context) {
+    final theme = Theme.of(context);
+    final site = account.siteName;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          account.serviceName,
+          // Без адреса сайта длинному названию достаётся и его строка.
+          maxLines: site == null ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w800,
+            height: 1.25,
           ),
-          const SizedBox(width: 8),
-        ],
-      ),
+        ),
+        if (site != null)
+          Text(
+            site,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              height: 1.3,
+            ),
+          ),
+      ],
     );
   }
 }

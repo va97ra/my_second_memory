@@ -54,7 +54,7 @@ void main() {
     final tools = SqliteToolDataRepository(database, false);
     await tools.replaceAll(const ToolDataSnapshot());
     expect((await tools.load()).calculations, isEmpty);
-    expect(database.schemaVersion, 13);
+    expect(database.schemaVersion, 15);
   });
 
   test('SharedPreferences fallback restores independent currency journals',

@@ -11,8 +11,8 @@ import '../../../../shared/ui/memory_card/sticker_strip.dart';
 /// дня — во сколько оно, а в списке всех дат — ещё и какого числа.
 enum StickerStamp { created, time, dayAndTime }
 
-/// Цветная полоса карточки: мелко вид, дата и отметка о выполнении. Подписи и цвет
-/// те же, что у остальных карточек.
+/// Цветная полоса карточки: мелко вид и дата. О выполнении говорит печать.
+/// Подписи и цвет те же, что у остальных карточек.
 class MemoryStickerStrip extends StatelessWidget {
   const MemoryStickerStrip({
     super.key,
@@ -32,10 +32,11 @@ class MemoryStickerStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stamp = _stampLabel;
     return StickerStrip(
       accent: memoryAccentColor(AppThemeColors.of(context), item),
-      label: '${memoryKindLabel(context, item)} $_stampLabel'.trim(),
-      trailingLabel: memoryDoneLabel(context, item),
+      label: memoryKindLabel(context, item),
+      trailingLabel: stamp.isEmpty ? null : stamp,
     );
   }
 }

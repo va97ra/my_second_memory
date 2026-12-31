@@ -41,4 +41,26 @@ void main() {
     expect(shoppingQuantityLabel('10 шт'), '10 шт');
     expect(shoppingQuantityLabel(''), '');
   });
+
+  test('the keys step by what the unit is sold in', () {
+    expect(shoppingQuantityStep('1', up: true), '2');
+    expect(shoppingQuantityStep('', up: true), '2');
+    expect(shoppingQuantityStep('10 шт', up: true), '11 шт');
+    expect(shoppingQuantityStep('500г', up: true), '600г');
+    expect(shoppingQuantityStep('1 кг', up: true), '1,5 кг');
+    expect(shoppingQuantityStep('1 kg', up: true), '1.5 kg');
+    expect(shoppingQuantityStep('1,5 кг', up: false), '1 кг');
+    expect(shoppingQuantityStep('1', up: false), isNull);
+    expect(shoppingQuantityStep('100 мл', up: false), isNull);
+    expect(shoppingQuantityStep('пара', up: true), 'пара');
+    expect(shoppingQuantityStep('пара', up: false), isNull);
+  });
+
+  test('quantities add up only in the same unit', () {
+    expect(shoppingQuantitySum('', '2'), '3');
+    expect(shoppingQuantitySum('1,5 кг', '0.5 КГ'), '2 кг');
+    expect(shoppingQuantitySum('2 шт.', '3 шт'), '5 шт.');
+    expect(shoppingQuantitySum('1 кг', '2'), isNull);
+    expect(shoppingQuantitySum('пара', '2'), isNull);
+  });
 }

@@ -10,20 +10,63 @@ import '../state/feed_providers.dart';
 /// Все они собраны здесь, потому что одну и ту же дату лента показывает в трёх
 /// местах и подписи должны совпадать.
 
-/// Период, лежащий на странице. У записок периода нет.
-String feedPeriodLabel(BuildContext context, FeedViewState view) {
-  if (view.allDates) return AppStrings.of(context).allDates;
-  final locale = Localizations.localeOf(context).languageCode;
+/// Что лежит на странице: день, месяц или год. Год у дня пишется, только если
+/// он не текущий.
+String feedPeriodTitle(
+  BuildContext context,
+  FeedViewState view,
+  DateTime today,
+) {
+  final strings = AppStrings.of(context);
+  if (view.allDates) return strings.feed;
+  final locale = strings.locale.languageCode;
+  final day = view.anchorDate;
   final formatted = switch (view.filter.recurringFrequency) {
-    null => DateFormat.yMMMMEEEEd(locale).format(view.anchorDate),
-    RecurrenceFrequency.monthly =>
-      DateFormat.yMMMM(locale).format(view.anchorDate),
-    RecurrenceFrequency.yearly => locale == 'ru'
-        ? '${view.anchorDate.year} год'
-        : '${view.anchorDate.year}',
+    null when day.year != today.year =>
+      DateFormat.yMMMMEEEEd(locale).format(day),
+    null => DateFormat(
+        locale == 'ru' ? 'EEEE, d MMMM' : 'EEEE, MMMM d',
+        locale,
+      ).format(day),
+    RecurrenceFrequency.monthly => DateFormat.yMMMM(locale).format(day),
+    RecurrenceFrequency.yearly =>
+      locale == 'ru' ? '${day.year} год' : '${day.year}',
   };
   return _capitalize(formatted);
 }
+
+/// Живая строка ленты: как идёт показанный период.
+String? feedLiveLine(
+  AppStrings strings,
+  FeedViewState view,
+  DayPlan? plan,
+  DateTime now,
+) {
+  if (plan == null) return strings.allDates;
+  final state = switch (plan) {
+    DayPlan(total: 0) => null,
+    DayPlan(left: 0) => strings.feedAllDone,
+    _ => strings.feedLeft(plan.left),
+  };
+  final lead = switch (view.filter.recurringFrequency) {
+    RecurrenceFrequency.monthly => strings.monthlyRecurring,
+    RecurrenceFrequency.yearly => strings.yearlyRecurring,
+    null => switch (_daysBetween(now, view.anchorDate)) {
+        0 => strings.greeting(now.hour),
+        1 => strings.tomorrow,
+        -1 => strings.yesterday,
+        _ => null,
+      },
+  };
+  if (lead == null || state == null) return lead ?? state;
+  // Приветствие кончается восклицательным знаком, остальное — точкой.
+  return lead.endsWith('!') ? '$lead $state' : '$lead. $state';
+}
+
+int _daysBetween(DateTime from, DateTime to) =>
+    DateTime.utc(to.year, to.month, to.day)
+        .difference(DateTime.utc(from.year, from.month, from.day))
+        .inDays;
 
 /// Подпись разделителя внутри раскрытого периода.
 String feedGroupLabel(BuildContext context, FeedFilter filter, DateTime period,

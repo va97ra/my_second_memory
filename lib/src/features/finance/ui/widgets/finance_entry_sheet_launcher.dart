@@ -6,26 +6,42 @@ import 'finance_entry_sheet.dart';
 Future<FinanceEntry?> showFinanceEntrySheet(
   BuildContext context, {
   required FinanceEntryKind kind,
+  required Future<void> Function(FinanceEntry) onSave,
   required String currencyCode,
   required List<String> categories,
+  required List<FinanceBudget> budgets,
+  required DateTime initialDate,
   FinanceEntry? entry,
-}) {
-  // Лист собран один раз и отдаётся тем же самым: пока клавиатура выезжает,
-  // Flutter пересобирает обёртку модального листа на каждом кадре, и с нею
-  // пересобирались бы все поля внутри.
-  final sheet = FinanceEntrySheet(
-    kind: kind,
-    currencyCode: currencyCode,
-    categories: categories,
-    entry: entry,
-  );
-  return showModalBottomSheet<FinanceEntry>(
-    context: context,
-    isScrollControlled: true,
-    sheetAnimationStyle: const AnimationStyle(
-      duration: Duration(milliseconds: 160),
-      reverseDuration: Duration(milliseconds: 140),
-    ),
-    builder: (context) => sheet,
-  );
-}
+  Future<bool> Function()? onDelete,
+  String? budgetId,
+}) =>
+    showFinanceSheet(
+      context,
+      FinanceEntrySheet(
+        kind: kind,
+        onSave: onSave,
+        currencyCode: currencyCode,
+        categories: categories,
+        budgets: budgets,
+        initialDate: initialDate,
+        entry: entry,
+        onDelete: onDelete,
+        budgetId: budgetId,
+      ),
+    );
+
+/// Лист формы в финансах: операция, лимит.
+///
+/// [sheet] собран один раз и отдаётся тем же самым: пока клавиатура выезжает,
+/// Flutter пересобирает обёртку модального листа на каждом кадре, и с нею
+/// пересобирались бы все поля внутри.
+Future<T?> showFinanceSheet<T>(BuildContext context, Widget sheet) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      sheetAnimationStyle: const AnimationStyle(
+        duration: Duration(milliseconds: 120),
+        reverseDuration: Duration(milliseconds: 110),
+      ),
+      builder: (context) => sheet,
+    );

@@ -4,8 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'calendar_preferences_controller.dart';
 import '../../memory_items/memory_items.dart';
+import '../../shopping/shopping.dart';
 import '../../shift_schedules/shift_schedules.dart';
 import 'holiday_providers.dart';
+import '../../../shared/ui/calendar_month_grid_data.dart';
+
+export '../../../shared/ui/calendar_month_grid_data.dart';
 
 /// Что нужно одной ячейке дня. Равенство сравнивает содержимое: ячейка
 /// подписана на него и не перерисовывается, если её день не изменился.
@@ -16,17 +20,20 @@ class CalendarDayCellData {
     this.shifts = const [],
     this.holidays = const [],
     this.hasAlarm = false,
+    this.hasShopping = false,
   });
 
   final List<MemoryItem> items;
   final List<ShiftSchedule> shifts;
   final List<HolidayOccurrence> holidays;
   final bool hasAlarm;
+  final bool hasShopping;
 
   @override
   bool operator ==(Object other) =>
       other is CalendarDayCellData &&
       other.hasAlarm == hasAlarm &&
+      other.hasShopping == hasShopping &&
       listEquals(other.items, items) &&
       listEquals(other.shifts, shifts) &&
       listEquals(
@@ -37,6 +44,7 @@ class CalendarDayCellData {
   @override
   int get hashCode => Object.hash(
         hasAlarm,
+        hasShopping,
         Object.hashAll(items),
         Object.hashAll(shifts),
         holidays.length,
@@ -51,6 +59,7 @@ class CalendarMonthData {
     required this.shiftSchedules,
     required this.holidaysByDay,
     required this.alarmDays,
+    this.shoppingDays = const {},
   });
 
   factory CalendarMonthData.build({
@@ -58,6 +67,7 @@ class CalendarMonthData {
     required List<MemoryItem> items,
     List<MemoryItem> allItems = const [],
     Set<int> persistedAlarmDays = const {},
+    Set<int> shoppingDays = const {},
     required List<ShiftSchedule> shiftSchedules,
     HolidayCalendarService? holidayService,
     bool showHolidays = true,
@@ -66,9 +76,7 @@ class CalendarMonthData {
     final days = calendarDaysForMonth(month);
     final itemsByDay = <int, List<MemoryItem>>{};
     for (final item in items) {
-      itemsByDay
-          .putIfAbsent(dateKey(item.memoryDate), () => [])
-          .add(item);
+      itemsByDay.putIfAbsent(dateKey(item.memoryDate), () => []).add(item);
     }
     final shiftsByDay = <int, List<ShiftSchedule>>{};
     for (final day in days) {
@@ -82,9 +90,7 @@ class CalendarMonthData {
     if (showHolidays) {
       for (final holiday
           in resolvedHolidayService.holidaysForRange(days.first, days.last)) {
-        holidaysByDay
-            .putIfAbsent(dateKey(holiday.date), () => [])
-            .add(holiday);
+        holidaysByDay.putIfAbsent(dateKey(holiday.date), () => []).add(holiday);
       }
     }
     final alarmDays = <int>{...persistedAlarmDays};
@@ -95,24 +101,19 @@ class CalendarMonthData {
           }.values
         : items;
     for (final item in reminderItems) {
-      if (item.remindAt != null && !item.isDone && !item.isArchived) {
+      if (item.hasActiveReminder) {
         alarmDays.add(dateKey(item.remindAt!));
       }
     }
     for (final schedule in shiftSchedules) {
       if (!schedule.isEnabled) continue;
-      final firstAlarmEnabled =
-          schedule.alarms.isNotEmpty && schedule.alarms.first.isEnabled;
-      final secondAlarmEnabled = schedule.alarms.length > 1 &&
-          schedule.alarms[1].isEnabled &&
-          schedule.supportsNextDayAlarm;
-      for (final day in days) {
-        if (firstAlarmEnabled && schedule.isWorkday(day)) {
-          alarmDays.add(dateKey(day));
-        }
-        if (secondAlarmEnabled &&
-            schedule.isWorkday(day.subtract(const Duration(days: 1)))) {
-          alarmDays.add(dateKey(day));
+      for (var slot = 0; slot < schedule.alarms.length; slot++) {
+        final alarm = schedule.alarms[slot];
+        if (!alarm.isEnabled) continue;
+        for (final day in days) {
+          if (shiftAlarmOnDay(schedule, alarm, slot, day)) {
+            alarmDays.add(dateKey(day));
+          }
         }
       }
     }
@@ -123,6 +124,7 @@ class CalendarMonthData {
       shiftSchedules: shiftSchedules,
       holidaysByDay: holidaysByDay,
       alarmDays: alarmDays,
+      shoppingDays: shoppingDays,
     );
   }
 
@@ -134,6 +136,7 @@ class CalendarMonthData {
       shifts: shiftsByDay[key] ?? const [],
       holidays: holidaysByDay[key] ?? const [],
       hasAlarm: alarmDays.contains(key),
+      hasShopping: shoppingDays.contains(key),
     );
   }
 
@@ -143,6 +146,7 @@ class CalendarMonthData {
   final List<ShiftSchedule> shiftSchedules;
   final Map<int, List<HolidayOccurrence>> holidaysByDay;
   final Set<int> alarmDays;
+  final Set<int> shoppingDays;
 }
 
 final calendarMonthDataProvider =
@@ -152,27 +156,12 @@ final calendarMonthDataProvider =
     month: month,
     items: ref.watch(visibleCalendarItemsProvider(month)),
     persistedAlarmDays: memoryIndex.activeReminderDays,
+    shoppingDays: ref.watch(shoppingDaysProvider).dates,
     shiftSchedules: ref.watch(shiftSchedulesControllerProvider),
     holidayService: ref.watch(holidayCalendarServiceProvider),
     showHolidays: ref.watch(appHolidaysProvider),
   );
 });
-
-List<DateTime> calendarDaysForMonth(DateTime month) {
-  final firstDay = DateTime(month.year, month.month);
-  final leadingDays = firstDay.weekday - DateTime.monday;
-  final start = firstDay.subtract(Duration(days: leadingDays));
-  final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-  final cellCount = ((leadingDays + daysInMonth + 6) ~/ 7) * 7;
-  return [
-    for (var index = 0; index < cellCount; index++)
-      DateTime(start.year, start.month, start.day + index),
-  ];
-}
-
-List<String> calendarWeekdayLabels(String locale) => locale == 'ru'
-    ? const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-    : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 String calendarDateStringKey(DateTime date) {
   final month = date.month.toString().padLeft(2, '0');

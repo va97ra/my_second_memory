@@ -1,4 +1,5 @@
 import '../storage/entity_list_format.dart';
+import '../storage/record_equality.dart';
 import 'encrypted_json_store.dart';
 import 'secure_entity_backend.dart';
 import 'secure_entity_codec.dart';
@@ -28,33 +29,54 @@ class EncryptedEntityListStore<T> {
   final SecureEntityBackend? backend;
 
   Future<List<T>> loadAll() async {
-    if (backend case final secureBackend?) {
-      var rows = await secureBackend.loadSecureEntities(format.entityKind);
-      if (rows.isEmpty) {
-        final items = await _loadLegacyOrPlain();
-        await _replaceRows(items);
-        rows = await secureBackend.loadSecureEntities(format.entityKind);
+    final secure = backend;
+    if (secure != null) {
+      final rows = await secure.loadSecureEntities(format.entityKind);
+      if (rows.isNotEmpty) {
         final verified = await _decodeRows(rows);
-        if (verified.length != items.length) {
-          throw StateError(
-            'Encrypted ${format.entityKind} migration verification failed',
-          );
+        // Программа могла закрыться после записи строк и до удаления списка.
+        if (await store.contains(format.encryptedKey)) {
+          _verify(await _readLegacy(), verified);
+          await store.remove(format.encryptedKey);
         }
-        await store.remove(format.encryptedKey);
-        await savePlain?.call(const []);
         return verified;
       }
-      return _decodeRows(rows);
     }
-    if (!await store.contains(format.encryptedKey)) {
-      final load = loadPlain;
-      if (load == null) return const [];
-      final items = await load();
-      await saveAll(items);
-      await savePlain?.call(const []);
-      return items;
+
+    final legacy = await store.contains(format.encryptedKey);
+    if (secure == null && legacy) return _readLegacy();
+    final plain = await loadPlain?.call() ?? const [];
+    final items = legacy ? await _readLegacy() : plain;
+    // Открытые строки нельзя стереть только из-за наличия старого ключа.
+    if (legacy && plain.isNotEmpty) _verify(plain, items);
+    var verified = items;
+    if (items.isNotEmpty) {
+      if (secure == null) {
+        await saveAll(items);
+        _verify(items, await _readLegacy());
+      } else {
+        await secure.transaction(() async {
+          // Параллельное чтение могло уже выполнить перенос.
+          var rows = await secure.loadSecureEntities(format.entityKind);
+          if (rows.isEmpty) {
+            await _replaceRows(items);
+            rows = await secure.loadSecureEntities(format.entityKind);
+          }
+          verified = await _decodeRows(rows);
+          _verify(items, verified);
+        });
+      }
     }
-    return format.decodeList(await store.readList(format.encryptedKey));
+    if (secure != null && legacy) await store.remove(format.encryptedKey);
+    if (plain.isNotEmpty) await savePlain?.call(const []);
+    return verified;
+  }
+
+  void _verify(List<T> expected, List<T> actual) {
+    if (!sameJsonRows(format.encodeList(expected), format.encodeList(actual))) {
+      throw StateError(
+          'Encrypted ${format.entityKind} migration verification failed');
+    }
   }
 
   Future<void> saveAll(List<T> items) async {
@@ -64,12 +86,8 @@ class EncryptedEntityListStore<T> {
 
   SecureEntityCodec get _codec => SecureEntityCodec(store.cipher);
 
-  Future<List<T>> _loadLegacyOrPlain() async {
-    if (await store.contains(format.encryptedKey)) {
-      return format.decodeList(await store.readList(format.encryptedKey));
-    }
-    return loadPlain?.call() ?? Future.value(const []);
-  }
+  Future<List<T>> _readLegacy() async =>
+      format.decodeList(await store.readList(format.encryptedKey));
 
   Future<List<T>> _decodeRows(List<SecureEntityRecord> rows) async {
     final items = <T>[];

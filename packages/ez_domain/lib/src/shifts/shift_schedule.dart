@@ -120,8 +120,7 @@ class ShiftSchedule {
   DateTime get syncUpdatedAt =>
       updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
-  bool get supportsNextDayAlarm =>
-      supportsNextDayAlarmFor(workDays, restDays);
+  bool get supportsNextDayAlarm => supportsNextDayAlarmFor(workDays, restDays);
 
   /// Отпуск, который стоит показать рядом с графиком: идущий сейчас, иначе
   /// ближайший будущий. Прошедшие не показываются — напоминать о них нечем.
@@ -139,8 +138,10 @@ class ShiftSchedule {
   bool isWorkday(DateTime date) {
     if (!isEnabled || workDays <= 0 || restDays < 0) return false;
 
-    final checkedDate = _dateOnly(date);
-    final firstDate = _dateOnly(startDate);
+    // Цикл отсчитывается по календарным датам независимо от перевода часов.
+    final checkedDate = DateTime.utc(date.year, date.month, date.day);
+    final firstDate =
+        DateTime.utc(startDate.year, startDate.month, startDate.day);
     if (checkedDate.isBefore(firstDate)) return false;
 
     final cycleLength = workDays + restDays;

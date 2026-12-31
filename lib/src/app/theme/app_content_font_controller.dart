@@ -2,6 +2,8 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/state/optional_preference.dart';
+
 final appContentFontControllerProvider =
     NotifierProvider<AppContentFontController, AppContentFontStyle>(
   AppContentFontController.new,
@@ -17,7 +19,8 @@ class AppContentFontController extends Notifier<AppContentFontStyle> {
   SharedPreferences? _preferences;
 
   static AppContentFontStyle readInitialStyle(SharedPreferences preferences) {
-    return AppContentFontStyle.fromStorage(preferences.getString(storageKey));
+    return AppContentFontStyle.fromStorage(
+        preferences.optionalSetting<String>(storageKey));
   }
 
   @override

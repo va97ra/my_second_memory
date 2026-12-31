@@ -10,7 +10,13 @@ import 'security_card_title.dart';
 /// Дальше идти некуда: без него данные не расшифровать, поэтому предлагается
 /// либо повторить, либо закрыть приложение.
 class SecureStorageErrorCard extends StatelessWidget {
-  const SecureStorageErrorCard({super.key, required this.onRetry});
+  const SecureStorageErrorCard({
+    super.key,
+    required this.onRetry,
+    this.recoveryRequired = false,
+  });
+
+  final bool recoveryRequired;
 
   final VoidCallback onRetry;
 
@@ -22,12 +28,16 @@ class SecureStorageErrorCard extends StatelessWidget {
       children: [
         SecurityCardTitle(
           icon: Icons.shield_rounded,
-          title: strings.secureStorageStartFailed,
+          title: recoveryRequired
+              ? strings.restoreInterrupted
+              : strings.secureStorageStartFailed,
           iconSize: 52,
         ),
         const SizedBox(height: 8),
         Text(
-          strings.secureStorageStartFailedSubtitle,
+          recoveryRequired
+              ? strings.backupRollbackFailed
+              : strings.secureStorageStartFailedSubtitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),

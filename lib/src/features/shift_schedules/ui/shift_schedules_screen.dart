@@ -4,7 +4,9 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../shared/ui/save_feedback.dart';
+
+import '../../../navigation/page_navigation.dart';
 import '../../accounts/accounts.dart' show accountCardColumns;
 import '../../../shared/ui/memory_card/even_wrap.dart';
 import '../../../shared/ui/memory_card/sticker_paper.dart';
@@ -28,15 +30,13 @@ class ShiftSchedulesScreen extends ConsumerWidget {
         fallbackLocation: '/settings',
         hint: strings.shiftsPageHint,
         title: Text(strings.shiftSchedules),
-        actions: [
-          IconButton(
-            key: const ValueKey('shift_schedule_add'),
-            tooltip: strings.addShiftSchedule,
-            onPressed: () => _openEditor(context),
-            icon: const Icon(Icons.add_rounded, size: 22),
-            style: notebookIconButtonStyle(),
-          ),
-        ],
+        last: IconButton(
+          key: const ValueKey('shift_schedule_add'),
+          tooltip: strings.addShiftSchedule,
+          onPressed: () => _openEditor(context),
+          icon: const Icon(Icons.add_rounded, size: 24),
+          style: sectionIconButtonStyle(context),
+        ),
       ),
       body: WarmGradientBackground(
         child: ListView(
@@ -67,11 +67,14 @@ class ShiftSchedulesScreen extends ConsumerWidget {
                               scheduleId: schedule.id,
                               locale: locale,
                               onEdit: (edited) => _openEditor(context, edited),
-                              onToggle: () => ref
-                                  .read(
-                                    shiftSchedulesControllerProvider.notifier,
-                                  )
-                                  .toggleEnabled(schedule.id),
+                              onToggle: () => saveWithFeedback(
+                                  context,
+                                  ref
+                                      .read(
+                                        shiftSchedulesControllerProvider
+                                            .notifier,
+                                      )
+                                      .toggleEnabled(schedule.id)),
                               onDelete: () =>
                                   _confirmDelete(context, ref, schedule.id),
                             ),
@@ -89,7 +92,7 @@ class ShiftSchedulesScreen extends ConsumerWidget {
     final path = schedule == null
         ? '/settings/shifts/new'
         : '/settings/shifts/item/${Uri.encodeComponent(schedule.id)}';
-    return context.pageTurnPush(path);
+    return context.openPage(path);
   }
 
   Future<void> _confirmDelete(
@@ -115,8 +118,10 @@ class ShiftSchedulesScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed ?? false) {
-      await ref.read(shiftSchedulesControllerProvider.notifier).delete(id);
+    if ((confirmed ?? false) && context.mounted) {
+      PressFeedbackScope.of(context)?.press(PressFeel.discard);
+      await saveWithFeedback(context,
+          ref.read(shiftSchedulesControllerProvider.notifier).delete(id));
     }
   }
 }

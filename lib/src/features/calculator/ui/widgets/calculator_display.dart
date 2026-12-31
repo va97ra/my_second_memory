@@ -1,10 +1,12 @@
 import 'package:ez_core/ez_core.dart';
+import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import 'calculator_result_panel.dart';
+/// Сколько места занимает табло.
+const double calculatorDisplayHeight = 112;
 
+/// Табло: сверху набирают выражение, под ним светится ответ.
 class CalculatorDisplay extends StatelessWidget {
   const CalculatorDisplay({
     required this.controller,
@@ -20,64 +22,42 @@ class CalculatorDisplay extends StatelessWidget {
   final ValueChanged<String> onSubmitted;
 
   @override
-  Widget build(BuildContext context) {
-    final strings = AppStrings.of(context);
-    final result = _result(strings);
-    final content = Padding(
-      padding: const EdgeInsets.all(4),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 42,
-            child: TextField(
-              key: const ValueKey('calculator_expression'),
-              controller: controller,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              maxLines: 1,
-              textAlign: TextAlign.right,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
-              ),
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 9,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Expanded(
-            child: Row(
+  Widget build(BuildContext context) => SizedBox(
+        key: const ValueKey('calculator_display'),
+        height: calculatorDisplayHeight,
+        child: LitGlass(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
+            child: Column(
               children: [
-                IconButton(
-                  tooltip: strings.calculatorCopyResult,
-                  onPressed: evaluation.value == null
-                      ? null
-                      : () => Clipboard.setData(ClipboardData(text: result)),
-                  icon: const Icon(Icons.copy_rounded),
-                ),
-                const SizedBox(width: 4),
+                SizedBox(height: 40, child: _expression()),
                 Expanded(
-                  child: CalculatorResultPanel(
-                    result: result,
+                  child: SegmentText(
+                    _result(AppStrings.of(context)),
+                    key: const ValueKey('calculator_result'),
                   ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-    return Card(
-      key: const ValueKey('calculator_display'),
-      margin: EdgeInsets.zero,
-      child: content,
-    );
-  }
+        ),
+      );
+
+  Widget _expression() => TextField(
+        key: const ValueKey('calculator_expression'),
+        controller: controller,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        maxLines: 1,
+        textAlign: TextAlign.right,
+        textAlignVertical: TextAlignVertical.center,
+        style: LitInk.text.copyWith(fontSize: 17),
+        keyboardType: const TextInputType.numberWithOptions(
+          decimal: true,
+          signed: true,
+        ),
+        decoration: const InputDecoration.collapsed(hintText: ''),
+      );
 
   String _result(AppStrings strings) {
     if (evaluation.value case final value?) {
@@ -86,7 +66,8 @@ class CalculatorDisplay extends StatelessWidget {
     if (evaluation.error case final error?) {
       return strings.calculatorError(error.name);
     }
-    return strings.calculatorIncomplete;
+    // Включённый калькулятор показывает ноль, недописанное выражение — ничего.
+    return controller.text.isEmpty ? '0' : '';
   }
 }
 

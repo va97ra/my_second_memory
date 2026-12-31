@@ -2,8 +2,8 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../shared/ui/keycap_picker_sheet.dart';
 import '../../state/memory_item_commands.dart';
-import 'scope_choice_sheet.dart';
 
 /// Спрашивает, удалять ли запись и какую часть серии. Null — передумали.
 Future<MemoryDeleteScope?> askMemoryDelete(
@@ -39,21 +39,24 @@ Future<MemoryDeleteScope?> askMemoryDelete(
 /// Какую часть серии удалить.
 Future<MemoryDeleteScope?> askDeleteScope(BuildContext context) {
   final ru = Localizations.localeOf(context).languageCode == 'ru';
-  return askScopeChoice(context, [
-    ScopeChoice(
-      icon: Icons.event_note_rounded,
-      label: ru ? 'Удалить только эту запись' : 'Delete only this record',
-      value: MemoryDeleteScope.one,
-    ),
-    ScopeChoice(
-      icon: Icons.event_busy_rounded,
-      label: ru ? 'Удалить эту и будущие' : 'Delete this and future records',
-      value: MemoryDeleteScope.future,
-    ),
-    ScopeChoice(
-      icon: Icons.delete_sweep_rounded,
-      label: ru ? 'Удалить всю серию' : 'Delete the entire series',
-      value: MemoryDeleteScope.series,
-    ),
-  ]);
+  return showKeycapMenu(
+    context,
+    options: [
+      KeycapOption(
+        MemoryDeleteScope.one,
+        ru ? 'Удалить только эту запись' : 'Delete only this record',
+        icon: Icons.event_note_rounded,
+      ),
+      KeycapOption(
+        MemoryDeleteScope.future,
+        ru ? 'Удалить эту и будущие' : 'Delete this and future records',
+        icon: Icons.event_busy_rounded,
+      ),
+      KeycapOption(
+        MemoryDeleteScope.series,
+        ru ? 'Удалить всю серию' : 'Delete the entire series',
+        icon: Icons.delete_sweep_rounded,
+      ),
+    ],
+  );
 }

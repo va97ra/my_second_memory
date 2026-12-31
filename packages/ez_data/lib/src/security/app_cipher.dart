@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
-import 'background_aes.dart';
+import 'background_work.dart';
 import 'password_key.dart';
 
 class AppCipher {
@@ -14,6 +14,8 @@ class AppCipher {
   bool _isDestroyed = false;
 
   static final _algorithm = AesGcm.with256bits();
+
+  factory AppCipher.random() => AppCipher._(_randomBytes(32));
 
   static Future<AppCipher> fromPin({
     required String pin,
@@ -73,11 +75,15 @@ class AppCipher {
   /// Фото и голос: мегабайты, поэтому шифруются в отдельном изоляте — на
   /// главном потоке снимок в несколько мегабайт останавливал интерфейс на
   /// секунду. Формат: версия `1`, nonce 12 байт, MAC 16 байт, шифротекст.
+  /// Упаковка и разбор тоже делаются в изоляте, чтобы не копировать
+  /// целый снимок на главном потоке до и после шифрования.
   Future<Uint8List> encryptBytes(List<int> value) =>
       _sealMedia(value, List<int>.of(_activeKeyBytes), _randomBytes(12));
 
+  static const _headerLength = 1 + 12 + 16;
+
   Future<Uint8List> decryptBytes(List<int> value) {
-    if (value.length < 29 || value.first != 1) {
+    if (value.length < _headerLength || value.first != 1) {
       throw const FormatException('Invalid encrypted media');
     }
     return _openMedia(value, List<int>.of(_activeKeyBytes));
@@ -87,26 +93,36 @@ class AppCipher {
     List<int> value,
     List<int> key,
     List<int> nonce,
-  ) async {
-    final box = await aesGcmSeal(value, key: key, nonce: nonce);
-    return Uint8List(29 + box.cipherText.length)
-      ..[0] = 1
-      ..setRange(1, 13, box.nonce)
-      ..setRange(13, 29, box.mac.bytes)
-      ..setRange(29, 29 + box.cipherText.length, box.cipherText);
-  }
+  ) =>
+      inBackground(() async {
+        final box = await _algorithm.encrypt(
+          value,
+          secretKey: SecretKey(key),
+          nonce: nonce,
+        );
+        final length = _headerLength + box.cipherText.length;
+        return Uint8List(length)
+          ..[0] = 1
+          ..setRange(1, 13, box.nonce)
+          ..setRange(13, _headerLength, box.mac.bytes)
+          ..setRange(_headerLength, length, box.cipherText);
+      });
 
-  static Future<Uint8List> _openMedia(List<int> value, List<int> key) async {
-    final clear = await aesGcmOpen(
-      SecretBox(
-        value.sublist(29),
-        nonce: value.sublist(1, 13),
-        mac: Mac(value.sublist(13, 29)),
-      ),
-      key: key,
-    );
-    return Uint8List.fromList(clear);
-  }
+  static Future<Uint8List> _openMedia(List<int> value, List<int> key) =>
+      inBackground(() async {
+        final cipherText = value is Uint8List
+            ? Uint8List.sublistView(value, _headerLength)
+            : value.sublist(_headerLength);
+        final clear = await _algorithm.decrypt(
+          SecretBox(
+            cipherText,
+            nonce: value.sublist(1, 13),
+            mac: Mac(value.sublist(13, _headerLength)),
+          ),
+          secretKey: SecretKey(key),
+        );
+        return clear is Uint8List ? clear : Uint8List.fromList(clear);
+      });
 
   static List<int> randomSalt() => _randomBytes(16);
 

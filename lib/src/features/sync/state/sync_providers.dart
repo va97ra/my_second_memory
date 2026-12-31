@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/state/saved_moment_controller.dart';
 import '../../accounts/accounts.dart';
 import '../../memory_items/memory_items.dart';
 import '../../recurrence/recurrence.dart';
@@ -26,6 +27,9 @@ final syncRemoteStoreProvider = Provider<SyncRemoteStore?>((ref) {
 final syncKeyStoreProvider = Provider<SyncKeyStore>((ref) => SyncKeyStore());
 final syncTombstoneStoreProvider =
     Provider<SyncTombstoneStore>((ref) => SyncTombstoneStore());
+
+/// Когда данные в последний раз обменялись с облаком.
+final lastSyncProvider = savedMomentProvider('last_sync_v1');
 
 final syncControllerProvider =
     NotifierProvider<SyncController, SyncState>(SyncController.new);
@@ -132,6 +136,13 @@ final syncDataSourcesProvider = Provider<SyncDataSources>((ref) {
     mergeShoppingHiddenTemplates: (templates, baseline) => ref
         .read(shoppingHiddenTemplatesControllerProvider.notifier)
         .replaceAllFromSync(templates, baseline: baseline),
+    readFinanceBudgets: () async {
+      await ref.read(financeBudgetsControllerProvider.notifier).load();
+      return ref.read(financeBudgetsControllerProvider);
+    },
+    mergeFinanceBudgets: (budgets, baseline) => ref
+        .read(financeBudgetsControllerProvider.notifier)
+        .replaceAllFromSync(budgets, baseline: baseline),
   );
 });
 
@@ -206,6 +217,13 @@ class _RiverpodSyncMutationObserver implements SyncMutationObserver {
   }
 
   @override
+  Future<Map<String, DateTime>> recurrenceSeriesDeletions() {
+    return ref
+        .read(syncControllerProvider.notifier)
+        .deletionTimes(SyncEntityKind.recurrenceSeries);
+  }
+
+  @override
   void recurrenceExceptionsChanged() {
     ref.read(syncControllerProvider.notifier).schedule();
   }
@@ -228,6 +246,20 @@ class _RiverpodSyncMutationObserver implements SyncMutationObserver {
   Future<void> financeEntryDeleted(String id, DateTime deletedAt) {
     return ref.read(syncControllerProvider.notifier).recordDeletion(
           SyncEntityKind.financeEntry,
+          id,
+          deletedAt,
+        );
+  }
+
+  @override
+  void financeBudgetsChanged() {
+    ref.read(syncControllerProvider.notifier).schedule();
+  }
+
+  @override
+  Future<void> financeBudgetDeleted(String id, DateTime deletedAt) {
+    return ref.read(syncControllerProvider.notifier).recordDeletion(
+          SyncEntityKind.financeBudget,
           id,
           deletedAt,
         );

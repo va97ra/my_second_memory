@@ -47,10 +47,7 @@ void main() {
     addTearDown(cipher.destroy);
     final service = SecurityDataMigrationService(storage);
 
-    await service.encryptPlainData(
-      cipher: cipher,
-      snapshot: const SecurityDataMigrationSnapshot(),
-    );
+    await service.encryptPlainData(cipher: cipher);
 
     for (final name in ['image_series.jpg', 'image_override.jpg']) {
       expect(encrypted(name), isTrue, reason: '$name must be encrypted');

@@ -1,7 +1,7 @@
 #ifndef AppVersion
   ; Совпадает с готовящейся версией в pubspec.yaml. Значение
-  ; можно передать снаружи: ISCC /DAppVersion=1.2.2
-  #define AppVersion "1.2.2"
+  ; можно передать снаружи: ISCC /DAppVersion=1.3.0
+  #define AppVersion "1.3.0"
 #endif
 
 #define AppName "Ежедневник V2"

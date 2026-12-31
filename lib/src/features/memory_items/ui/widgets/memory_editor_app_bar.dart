@@ -34,7 +34,7 @@ class MemoryEditorAppBar extends StatelessWidget
   final VoidCallback onBack;
   final ValueChanged<MemoryEditorAction> onAction;
 
-  /// Показываются в пунктах меню: панели с датой и временем больше нет.
+  /// Дата видна в черновике, изменить дату и время можно через меню.
   final String dateText;
   final String? timeText;
   final bool reminderEnabled;
@@ -47,54 +47,24 @@ class MemoryEditorAppBar extends StatelessWidget
   bool get isUndated => controller.form.isUndated;
   bool get hasItem => item != null;
 
-  /// Та же высота, что у всех шапок приложения.
   @override
-  Size get preferredSize => const Size.fromHeight(48);
+  Size get preferredSize => const Size.fromHeight(notebookHeaderHeight);
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final colors = Theme.of(context).colorScheme;
-    final isSaving = controller.isSaving;
-    final hasSaveError = controller.hasSaveError;
 
     return AppPageAppBar(
       onBack: onBack,
       hint: strings.recordPageHint,
-      title: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _title(strings),
-            key: const ValueKey('memory_editor_title'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-          ),
-          Text(
-            key: const ValueKey('memory_save_status'),
-            memorySaveStatusLabel(
-              context,
-              isSaving: isSaving,
-              hasError: hasSaveError,
-            ),
-            // Цветом говорит сама подпись, отдельного значка ей не нужно:
-            // сохранено — зелёная, ещё нет — обычная, сорвалось — красная.
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: hasSaveError
-                      ? colors.error
-                      : isSaving
-                          ? colors.onSurface
-                          : AppPalette.success,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ],
+      title: Text(
+        _title(strings),
+        key: const ValueKey('memory_editor_title'),
+      ),
+      live: MemorySaveStatus(
+        draftLabel: hasItem ? null : (isUndated ? strings.noDate : dateText),
+        isSaving: controller.isSaving,
+        hasError: controller.hasSaveError,
       ),
       actions: [
         // Вид записи — кнопкой, а не строкой формы: он у записи один и

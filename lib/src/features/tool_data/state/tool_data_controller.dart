@@ -2,6 +2,8 @@ import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_diary_operations.dart';
+
 import '../../../app/local_storage_scope_provider.dart';
 import '../../security/security.dart';
 import '../../sync/sync.dart';
@@ -34,94 +36,79 @@ class ToolDataController extends Notifier<AsyncValue<ToolDataSnapshot>> {
   AsyncValue<ToolDataSnapshot> build() {
     _repository = ref.watch(toolDataRepositoryProvider);
     _sync = ref.watch(syncMutationObserverProvider);
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const AsyncValue.loading();
   }
 
-  Future<void> load() => _loadFuture;
-
-  /// То, что лежит сейчас. Пока загрузка не кончилась — пусто, а не null:
-  /// инструменты обязаны открываться и без сохранённых расчётов.
-  ToolDataSnapshot get snapshot => state.value ?? const ToolDataSnapshot();
-
-  Future<void> _load() async {
-    final snapshot = await AsyncValue.guard(_repository.load);
-    if (ref.mounted) state = snapshot;
+  Future<void> load() async {
+    await ref.inSameDiary(_loadFuture);
+    if (state.hasError) {
+      Error.throwWithStackTrace(state.error!, state.stackTrace!);
+    }
   }
 
-  Future<void> saveCalculation(SavedToolCalculation calculation) async {
-    await _loadFuture;
-    final current = snapshot;
-    await _save(ToolDataSnapshot(
-      calculations: [
-        calculation,
-        for (final item in current.calculations)
-          if (item.id != calculation.id) item,
-      ],
-    ));
-    _sync.toolCalculationsChanged();
+  ToolDataSnapshot get snapshot => state.requireValue;
+
+  Future<void> _load(Ref source) async {
+    final result = await AsyncValue.guard(_repository.load);
+    if (source.mounted) state = result;
   }
+
+  Future<void> saveCalculation(SavedToolCalculation calculation) =>
+      _save((current) => [
+            calculation,
+            for (final item in current)
+              if (item.id != calculation.id) item,
+          ]);
 
   Future<void> deleteCalculation(String id) async {
-    await _loadFuture;
-    final current = snapshot;
-    final deletedAt = DateTime.now();
-    await _sync.toolCalculationDeleted(id, deletedAt);
-    await _save(ToolDataSnapshot(
-      calculations: [
-        for (final item in current.calculations)
-          if (item.id != id) item,
-      ],
-    ));
+    await ref.inSameDiary(load());
+    await ref.inSameDiary(_sync.toolCalculationDeleted(id, DateTime.now()));
+    await _save(
+        (current) => [
+              for (final item in current)
+                if (item.id != id) item,
+            ],
+        notify: false);
   }
 
-  Future<void> renameCalculation(String id, String name) async {
-    await _loadFuture;
-    final current = snapshot;
-    final now = DateTime.now();
-    await _save(ToolDataSnapshot(
-      calculations: [
-        for (final item in current.calculations)
+  Future<void> renameCalculation(String id, String name) => _save((current) => [
+        for (final item in current)
           if (item.id == id)
-            item.copyWith(name: name.trim(), updatedAt: now)
+            item.copyWith(name: name.trim(), updatedAt: DateTime.now())
           else
             item,
-      ],
-    ));
-    _sync.toolCalculationsChanged();
-  }
+      ]);
 
-  /// Замена расчётов приехавшим. Наблюдателю об этом не сообщают: правка
-  /// пришла от него самого, и обратный вызов запустил бы прогон по кругу.
   Future<void> replaceCalculationsFromSync(
     List<SavedToolCalculation> calculations, {
     required List<SavedToolCalculation> baseline,
-  }) async {
-    await _loadFuture;
-    final current = snapshot;
-    await _save(ToolDataSnapshot(
-      calculations: _newestFirst(
-        mergeSyncedEntities(
-          incoming: calculations,
-          current: current.calculations,
-          baseline: baseline,
-          idOf: (item) => item.id,
-          updatedAtOf: (item) => item.updatedAt,
-        ),
-        (item) => item.updatedAt,
-      ),
-    ));
-  }
+  }) =>
+      _save(
+          (current) => _newestFirst(
+                mergeSyncedEntities(
+                  incoming: calculations,
+                  current: current,
+                  baseline: baseline,
+                  idOf: (item) => item.id,
+                  updatedAtOf: (item) => item.updatedAt,
+                ),
+                (item) => item.updatedAt,
+              ),
+          notify: false);
 
-  Future<void> _save(ToolDataSnapshot next) async {
-    final previous = state;
-    state = AsyncValue.data(next);
-    try {
-      await _repository.replaceAll(next);
-    } catch (error, stackTrace) {
-      state = previous;
-      Error.throwWithStackTrace(error, stackTrace);
-    }
+  Future<void> _save(
+      List<SavedToolCalculation> Function(List<SavedToolCalculation>) change,
+      {bool notify = true}) async {
+    await ref.inSameDiary(load());
+    await ref.commitDiary<ToolDataSnapshot>(
+      change: () =>
+          ToolDataSnapshot(calculations: change(snapshot.calculations)),
+      save: _repository.replaceAll,
+      reload: _repository.load,
+      publish: (saved) => state = AsyncValue.data(saved),
+      onSaved: notify ? _sync.toolCalculationsChanged : null,
+    );
   }
 }
 

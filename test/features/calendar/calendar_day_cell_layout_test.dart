@@ -66,6 +66,20 @@ void main() {
     expect(withHoliday.visibleItems.length, lessThan(3));
   });
 
+  test('если под праздник и счётчик нет места, остаётся счётчик записей', () {
+    CalendarDayCellLayout cell(List<MemoryItem> items) =>
+        CalendarDayCellLayout.forCell(
+          height: 63,
+          items: items,
+          hasHoliday: true,
+          textScale: 2,
+        );
+
+    expect(cell(const []).showsHoliday, isTrue);
+    expect(cell(_items(2)).showsHoliday, isFalse);
+    expect(cell(_items(2)).overflowCount, 2);
+  });
+
   test('a cell too short for content shows none of it', () {
     final layout = CalendarDayCellLayout.forCell(
       height: 24,
@@ -116,8 +130,15 @@ void main() {
 void _cellFitsAtAnyTextScale() {
   testWidgets('записи в ячейке не вылезают за край при крупном шрифте',
       (tester) async {
+    final date = DateTime(2026, 5, 9);
+    final holiday = HolidayCalendarService().holidaysForRange(date, date).first;
     for (final scale in const [1.0, 1.3, 2.0]) {
-      for (var count = 1; count <= 4; count++) {
+      for (final (count, holidays) in [
+        for (var count = 0; count <= 4; count++) ...[
+          (count, const <HolidayOccurrence>[]),
+          (count, [holiday]),
+        ],
+      ]) {
         for (var height = 40.0; height <= 120; height += 3.7) {
           await tester.pumpWidget(
             MediaQuery(
@@ -135,9 +156,10 @@ void _cellFitsAtAnyTextScale() {
                       isToday: true,
                       items: _items(count),
                       shiftSchedules: const [],
-                      holidays: const [],
+                      holidays: holidays,
                       hasAlarm: false,
                       foreground: Colors.black,
+                      paperInk: Colors.black,
                       todayColor: Colors.red,
                     ),
                   ),
@@ -148,7 +170,8 @@ void _cellFitsAtAnyTextScale() {
           expect(
             tester.takeException(),
             isNull,
-            reason: 'шрифт $scale, записей $count, высота $height',
+            reason: 'шрифт $scale, записей $count, '
+                'праздников ${holidays.length}, высота $height',
           );
         }
       }

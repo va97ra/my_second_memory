@@ -5,6 +5,9 @@ import 'package:intl/intl.dart';
 
 import '../../state/finance_currencies.dart';
 
+import '../../../../shared/ui/keycap_picker_sheet.dart';
+import '../../../../shared/ui/keycap_select.dart';
+
 /// Пара валют, результат и дата курса.
 ///
 /// Своего состояния не держит: выбранную пару отдаёт наверх, чтобы она пережила
@@ -101,50 +104,15 @@ class CurrencyConverterBody extends StatelessWidget {
     String value,
     ValueChanged<String> onChanged,
   ) =>
-      DropdownButtonFormField<String>(
+      KeycapSelect(
         key: ValueKey(key),
-        initialValue: value,
-        isExpanded: true,
-        decoration: const InputDecoration(border: OutlineInputBorder()),
-        // Поле и список узкие, строкой «USD — Доллар США» название
-        // обрезалось на полуслове. Поэтому код, а под ним название мелко — и
-        // в поле, и в раскрытом списке.
-        itemHeight: 60,
-        // В поле подпись ужимается, а не вылезает: при крупном шрифте
-        // телефона две строки выше поля.
-        selectedItemBuilder: (context) => [
+        selected: value,
+        // Строкой «USD — Доллар США» название обрезалось бы на полуслове:
+        // поэтому код, а под ним название мелко.
+        options: [
           for (final code in codes)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: _currency(strings, code),
-            ),
+            KeycapOption(code, code, detail: strings.currencyName(code)),
         ],
-        items: [
-          for (final code in codes)
-            DropdownMenuItem(
-              value: code,
-              child: _currency(strings, code),
-            ),
-        ],
-        onChanged: (picked) {
-          if (picked != null) onChanged(picked);
-        },
-      );
-
-  Widget _currency(AppStrings strings, String code) => Builder(
-        builder: (context) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(code, style: const TextStyle(fontWeight: FontWeight.w800)),
-            Text(
-              strings.currencyName(code),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ],
-        ),
+        onSelected: onChanged,
       );
 }

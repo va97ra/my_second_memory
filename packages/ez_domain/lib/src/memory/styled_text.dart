@@ -191,35 +191,6 @@ class StyledText {
   Iterable<TextMark> marksIn(int start, int end) =>
       _marks.sublist(start.clamp(0, plain.length), end.clamp(0, plain.length));
 
-  /// Кусок [start, end) с его оформлением.
-  StyledText slice(int start, int end) =>
-      StyledText(plain.substring(start, end), _marks.sublist(start, end));
-
-  /// Пробелы и переводы строки схлопнуты в один пробел, по краям их нет —
-  /// одной строкой, как название записи. Оформление слов остаётся.
-  StyledText collapsed() {
-    final text = StringBuffer();
-    final marks = <TextMark>[];
-    var gap = false;
-    for (var i = 0; i < plain.length; i++) {
-      final char = plain[i];
-      if (char.trim().isEmpty) {
-        gap = true;
-        continue;
-      }
-      if (gap && text.isNotEmpty) {
-        // Пробел оформлен, только если оформление по обе стороны одно:
-        // подчёркнутое не тянется на соседнее слово.
-        text.write(' ');
-        marks.add(marks.last == _marks[i] ? _marks[i] : TextMark.plain);
-      }
-      gap = false;
-      text.write(char);
-      marks.add(_marks[i]);
-    }
-    return StyledText(text.toString(), marks);
-  }
-
   /// Без пробелов и переводов строки по краям — оформление слов остаётся.
   StyledText trimmed() {
     var start = 0;

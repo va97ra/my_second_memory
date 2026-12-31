@@ -5,31 +5,39 @@ import 'package:flutter/material.dart';
 
 import '../../../../shared/ui/chrome/main_page_header.dart';
 import '../../../../shared/ui/memory_filter_button.dart';
-import 'feed_search_row.dart';
+import '../../../../shared/ui/record_search_field.dart';
 
-/// Шапка ленты и записок: стрелки периода по краям, посередине закладка и
-/// период, нажатие на них открывает выбор дня.
+/// Шапка ленты и записок: что на странице, поиск и фильтр. Нажатие на день
+/// открывает выбор другого дня.
 class FeedHeader extends StatelessWidget {
   const FeedHeader({
     super.key,
     required this.hint,
     required this.title,
-    required this.periodLabel,
+    required this.live,
     required this.filter,
     required this.filters,
-    required this.onGoToToday,
     required this.onFilterSelected,
-    required this.onPickDate,
-    required this.onPrevious,
-    required this.onNext,
     required this.searching,
     required this.searchHint,
     required this.onToggleSearch,
     required this.searchQuery,
     required this.onSearch,
+    this.onPickDate,
+    this.onGoToToday,
   });
 
-  /// Открыт ли поиск. Строка поиска встаёт на место сведений и кнопок периода.
+  /// Подсказка страницы.
+  final String hint;
+  final String title;
+  final String? live;
+  final FeedFilter filter;
+
+  /// Какие фильтры предлагает эта страница.
+  final List<FeedFilter> filters;
+  final ValueChanged<FeedFilter> onFilterSelected;
+
+  /// Открыт ли поиск. Строка поиска встаёт на место названия.
   final bool searching;
 
   /// Где ищет поиск этой страницы.
@@ -37,99 +45,57 @@ class FeedHeader extends StatelessWidget {
   final VoidCallback onToggleSearch;
   final String searchQuery;
   final ValueChanged<String> onSearch;
-
-  /// Подсказка страницы.
-  final String hint;
-  final String title;
-  final String? periodLabel;
-  final FeedFilter filter;
-
-  /// Какие фильтры предлагает эта страница.
-  final List<FeedFilter> filters;
-
-  final VoidCallback? onGoToToday;
-  final ValueChanged<FeedFilter> onFilterSelected;
-
   final VoidCallback? onPickDate;
-  final VoidCallback? onPrevious;
-  final VoidCallback? onNext;
+
+  /// Возврат к сегодняшнему дню со страницы всех дат. На странице дня он
+  /// стоит в карточке дня.
+  final VoidCallback? onGoToToday;
 
   @override
-  Widget build(BuildContext context) {
-    final strings = AppStrings.of(context);
-    final hasPeriod = periodLabel != null && !searching;
-
-    return MainPageHeader(
-      cardKey: const ValueKey('feed_header_card'),
-      hint: hint,
-      leading: [
-        if (hasPeriod)
-          // Листать нечего — стрелки нет, а не нажимается впустую. Слот за ней
-          // остаётся: кнопки не переезжают.
-          if (onPrevious == null)
-            const SizedBox.shrink()
-          else
+  Widget build(BuildContext context) => MainPageHeader(
+        rowKey: const ValueKey('feed_header_card'),
+        hint: searching ? AppStrings.of(context).searchPageHint : hint,
+        actions: [
+          if (onGoToToday case final goToToday?)
             IconButton(
-              key: const ValueKey('feed_previous_period'),
-              tooltip: strings.previousPeriod,
-              onPressed: onPrevious,
-              icon: const Icon(Icons.chevron_left_rounded, size: 24),
+              key: const ValueKey('feed_return_to_today'),
+              tooltip: AppStrings.of(context).backToToday,
+              onPressed: goToToday,
+              icon: const Icon(AppIcons.today, size: 22),
               style: notebookIconButtonStyle(),
             ),
-        IconButton(
-          key: const ValueKey('feed_search'),
-          tooltip: searching ? strings.closeSearch : searchHint,
-          isSelected: searching,
-          onPressed: onToggleSearch,
-          icon: const Icon(Icons.search_rounded, size: 22),
-          selectedIcon: const Icon(Icons.search_off_rounded, size: 22),
-          style: notebookIconButtonStyle(),
-        ),
-      ],
-      trailing: [
-        if (hasPeriod)
           IconButton(
-            key: const ValueKey('feed_today'),
-            tooltip: strings.backToToday,
-            onPressed: onGoToToday,
-            icon: const Icon(Icons.today_rounded, size: 22),
+            key: const ValueKey('feed_search'),
+            tooltip:
+                searching ? AppStrings.of(context).closeSearch : searchHint,
+            onPressed: onToggleSearch,
+            icon: Icon(
+              searching ? Icons.close_rounded : AppIcons.search,
+              size: 22,
+            ),
             style: notebookIconButtonStyle(),
           ),
-        MemoryFilterButton(
-          selected: filter,
-          onSelected: onFilterSelected,
-          filters: filters,
-        ),
-        if (hasPeriod)
-          if (onNext == null)
-            const SizedBox.shrink()
-          else
-            IconButton(
-              key: const ValueKey('feed_next_period'),
-              tooltip: strings.nextPeriod,
-              onPressed: onNext,
-              icon: const Icon(Icons.chevron_right_rounded, size: 24),
-              style: notebookIconButtonStyle(),
-            ),
-      ],
-      center: searching
-          ? FeedSearchRow(
-              query: searchQuery,
-              hint: searchHint,
-              onChanged: onSearch,
-            )
-          : _center(),
-    );
-  }
+          MemoryFilterButton(
+            selected: filter,
+            onSelected: onFilterSelected,
+            filters: filters,
+          ),
+        ],
+        center: searching
+            ? RecordSearchField(
+                query: searchQuery,
+                hint: searchHint,
+                onChanged: onSearch,
+              )
+            : _title(),
+      );
 
-  Widget _center() {
+  Widget _title() {
     final title = NotebookHeaderTitle(
-      title: Text(this.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      details: periodLabel == null
-          ? null
-          : Text(periodLabel!, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text(this.title),
+      live: live == null ? null : Text(live!),
     );
-    if (periodLabel == null) return title;
+    if (onPickDate == null) return title;
     return NotebookPressable(
       key: const ValueKey('feed_pick_date'),
       onTap: onPickDate,

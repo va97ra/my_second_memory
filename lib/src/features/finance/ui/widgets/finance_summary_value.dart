@@ -1,3 +1,4 @@
+import 'package:ez_core/ez_core.dart';
 import 'package:flutter/material.dart';
 
 class FinanceSummaryValue extends StatelessWidget {
@@ -31,7 +32,7 @@ class FinanceSummaryValue extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              '$value $currencyCode',
+              AppStrings.of(context).money(value, currencyCode),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: color,
                     fontWeight: FontWeight.w800,

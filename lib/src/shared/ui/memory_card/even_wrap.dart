@@ -9,6 +9,7 @@ class EvenWrap extends StatelessWidget {
     required this.columns,
     required this.children,
     this.itemHeight,
+    this.rowGap = StickerPaper.rowGap,
   });
 
   /// Сколько карточек в ряду при этой ширине.
@@ -16,6 +17,9 @@ class EvenWrap extends StatelessWidget {
 
   /// Высота карточки. Пусто — карточка квадратная.
   final double? itemHeight;
+
+  /// Между рядами: по умолчанию с запасом на кнопки листков нижнего ряда.
+  final double rowGap;
   final List<Widget> children;
 
   @override
@@ -27,7 +31,7 @@ class EvenWrap extends StatelessWidget {
         final width = (constraints.maxWidth - gap * (count - 1)) / count;
         return Wrap(
           spacing: gap,
-          runSpacing: gap,
+          runSpacing: rowGap,
           children: [
             for (final child in children)
               SizedBox(

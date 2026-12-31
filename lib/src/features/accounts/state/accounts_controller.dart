@@ -1,5 +1,6 @@
-import 'package:ez_core/ez_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/local_diary_operations.dart';
 
 import 'package:ez_data/ez_data.dart';
 import '../../security/security.dart';
@@ -27,6 +28,7 @@ final accountsControllerProvider =
 );
 
 final accountsLoadProvider = FutureProvider<void>((ref) {
+  ref.watch(accountRepositoryProvider);
   return ref.watch(accountsControllerProvider.notifier).load();
 });
 
@@ -46,76 +48,83 @@ class AccountsController extends Notifier<List<AccountItem>> {
   late AccountRepository _repository;
   late SyncMutationObserver _sync;
   late Future<void> _loadFuture;
-  final _writes = SequentialTaskQueue();
 
   @override
   List<AccountItem> build() {
     _repository = ref.watch(accountRepositoryProvider);
     _sync = ref.watch(syncMutationObserverProvider);
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const [];
   }
 
   Future<void> load() => _loadFuture;
 
-  Future<void> _load() async {
+  Future<void> _load(Ref source) async {
     final accounts = await _repository.loadAccounts();
-    if (ref.mounted) state = _sort(accounts);
+    if (source.mounted) state = _sort(accounts);
   }
 
   Future<void> add(AccountItem account) async {
-    await _loadFuture;
-    state = _sort([...state, account.copyWith(updatedAt: DateTime.now())]);
-    await _persist();
-    _sync.accountsChanged();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() {
+      if (state.any((row) => row.id == account.id)) {
+        throw StateError('Account already exists');
+      }
+      return _sort([...state, account.copyWith(updatedAt: DateTime.now())]);
+    }, notify: true);
   }
 
   Future<void> update(AccountItem account) async {
-    await _loadFuture;
-    final updated = account.copyWith(updatedAt: DateTime.now());
-    state = _sort([
-      for (final existing in state)
-        if (existing.id == account.id) updated else existing,
-    ]);
-    await _persist();
-    _sync.accountsChanged();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() {
+      if (!state.any((row) => row.id == account.id)) {
+        throw StateError('Account no longer exists');
+      }
+      final updated = account.copyWith(updatedAt: DateTime.now());
+      return _sort([
+        for (final existing in state)
+          if (existing.id == account.id) updated else existing
+      ]);
+    }, notify: true);
   }
 
   Future<void> delete(String id) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final deletedAt = DateTime.now();
-    await _sync.accountDeleted(id, deletedAt);
-    state = [
-      for (final account in state)
-        if (account.id != id) account,
-    ];
-    await _persist();
+    await ref.inSameDiary(_sync.accountDeleted(id, deletedAt));
+    await _persist(() => [
+          for (final account in state)
+            if (account.id != id) account,
+        ]);
   }
 
-  Future<void> _persist() {
-    final snapshot = state;
-    return _writes.add(() => _repository.saveAccounts(snapshot));
-  }
+  Future<void> _persist(List<AccountItem> Function() change,
+          {bool notify = false}) =>
+      ref.commitDiary<List<AccountItem>>(
+        change: change,
+        save: _repository.saveAccounts,
+        reload: () async => _sort(await _repository.loadAccounts()),
+        publish: (saved) => state = saved,
+        onSaved: notify ? _sync.accountsChanged : null,
+      );
 
   Future<void> replaceAll(List<AccountItem> accounts) async {
-    await _loadFuture;
-    state = _sort(accounts);
-    await _persist();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() => _sort(accounts));
   }
 
   Future<void> replaceAllFromSync(
     List<AccountItem> accounts, {
     required List<AccountItem> baseline,
   }) async {
-    await _loadFuture;
-    state = _sort(mergeSyncedEntities(
-      incoming: accounts,
-      current: state,
-      baseline: baseline,
-      idOf: (account) => account.id,
-      updatedAtOf: (account) => account.updatedAt,
-    ));
-    await _persist();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() => _sort(mergeSyncedEntities(
+          incoming: accounts,
+          current: state,
+          baseline: baseline,
+          idOf: (account) => account.id,
+          updatedAtOf: (account) => account.updatedAt,
+        )));
   }
 
   List<AccountItem> _sort(List<AccountItem> accounts) {

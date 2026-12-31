@@ -1,7 +1,8 @@
-import 'package:ez_core/ez_core.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/local_diary_operations.dart';
 
 import 'package:ez_data/ez_data.dart';
 import '../../security/security.dart';
@@ -44,6 +45,7 @@ final shiftSchedulesControllerProvider =
 );
 
 final shiftSchedulesLoadProvider = FutureProvider<void>((ref) {
+  ref.watch(shiftScheduleRepositoryProvider);
   return ref.watch(shiftSchedulesControllerProvider.notifier).load();
 });
 
@@ -52,21 +54,21 @@ class ShiftSchedulesController extends Notifier<List<ShiftSchedule>> {
   late ShiftAlarmScheduler _alarms;
   late SyncMutationObserver _sync;
   late Future<void> _loadFuture;
-  final _writes = SequentialTaskQueue();
 
   @override
   List<ShiftSchedule> build() {
     _repository = ref.watch(shiftScheduleRepositoryProvider);
     _alarms = ref.watch(shiftAlarmSchedulerProvider);
     _sync = ref.watch(syncMutationObserverProvider);
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const [];
   }
 
   Future<void> load() => _loadFuture;
 
-  Future<void> _load() async {
+  Future<void> _load(Ref source) async {
     final storedSchedules = await _repository.loadSchedules();
+    if (!source.mounted) return;
     final now = DateTime.now();
     final needsTimestampMigration =
         storedSchedules.any((schedule) => schedule.updatedAt == null);
@@ -80,75 +82,78 @@ class ShiftSchedulesController extends Notifier<List<ShiftSchedule>> {
     final deduplication = deduplicateShiftSchedules(migratedSchedules);
     final schedules = deduplication.schedules;
     if (needsTimestampMigration || deduplication.duplicateIds.isNotEmpty) {
-      await _repository.saveSchedules(schedules);
+      await source.writeDiary(() => _repository.saveSchedules(schedules));
     }
-    if (!ref.mounted) return;
+    if (!source.mounted) return;
     state = _sort(schedules);
     unawaited(_safeReconcileAlarms());
   }
 
   Future<void> add(ShiftSchedule schedule) async {
-    await _loadFuture;
-    state = _sort(deduplicateShiftSchedules([
-      ...state,
-      schedule.copyWith(updatedAt: DateTime.now()),
-    ]).schedules);
-    await _persist();
-    _sync.shiftSchedulesChanged();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(
+        () => _sort(deduplicateShiftSchedules([
+              ...state,
+              schedule.copyWith(updatedAt: DateTime.now()),
+            ]).schedules),
+        notify: true);
     await _safeReconcileAlarms(force: true);
   }
 
   Future<void> update(ShiftSchedule schedule) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final updated = schedule.copyWith(updatedAt: DateTime.now());
-    state = _sort(deduplicateShiftSchedules([
-      for (final existing in state)
-        if (existing.id == schedule.id) updated else existing,
-    ]).schedules);
-    await _persist();
-    _sync.shiftSchedulesChanged();
+    await _persist(
+        () => _sort(deduplicateShiftSchedules([
+              for (final existing in state)
+                if (existing.id == schedule.id) updated else existing,
+            ]).schedules),
+        notify: true);
     await _safeReconcileAlarms(force: true);
   }
 
   Future<void> toggleEnabled(String id) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final now = DateTime.now();
-    state = _sort(deduplicateShiftSchedules([
-      for (final schedule in state)
-        if (schedule.id == id)
-          schedule.copyWith(
-            isEnabled: !schedule.isEnabled,
-            updatedAt: now,
-          )
-        else
-          schedule,
-    ]).schedules);
-    await _persist();
-    _sync.shiftSchedulesChanged();
+    await _persist(
+        () => _sort(deduplicateShiftSchedules([
+              for (final schedule in state)
+                if (schedule.id == id)
+                  schedule.copyWith(
+                    isEnabled: !schedule.isEnabled,
+                    updatedAt: now,
+                  )
+                else
+                  schedule,
+            ]).schedules),
+        notify: true);
     await _safeReconcileAlarms(force: true);
   }
 
   Future<void> delete(String id) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final deletedAt = DateTime.now();
-    await _sync.shiftScheduleDeleted(id, deletedAt);
-    state = [
-      for (final schedule in state)
-        if (schedule.id != id) schedule,
-    ];
-    await _persist();
+    await ref.inSameDiary(_sync.shiftScheduleDeleted(id, deletedAt));
+    await _persist(() => [
+          for (final schedule in state)
+            if (schedule.id != id) schedule,
+        ]);
     await _safeReconcileAlarms(force: true);
   }
 
-  Future<void> _persist() {
-    final snapshot = state;
-    return _writes.add(() => _repository.saveSchedules(snapshot));
-  }
+  Future<void> _persist(List<ShiftSchedule> Function() change,
+          {bool notify = false}) =>
+      ref.commitDiary<List<ShiftSchedule>>(
+        change: change,
+        save: _repository.saveSchedules,
+        reload: () async => _sort(await _repository.loadSchedules()),
+        publish: (saved) => state = saved,
+        onSaved: notify ? _sync.shiftSchedulesChanged : null,
+      );
 
   Future<void> replaceAll(List<ShiftSchedule> schedules) async {
-    await _loadFuture;
-    state = _sort(deduplicateShiftSchedules(schedules).schedules);
-    await _persist();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() => _sort(deduplicateShiftSchedules(schedules).schedules));
     await _safeReconcileAlarms(force: true);
   }
 
@@ -163,16 +168,17 @@ class ShiftSchedulesController extends Notifier<List<ShiftSchedule>> {
     List<ShiftSchedule> schedules, {
     required List<ShiftSchedule> baseline,
   }) async {
-    await _loadFuture;
-    final merged = mergeSyncedEntities(
-      incoming: schedules,
-      current: state,
-      baseline: baseline,
-      idOf: (schedule) => schedule.id,
-      updatedAtOf: (schedule) => schedule.syncUpdatedAt,
-    );
-    state = _sort(deduplicateShiftSchedules(merged).schedules);
-    await _persist();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() {
+      final merged = mergeSyncedEntities(
+        incoming: schedules,
+        current: state,
+        baseline: baseline,
+        idOf: (schedule) => schedule.id,
+        updatedAtOf: (schedule) => schedule.syncUpdatedAt,
+      );
+      return _sort(deduplicateShiftSchedules(merged).schedules);
+    });
     await _safeReconcileAlarms(force: true);
   }
 

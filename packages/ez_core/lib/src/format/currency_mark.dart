@@ -13,7 +13,3 @@ String currencyMark(String currencyCode) => switch (currencyCode) {
       'TRY' => '₺',
       _ => currencyCode,
     };
-
-/// Сумма со знаком валюты: «461 ₽».
-String formatMoneyWithMark(String amount, String currencyCode) =>
-    '$amount ${currencyMark(currencyCode)}';

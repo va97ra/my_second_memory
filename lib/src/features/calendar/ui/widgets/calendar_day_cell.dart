@@ -23,6 +23,7 @@ class CalendarDayCell extends ConsumerWidget {
     required this.shiftSchedules,
     required this.holidays,
     required this.hasAlarm,
+    this.hasShopping = false,
     required this.onTap,
   });
 
@@ -34,6 +35,7 @@ class CalendarDayCell extends ConsumerWidget {
   final List<ShiftSchedule> shiftSchedules;
   final List<HolidayOccurrence> holidays;
   final bool hasAlarm;
+  final bool hasShopping;
   final VoidCallback onTap;
 
   /// Скругление ячейки. Одно на все три места, где оно нужно: нажатие,
@@ -58,25 +60,20 @@ class CalendarDayCell extends ConsumerWidget {
   ) {
     final colors = Theme.of(context).colorScheme;
     final palette = AppSurfacePalette.of(context);
-    final themeColors = AppThemeColors.of(context);
-    final foreground = calendarDayInk(
-      colors,
-      themeColors,
+    final surface = CalendarDayCellSurface(
+      dayOff: highlight && (productionDay?.isDayOff ?? false),
+      shortened: highlight && productionDay == ProductionDay.shortened,
       isInVisibleMonth: isInVisibleMonth,
-      shifts: shiftSchedules,
-      productionDay: productionDay,
-      highlight: highlight,
+      hasItems: items.isNotEmpty,
+      themeColors: AppThemeColors.of(context),
     );
-    // Рамка нужна только пустым плиткам видимого месяца: у остальных край
-    // задаёт заливка.
-    final usesGradientBorder = isInVisibleMonth && items.isEmpty && !isToday;
 
     // Нажатие рисуется поверх плитки, а не под ней: `InkWell` снаружи
     // заливки отдаёт свою волну ближайшему материалу выше — материалу
     // `Scaffold`, — и проступает поверх страницы.
     final pressable = NotebookPressable(
       onTap: onTap,
-      playClick: false,
+      feel: PressFeel.day,
       pulse: false,
       borderRadius: BorderRadius.circular(cornerRadius),
       child: CalendarDayCellBody(
@@ -89,7 +86,9 @@ class CalendarDayCell extends ConsumerWidget {
         shiftSchedules: shiftSchedules,
         holidays: holidays,
         hasAlarm: hasAlarm,
-        foreground: foreground,
+        hasShopping: hasShopping,
+        foreground: surface.headerInk(colors, shiftSchedules),
+        paperInk: surface.ink(colors),
         todayColor: todayColor,
         stamp: highlight && isInVisibleMonth && productionDay != null
             ? AppStrings.of(context).productionDayStamp(productionDay.name)
@@ -98,7 +97,7 @@ class CalendarDayCell extends ConsumerWidget {
     );
     return CalendarDayPressEffect(
       child: CustomPaint(
-        foregroundPainter: usesGradientBorder
+        foregroundPainter: surface.hasGradientBorder
             ? CalendarCellBorderPainter(
                 borderStart: palette.borderStart,
                 borderEnd: palette.borderEnd,
@@ -106,18 +105,11 @@ class CalendarDayCell extends ConsumerWidget {
               )
             : null,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: const Duration(milliseconds: 120),
           // Обрезает праздничную ленту по скруглению ячейки: она лежит
           // вплотную к нижнему краю и без этого вылезла бы за углы.
           clipBehavior: Clip.antiAlias,
-          decoration: CalendarDayCellSurface(
-            dayOff: highlight && (productionDay?.isDayOff ?? false),
-            shortened: highlight && productionDay == ProductionDay.shortened,
-            isInVisibleMonth: isInVisibleMonth,
-            isToday: isToday,
-            hasItems: items.isNotEmpty,
-            themeColors: themeColors,
-          ).decoration(context, colors, palette),
+          decoration: surface.decoration(context, colors, palette),
           child: pressable,
         ),
       ),

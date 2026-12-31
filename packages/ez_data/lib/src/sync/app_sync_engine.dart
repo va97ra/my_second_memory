@@ -4,7 +4,9 @@ import 'sync_local_store.dart';
 import 'sync_remote_store.dart';
 import 'cloud_snapshot.dart';
 import 'encrypted_entity_sync_engine.dart';
+import 'finance_sync.dart';
 import 'media_sync_engine.dart';
+import 'sync_batch_writer.dart';
 
 class AppSyncEngine {
   const AppSyncEngine({
@@ -13,6 +15,7 @@ class AppSyncEngine {
     required this.tombstones,
     this.media,
     this.snapshot,
+    this.checkSession,
   });
 
   final SyncRemoteStore remote;
@@ -26,6 +29,7 @@ class AppSyncEngine {
   /// Облако, прочитанное прошлыми прогонами. Без него облако читается
   /// целиком, как при первом прогоне после запуска.
   final CloudSnapshot? snapshot;
+  final void Function()? checkSession;
 
   Future<SyncRunResult> synchronize({
     required List<MemoryItem> memoryItems,
@@ -49,9 +53,12 @@ class AppSyncEngine {
     List<ShoppingHiddenTemplate> shoppingHiddenTemplates = const [],
     Future<void> Function(List<ShoppingHiddenTemplate>)?
         replaceShoppingHiddenTemplates,
+    List<FinanceBudget> financeBudgets = const [],
+    Future<void> Function(List<FinanceBudget>)? replaceFinanceBudgets,
   }) async {
     final cloud = snapshot ?? CloudSnapshot();
     final remoteEntities = await cloud.refresh(remote);
+    checkSession?.call();
     final memoryOutcome = await EncryptedEntitySyncEngine<MemoryItem>(
       remote: remote,
       cipher: cipher,
@@ -196,21 +203,15 @@ class AppSyncEngine {
       remoteEntities: remoteEntities,
       replaceLocal: replaceRecurrenceSeries,
     );
-    final financeOutcome = await EncryptedEntitySyncEngine<FinanceEntry>(
+    final finance = FinanceSync(
       remote: remote,
       cipher: cipher,
       tombstones: tombstones,
-      kind: SyncEntityKind.financeEntry,
-      idOf: (entry) => entry.id,
-      updatedAtOf: (entry) => entry.updatedAt,
-      toJson: (entry) => entry.toJson(),
-      fromJson: FinanceEntry.fromJson,
-      withCanonicalUpdatedAt: (entry, updatedAt) =>
-          entry.copyWith(updatedAt: updatedAt),
-    ).merge(
-      localItems: financeEntries,
-      remoteEntities: remoteEntities,
-      replaceLocal: replaceFinanceEntries ?? (_) async {},
+      rows: remoteEntities,
+    );
+    final financeOutcome = await finance.mergeEntries(
+      financeEntries,
+      replaceFinanceEntries ?? (_) async {},
     );
 
     final toolCalculationsOutcome =
@@ -263,13 +264,27 @@ class AppSyncEngine {
       remoteEntities: remoteEntities,
       replaceLocal: replaceShoppingHiddenTemplates ?? (_) async {},
     );
-    await _upload(cloud, [
+    final budgetsOutcome = await finance.mergeBudgets(
+      financeBudgets,
+      replaceFinanceBudgets ?? (_) async {},
+    );
+    final writer = SyncBatchWriter(remote, cloud, checkSession);
+    final uploads = await finance.prepareUpload(financeOutcome);
+    // При включении и снятии повтора запись меняет место хранения.
+    // Обрыв между пачками не должен оставить в облаке одно удаление.
+    final records = [
       ...memoryOutcome.changesToUpload,
+      ...recurrenceSeriesOutcome.changesToUpload,
+      ...recurrenceExceptionsOutcome.changesToUpload,
+    ];
+    await writer.send([
+      for (final record in records)
+        if (record.deletedAt == null) record,
+      for (final record in records)
+        if (record.deletedAt != null) record,
       ...shiftsOutcome.changesToUpload,
       ...accountsOutcome.changesToUpload,
-      ...recurrenceExceptionsOutcome.changesToUpload,
-      ...recurrenceSeriesOutcome.changesToUpload,
-      ...financeOutcome.changesToUpload,
+      ...uploads.ordinary,
       ...toolCalculationsOutcome.changesToUpload,
       ...shoppingOutcome.changesToUpload,
       ...hiddenTemplatesOutcome.changesToUpload,
@@ -284,6 +299,7 @@ class AppSyncEngine {
     );
     // Сверка листает весь бакет, поэтому идёт, только когда есть что
     // сверять: набор ссылок изменился или прошлая сверка не довезла файлы.
+    checkSession?.call();
     final media = this.media;
     final mediaResult = media == null || cloud.mediaSettled(mediaReferences)
         ? null
@@ -307,6 +323,10 @@ class AppSyncEngine {
         mediaResult.mediaMissing == 0) {
       cloud.settleMedia(mediaReferences);
     }
+    // Новые виды отдельными пачками, после отправки остальных данных.
+    await writer.sendLinked(uploads.paired);
+    await writer
+        .send([...budgetsOutcome.changesToUpload, ...uploads.indexOnly]);
     return _combine([
       if (mediaResult != null) mediaResult,
       memoryOutcome.result,
@@ -318,6 +338,7 @@ class AppSyncEngine {
       toolCalculationsOutcome.result,
       shoppingOutcome.result,
       hiddenTemplatesOutcome.result,
+      budgetsOutcome.result,
     ]);
   }
 
@@ -340,27 +361,7 @@ class AppSyncEngine {
   }
 
   /// Сколько изменений уходит одним вызовом.
-  static const uploadBatchSize = 200;
-
-  /// Отправляет изменения пачками, каждую своим вызовом со своим таймаутом.
-  ///
-  /// Первая заливка большого дневника одним вызовом не укладывалась в
-  /// таймаут и повторялась целиком. Пачки независимы: если оборвалась одна,
-  /// отправленные до неё уже в облаке, а остальное следующий прогон найдёт
-  /// сам — слияние видит, чего в облаке нет.
-  Future<void> _upload(
-    CloudSnapshot cloud,
-    List<SyncRemoteEntity> changes,
-  ) async {
-    for (var start = 0; start < changes.length; start += uploadBatchSize) {
-      final end = start + uploadBatchSize < changes.length
-          ? start + uploadBatchSize
-          : changes.length;
-      final batch = changes.sublist(start, end);
-      await remote.applyEntities(batch);
-      cloud.recordSent(batch);
-    }
-  }
+  static const uploadBatchSize = SyncBatchWriter.batchSize;
 
   SyncRunResult _combine(List<SyncRunResult> results) {
     return SyncRunResult(

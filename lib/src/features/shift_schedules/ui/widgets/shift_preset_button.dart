@@ -24,7 +24,7 @@ class ShiftPresetButton extends StatelessWidget {
       child: NotebookPressable(
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 110),
           height: 40,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 6),

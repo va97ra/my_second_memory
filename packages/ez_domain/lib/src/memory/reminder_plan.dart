@@ -12,11 +12,26 @@ final class PendingReminder {
     required this.notificationId,
     this.source,
     this.fingerprint,
+    this.triggered = false,
+    this.legacyAt,
   });
 
   final int notificationId;
   final String? source;
   final int? fingerprint;
+
+  /// Сигнал уже показан либо отложен. Его исходное время прошло, но
+  /// удалять его при запуске можно только при изменении самой записи.
+  final bool triggered;
+
+  /// Для уже отложенного звонка из 1.2.x без отпечатка известен исходный момент.
+  final int? legacyAt;
+
+  bool matches(int current, DateTime planned) =>
+      fingerprint == current ||
+      (triggered &&
+          (fingerprint ?? -1) < 0 &&
+          legacyAt == planned.millisecondsSinceEpoch);
 }
 
 /// Что сделать с расписанием одного источника, чтобы оно совпало с записями.
@@ -45,27 +60,32 @@ ReminderPlan planReminders({
   required Iterable<PendingReminder> pending,
   DateTime? now,
 }) {
-  final wanted = {
+  final active = {
     for (final item in items)
-      if (ReminderSource.of(item) == source && wantsReminder(item, now: now))
+      if (ReminderSource.of(item) == source && item.hasActiveReminder)
         stableNotificationId(item.id): item,
   };
+  final instant = now ?? DateTime.now();
   final current = <int>{};
   final cancel = <int>[];
   for (final reminder in pending) {
     if (reminder.source != source) continue;
-    final item = wanted[reminder.notificationId];
-    if (item == null) {
+    final item = active[reminder.notificationId];
+    if (item == null ||
+        (!wantsReminder(item, now: instant) &&
+            (!reminder.triggered ||
+                !reminder.matches(
+                    reminderFingerprint(item), item.remindAt!)))) {
       cancel.add(reminder.notificationId);
-    } else if (reminder.fingerprint == reminderFingerprint(item)) {
+    } else if (reminder.matches(reminderFingerprint(item), item.remindAt!)) {
       current.add(reminder.notificationId);
     }
   }
   return ReminderPlan(
     cancel: cancel,
     schedule: [
-      for (final MapEntry(key: id, value: item) in wanted.entries)
-        if (!current.contains(id)) item,
+      for (final MapEntry(key: id, value: item) in active.entries)
+        if (!current.contains(id) && wantsReminder(item, now: instant)) item,
     ],
   );
 }
@@ -74,7 +94,7 @@ ReminderPlan planReminders({
 /// сработает. Стоящее уведомление с другим отпечатком устарело.
 int reminderFingerprint(MemoryItem item) => stableNotificationId(
       [
-        item.remindAt?.toIso8601String() ?? '',
+        item.remindAt?.toUtc().toIso8601String() ?? '',
         item.title,
         item.plainBody,
         item.reminderSoundUri ?? '',

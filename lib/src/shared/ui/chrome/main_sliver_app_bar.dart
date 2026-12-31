@@ -6,26 +6,30 @@ import 'main_page_header.dart';
 class MainSliverAppBar extends StatelessWidget {
   const MainSliverAppBar({
     required this.title,
+    this.live,
     this.backLocation,
     this.hint,
-    this.trailing,
+    this.actions = const [],
+    this.last,
     super.key,
   });
 
   final String title;
+  final String? live;
   final String? backLocation;
   final String? hint;
-  final Widget? trailing;
+  final List<Widget> actions;
+  final Widget? last;
 
   @override
-  Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: MainPageHeader(
-        title: title,
-        backLocation: backLocation,
-        hint: hint,
-        trailing: [if (trailing case final button?) button],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+        child: MainPageHeader(
+          title: title,
+          live: live,
+          backLocation: backLocation,
+          hint: hint,
+          actions: actions,
+          last: last,
+        ),
+      );
 }

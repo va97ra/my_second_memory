@@ -88,12 +88,13 @@ void main() {
     expect(expense.currencyCode, 'RUB');
     expect(expense.occurredOn, DateTime(2026, 11, 27));
     expect(find.byKey(ValueKey('finance_entry_${expense.id}')), findsOneWidget);
-    expect(find.text('Добавлен расход 611.5 ₽'), findsOneWidget);
+    expect(find.text('Добавлен расход 611,50\u00A0₽'), findsOneWidget);
 
     await tester.tap(scan);
     await tester.pumpAndSettle();
     expect(await repository.loadAll(), hasLength(1));
-    expect(find.text('Этот чек уже в расходах (611.5 ₽)'), findsOneWidget);
+    expect(
+        find.text('Этот чек уже в расходах (611,50\u00A0₽)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

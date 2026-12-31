@@ -14,10 +14,28 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.time.ZoneId
 
 class MainActivity : FlutterFragmentActivity() {
     private var pendingSoundResult: MethodChannel.Result? = null
+    private var pressFeel: PressFeel? = null
+    private var reminders: ReminderBridge? = null
+    private val preview by lazy { DiaryPreview(this) }
+
+    override fun onPause() {
+        preview.paused = true
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        preview.paused = false
+    }
+
+    @androidx.annotation.RequiresApi(29)
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        preview.onTop = isTopResumedActivity
+    }
 
     private val audioFilePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -33,7 +51,7 @@ class MainActivity : FlutterFragmentActivity() {
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
-            val name = displayName(uri) ?: "Мелодия будильника"
+            val name = displayName(uri) ?: getString(R.string.diary_alarm_file)
             val storedUri = copyAudioToNotifications(uri, name)
             result.success(mapOf("uri" to storedUri.toString(), "name" to name))
         } catch (error: Exception) {
@@ -75,13 +93,27 @@ class MainActivity : FlutterFragmentActivity() {
         result.success(
             mapOf(
                 "uri" to uri.toString(),
-                "name" to (title ?: "Системный звук")
+                "name" to (title ?: getString(R.string.diary_alarm_system))
             )
         )
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        if (BuildConfig.DIARY_DIAGNOSTICS) {
+            registerAndroidDiagnostics(applicationContext, messenger)
+        }
+        pressFeel = PressFeel(this, messenger)
+        preview.hidden = true
+        window.decorView.post { if (!isDestroyed) preview.discardEmptyPreviews() }
+        MethodChannel(messenger, "ezhednevnik_v2/privacy").setMethodCallHandler { call, result ->
+            if (call.method == "privatePreview") {
+                preview.hidden = call.arguments != false
+                result.success(null)
+            } else result.notImplemented()
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -108,24 +140,34 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "ezhednevnik_v2/notifications"
-        ).setMethodCallHandler { call, result ->
+        val notifications = MethodChannel(messenger, "ezhednevnik_v2/notifications")
+        val bridge = ReminderBridge(this, notifications)
+        reminders = bridge
+        bridge.open(intent)
+        notifications.setMethodCallHandler { call, result ->
             when (call.method) {
-                "getTimeZone" -> result.success(ZoneId.systemDefault().id)
-                "getDefaultAlarmSound" -> result.success(
-                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.toString()
-                )
                 "listSystemAlarmSounds" -> listSystemAlarmSounds(result)
                 "selectReminderSound" -> selectReminderSound(
                     call.argument<String>("currentUri"),
                     result
                 )
                 "selectReminderAudioFile" -> selectReminderAudioFile(result)
-                else -> result.notImplemented()
+                else -> bridge.handle(call, result)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        reminders?.open(intent)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        reminders?.detach()
+        reminders = null
+        pressFeel?.dispose()
+        pressFeel = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun selectReminderSound(currentUri: String?, result: MethodChannel.Result) {
@@ -164,7 +206,7 @@ class MainActivity : FlutterFragmentActivity() {
             if (defaultUri != null) {
                 val uri = defaultUri.toString()
                 seen.add(uri)
-                sounds.add(mapOf("uri" to uri, "name" to "По умолчанию"))
+                sounds.add(mapOf("uri" to uri, "name" to getString(R.string.diary_alarm_default)))
             }
 
             val manager = RingtoneManager(this).apply {
@@ -180,7 +222,7 @@ class MainActivity : FlutterFragmentActivity() {
                     sounds.add(
                         mapOf(
                             "uri" to uri,
-                            "name" to (title ?: "Системный звук")
+                            "name" to (title ?: getString(R.string.diary_alarm_system))
                         )
                     )
                 }

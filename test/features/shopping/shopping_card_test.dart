@@ -59,11 +59,11 @@ void main() {
       );
       expect(total, findsOneWidget);
       final text = tester.widget<Text>(total);
-      expect(text.data, 'Итого 989 ₽');
+      expect(text.data, 'Итого 989\u00A0₽');
       expect(text.style?.color, theme.colorScheme.onSurface);
       expect(text.textAlign, TextAlign.end);
       expect(
-          tester.getBottomRight(total).dx, tester.getBottomRight(card).dx - 8);
+          tester.getBottomRight(total).dx, tester.getBottomRight(card).dx - 10);
       expect(tester.takeException(), isNull);
     });
   }

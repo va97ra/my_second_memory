@@ -7,7 +7,8 @@ enum SyncEntityKind {
   financeEntry('finance_entry'),
   toolCalculation('tool_calculation'),
   shoppingList('shopping_list'),
-  shoppingHiddenTemplate('shopping_hidden_template');
+  shoppingHiddenTemplate('shopping_hidden_template'),
+  financeBudget('finance_budget');
 
   const SyncEntityKind(this.storageName);
 

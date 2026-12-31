@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/security_gate_controller.dart';
+import '../../../shared/state/error_journal_provider.dart';
 import '../state/security_provider.dart';
 import 'widgets/biometric_unlock_card.dart';
 import 'widgets/enable_biometrics_card.dart';
@@ -31,6 +32,7 @@ class _SecurityGateState extends ConsumerState<SecurityGate> {
     super.initState();
     _gate = SecurityGateController(
       ref.read(securitySessionProvider.notifier),
+      journal: ref.read(errorJournalProvider),
     )..addListener(() {
         if (mounted) setState(() {});
       });
@@ -56,9 +58,12 @@ class _SecurityGateState extends ConsumerState<SecurityGate> {
       );
     }
 
-    if (_gate.startupError != null) {
+    if (session.recoveryRequired || _gate.startupError != null) {
       return SecurityScaffold(
-        child: SecureStorageErrorCard(onRetry: _reload),
+        child: SecureStorageErrorCard(
+          onRetry: _reload,
+          recoveryRequired: session.recoveryRequired,
+        ),
       );
     }
 
@@ -100,12 +105,13 @@ class _SecurityGateState extends ConsumerState<SecurityGate> {
     }
 
     if (session.biometricsEnabled && !_gate.showPinFallback) {
-      _scheduleBiometricUnlock();
       return SecurityScaffold(
         child: BiometricUnlockCard(
           busy: _gate.biometricBusy,
-          error: _errorText(context),
-          onRetry: _gate.unlockWithBiometrics,
+          error: _gate.problem == SecurityGateProblem.biometricsUnavailable
+              ? AppStrings.of(context).signInNotConfirmed
+              : null,
+          onUnlock: _gate.unlockWithBiometrics,
           onShowPin: () => _switchTo(pinFallback: true),
         ),
       );
@@ -118,7 +124,7 @@ class _SecurityGateState extends ConsumerState<SecurityGate> {
         error: _errorText(context),
         onUnlock: _unlockWithPin,
         locked: _gate.retryAfter != null,
-        onBiometrics: session.biometricsEnabled
+        onBiometrics: session.biometricsEnabled && !_gate.pinUnlockBusy
             ? () => _switchTo(pinFallback: false)
             : null,
       ),
@@ -129,13 +135,6 @@ class _SecurityGateState extends ConsumerState<SecurityGate> {
     // Набранное стирается: чужой способ его всё равно не примет.
     _pinController.clear();
     _gate.switchTo(pinFallback: pinFallback);
-  }
-
-  void _scheduleBiometricUnlock() {
-    if (!_gate.takeBiometricAttempt()) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _gate.unlockWithBiometrics();
-    });
   }
 
   void _reload() {

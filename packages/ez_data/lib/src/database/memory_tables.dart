@@ -21,6 +21,7 @@ class MemoryItems extends Table {
   TextColumn get projectId => text().nullable()();
   TextColumn get personIdsJson => text().withDefault(const Constant('[]'))();
   TextColumn get placeId => text().nullable()();
+
   /// Голосовые заметки записи списком. Старые колонки остались ради
   /// перехода: в них лежит первая заметка, и читаются они только тогда,
   /// когда списка ещё нет. Убрать вместе с переходом.
@@ -36,6 +37,7 @@ class MemoryItems extends Table {
   BoolColumn get isGeneratedOccurrence =>
       boolean().withDefault(const Constant(false))();
   BoolColumn get isUndated => boolean().withDefault(const Constant(false))();
+  TextColumn get timeDetailsJson => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -51,12 +53,14 @@ class RecurrenceSeriesRows extends Table {
   BoolColumn get isEnabled => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+
   /// Unused. Kept so existing databases keep a column nothing reads or
   /// writes; dropping it would need a migration for no gain.
   DateTimeColumn get generatedThrough => dateTime().nullable()();
   DateTimeColumn get endDate => dateTime().nullable()();
   DateTimeColumn get subscriptionEndDate => dateTime().nullable()();
   DateTimeColumn get historyThrough => dateTime().nullable()();
+  TextColumn get timeDetailsJson => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -69,6 +73,7 @@ class RecurrenceOccurrenceExceptionRows extends Table {
   DateTimeColumn get occurrenceDate => dateTime()();
   TextColumn get kind => text()();
   TextColumn get itemJson => text().nullable()();
+  TextColumn get timeDetailsJson => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../shared/state/optional_preference.dart';
+
 final financeMonthProvider = NotifierProvider<FinanceMonthController, DateTime>(
   FinanceMonthController.new,
 );
@@ -38,8 +40,8 @@ class FinanceCurrencyController extends Notifier<String> {
   Future<void> load() => _loadFuture;
 
   Future<void> _load() async {
-    final stored =
-        (await SharedPreferences.getInstance()).getString(_storageKey);
+    final stored = (await SharedPreferences.getInstance())
+        .optionalSetting<String>(_storageKey);
     if (stored != null && ref.mounted) state = stored;
   }
 

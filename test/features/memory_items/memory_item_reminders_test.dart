@@ -7,6 +7,26 @@ import '../../support/provider_test_support.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('после переноса записи в серию не звучат два исходных сигнала',
+      () async {
+    final ahead = DateTime.now().add(const Duration(days: 1));
+    final item = MemoryItem(
+        id: 'alarm',
+        type: MemoryType.event,
+        title: 'Встреча',
+        memoryDate: ahead,
+        createdAt: ahead,
+        updatedAt: ahead,
+        remindAt: ahead);
+    final reminders = FakeReminderScheduler();
+    final controller = testContainer(
+            memories: FakeMemoryRepository([item]), reminders: reminders)
+        .read(memoryItemsControllerProvider.notifier);
+    await controller.load();
+    await controller.retireRow(item.id);
+    expect(reminders.cancelled, [item.id]);
+  });
+
   test('reminder is scheduled and cancelled with record lifecycle', () async {
     final now = DateTime.now();
     final item = MemoryItem(

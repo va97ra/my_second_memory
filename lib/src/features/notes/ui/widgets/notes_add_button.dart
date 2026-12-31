@@ -2,7 +2,7 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
-/// Круглый полупрозрачный плюс: новая записка.
+/// Круглая клавиша с плюсом: новая записка.
 class NotesAddButton extends StatelessWidget {
   const NotesAddButton({super.key, required this.onPressed});
 
@@ -12,7 +12,7 @@ class NotesAddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final color = SectionScope.of(context).color(context);
     final label = AppStrings.of(context).newNote;
 
     return Tooltip(
@@ -20,18 +20,16 @@ class NotesAddButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: label,
-        child: NotebookPressable(
-          key: const ValueKey('notes_add'),
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(size / 2),
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.primary.withValues(alpha: 0.72),
-            ),
-            child: Icon(Icons.add_rounded, size: 32, color: colors.onPrimary),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: KeycapButton(
+            key: const ValueKey('notes_add'),
+            face: color,
+            radius: size / 2,
+            keyboard: true,
+            onTap: onPressed,
+            child: Icon(AppIcons.add, size: 28, color: readableInkOn(color)),
           ),
         ),
       ),

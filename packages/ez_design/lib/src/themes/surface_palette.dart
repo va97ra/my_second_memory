@@ -9,7 +9,6 @@ class AppSurfacePalette extends ThemeExtension<AppSurfacePalette> {
     required this.panelSurface,
     required this.raisedSurface,
     required this.nestedSurface,
-    required this.calendarTile,
     required this.weekdaySurface,
     required this.borderStart,
     required this.borderEnd,
@@ -23,7 +22,6 @@ class AppSurfacePalette extends ThemeExtension<AppSurfacePalette> {
   final Color panelSurface;
   final Color raisedSurface;
   final Color nestedSurface;
-  final Color calendarTile;
   final Color weekdaySurface;
   final Color borderStart;
   final Color borderEnd;
@@ -100,7 +98,6 @@ class AppSurfacePalette extends ThemeExtension<AppSurfacePalette> {
             panelSurface: Color(0xFF1D252E),
             raisedSurface: Color(0xFF27333F),
             nestedSurface: Color(0xFF303E4B),
-            calendarTile: Color(0xFF202A34),
             weekdaySurface: Color(0xFF2A3642),
             borderStart: Color(0xFF718397),
             borderEnd: Color(0xFF344351),
@@ -114,7 +111,6 @@ class AppSurfacePalette extends ThemeExtension<AppSurfacePalette> {
             panelSurface: Color(0xFFFFFFFF),
             raisedSurface: Color(0xFFE9F0F3),
             nestedSurface: Color(0xFFD8E3E8),
-            calendarTile: Color(0xFFEDF2F4),
             weekdaySurface: Color(0xFFDCE7EB),
             borderStart: Color(0xFF6F8490),
             borderEnd: Color(0xFFBCCAD0),
@@ -131,7 +127,6 @@ class AppSurfacePalette extends ThemeExtension<AppSurfacePalette> {
     Color? panelSurface,
     Color? raisedSurface,
     Color? nestedSurface,
-    Color? calendarTile,
     Color? weekdaySurface,
     Color? borderStart,
     Color? borderEnd,
@@ -145,7 +140,6 @@ class AppSurfacePalette extends ThemeExtension<AppSurfacePalette> {
       panelSurface: panelSurface ?? this.panelSurface,
       raisedSurface: raisedSurface ?? this.raisedSurface,
       nestedSurface: nestedSurface ?? this.nestedSurface,
-      calendarTile: calendarTile ?? this.calendarTile,
       weekdaySurface: weekdaySurface ?? this.weekdaySurface,
       borderStart: borderStart ?? this.borderStart,
       borderEnd: borderEnd ?? this.borderEnd,
@@ -170,7 +164,6 @@ class AppSurfacePalette extends ThemeExtension<AppSurfacePalette> {
       panelSurface: Color.lerp(panelSurface, other.panelSurface, t)!,
       raisedSurface: Color.lerp(raisedSurface, other.raisedSurface, t)!,
       nestedSurface: Color.lerp(nestedSurface, other.nestedSurface, t)!,
-      calendarTile: Color.lerp(calendarTile, other.calendarTile, t)!,
       weekdaySurface: Color.lerp(weekdaySurface, other.weekdaySurface, t)!,
       borderStart: Color.lerp(borderStart, other.borderStart, t)!,
       borderEnd: Color.lerp(borderEnd, other.borderEnd, t)!,

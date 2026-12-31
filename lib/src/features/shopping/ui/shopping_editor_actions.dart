@@ -1,21 +1,25 @@
 import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../shared/ui/save_feedback.dart';
+
+import '../../../navigation/page_navigation.dart';
 import '../../finance/finance.dart';
 import '../state/shopping_draft.dart';
 import '../state/shopping_lists_controller.dart';
-import '../state/shopping_selectors.dart';
 import '../state/shopping_hidden_templates_controller.dart';
-import 'widgets/shopping_catalog_sections.dart';
+import '../state/shopping_picks_controller.dart';
+import '../state/shopping_selectors.dart';
 import 'widgets/shopping_delete_dialog.dart';
 import 'widgets/shopping_item_dialog.dart';
 import 'widgets/shopping_rename_dialog.dart';
+import 'widgets/shopping_shelf.dart';
 
-/// Что делает карточка закупки по нажатию: записать правку, добавить
-/// набранное, подтвердить, удалить. Каждое действие берёт закупку такой,
+/// Что делает карточка закупки по нажатию: записать правку, открыть полку,
+/// подтвердить, удалить. Каждое действие берёт закупку такой,
 /// какая она сейчас в хранилище, — [current], а не снимок со сборки экрана.
 class ShoppingEditorActions {
   const ShoppingEditorActions({
@@ -31,65 +35,57 @@ class ShoppingEditorActions {
   ShoppingListsController get _controller =>
       ref.read(shoppingListsControllerProvider.notifier);
 
-  Future<void> save(ShoppingList list) => _controller.save(list);
+  Future<void> _edit(ShoppingList Function(ShoppingList) change) async {
+    await saveWithFeedback(context, _controller.edit(current(), change));
+  }
+
+  Future<bool> remove(String id) => saveWithFeedback(
+      context, _controller.edit(current(), (list) => list.withoutItem(id)));
 
   Future<void> updateItem(
     String id,
     ShoppingItem Function(ShoppingItem) update,
-  ) =>
-      _controller.updateItem(current().id, id, update);
-
-  /// Набранное в поле или выбранное в каталоге: новые строки встают сверху.
-  Future<void> addTyped(
-    String text, [
-    String? section,
-    String quantity = '',
-  ]) async {
-    final parsed = parseShoppingInput(text);
-    final trimmedQuantity = quantity.trim();
-    final lines = [
-      for (final line in parsed)
-        if (parsed.length == 1 &&
-            line.quantity.isEmpty &&
-            trimmedQuantity.isNotEmpty)
-          ShoppingInputLine(name: line.name, quantity: trimmedQuantity)
-        else
-          line,
-    ];
-    // Вписанное руками снова возвращает убранную заготовку: человек явно
-    // хочет её видеть.
-    if (section != null) {
-      final hidden =
-          ref.read(shoppingHiddenTemplatesControllerProvider.notifier);
-      for (final line in lines) {
-        await hidden.unhide(line.name);
-      }
-    }
-    final items = shoppingItemsFrom(
-      lines,
-      catalog: ref.read(shoppingCatalogProvider),
-      now: DateTime.now(),
-      section: section,
-    );
-    if (items.isEmpty) return;
-    await save(current().withItemsAdded(items));
+  ) async {
+    await saveWithFeedback(
+        context, _controller.updateItem(current().id, id, update));
   }
 
-  /// Галочка у заготовки: поставил — товар в закупке, снял — убран.
-  Future<void> toggleNamed(String name, bool checked, String section) {
-    // «Часто берёшь» раздела не задаёт: у товара там раздел уже свой.
-    if (checked) {
-      return addTyped(
-        name,
-        section == shoppingFrequentSectionId ? null : section,
+  /// Полка товаров поверх закупки.
+  Future<void> openShelf() => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(maxWidth: 640),
+        builder: (_) => FractionallySizedBox(
+          heightFactor: 0.94,
+          child: ShoppingShelf(
+            listId: current().id,
+            onPut: _putPicks,
+            onRemoveTemplate: _removeTemplate,
+          ),
+        ),
       );
+
+  /// Всё выбранное на полке ложится в закупку одним разом.
+  Future<void> _putPicks() async {
+    final provider = shoppingPicksProvider(current().id);
+    final picks = ref.read(provider);
+    if (picks.isEmpty) return;
+    // Вписанное руками снова возвращает убранную заготовку: человек явно
+    // хочет её видеть.
+    final hidden = ref.read(shoppingHiddenTemplatesControllerProvider.notifier);
+    for (final pick in picks) {
+      if (pick.section != null) await hidden.unhide(pick.name);
     }
-    final key = shoppingNameKey(name);
-    final list = current();
-    return save(list.copyWith(items: [
-      for (final item in list.items)
-        if (shoppingNameKey(item.name) != key) item,
-    ]));
+    if (!context.mounted) return;
+    final items = shoppingItemsFrom(
+      picks,
+      catalog: ref.read(shoppingCatalogProvider),
+      now: DateTime.now(),
+    );
+    await _controller.edit(current(), (list) => list.withItemsAdded(items));
+    if (context.mounted) ref.read(provider.notifier).clear();
   }
 
   Future<void> editItem(ShoppingItem item) async {
@@ -103,7 +99,7 @@ class ShoppingEditorActions {
     );
     if (edit == null || !context.mounted) return;
     if (edit.remove) {
-      await save(current().withoutItem(item.id));
+      await remove(item.id);
     } else {
       await updateItem(item.id, (_) => edit.item!);
     }
@@ -115,13 +111,14 @@ class ShoppingEditorActions {
       builder: (context) => ShoppingRenameDialog(title: current().title),
     );
     if (title == null || !context.mounted) return;
-    await save(current().copyWith(title: title));
+    await _edit((list) => list.copyWith(title: title));
   }
 
   Future<void> setDate(DateTime? day) async {
     final list = current();
     if (list.plannedOn == day) return;
-    await save(list.copyWith(plannedOn: day, clearPlannedOn: day == null));
+    await _edit((latest) =>
+        latest.copyWith(plannedOn: day, clearPlannedOn: day == null));
   }
 
   Future<void> pickDate() async {
@@ -150,7 +147,7 @@ class ShoppingEditorActions {
     );
     if (!context.mounted) return;
     final endMinutes = end == null ? null : end.hour * 60 + end.minute;
-    await save(current().copyWith(clearTime: true).copyWith(
+    await _edit((latest) => latest.copyWith(clearTime: true).copyWith(
           startMinutes: startMinutes,
           endMinutes: endMinutes != null && endMinutes > startMinutes
               ? endMinutes
@@ -160,30 +157,39 @@ class ShoppingEditorActions {
 
   Future<void> clearTime() async {
     final list = current();
-    if (list.startMinutes != null) await save(list.copyWith(clearTime: true));
+    if (list.startMinutes != null) {
+      await _edit((latest) => latest.copyWith(clearTime: true));
+    }
   }
 
   Future<void> confirm() async {
     final strings = AppStrings.of(context);
     final currency = ref.read(financeCurrencyProvider.notifier);
-    await currency.load();
+    if (!await saveWithFeedback(context, currency.load())) return;
     if (!context.mounted) return;
-    await _controller.confirm(
-      current().id,
-      category: strings.defaultExpenseCategories.first,
-      currencyCode: ref.read(financeCurrencyProvider),
-    );
+    await saveWithFeedback(
+        context,
+        _controller.confirm(
+          current().id,
+          category: strings.defaultExpenseCategories.first,
+          currencyCode: ref.read(financeCurrencyProvider),
+        ));
   }
 
-  Future<void> reopen() => _controller.reopen(current().id);
+  Future<void> reopen() async {
+    await saveWithFeedback(context, _controller.reopen(current().id));
+  }
 
   /// Снимок QR кассового чека: закупка подтверждается на сумму чека.
   Future<void> attachReceipt() async {
     final strings = AppStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    void say(String text) => messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    void say(String text) {
+      if (!messenger.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text)));
+    }
 
     final FinanceReceipt? scanned;
     try {
@@ -213,23 +219,32 @@ class ShoppingEditorActions {
     say(holder != null
         ? strings.shoppingReceiptElsewhere
         : strings.shoppingReceiptAttached(
-            formatMoneyWithMark(receipt.amount, FinanceReceipt.currencyCode)));
+            strings.money(receipt.amount, FinanceReceipt.currencyCode)));
   }
 
-  Future<void> detachReceipt() => _controller.detachReceipt(current().id);
+  Future<void> detachReceipt() async {
+    await saveWithFeedback(context, _controller.detachReceipt(current().id));
+  }
 
   Future<void> delete() async {
     final list = current();
     if (!await confirmShoppingDelete(context, list) || !context.mounted) return;
-    await _controller.delete(list.id);
-    if (context.mounted) await context.pageTurnPop();
+    PressFeedbackScope.of(context)?.press(PressFeel.discard);
+    if (!await saveWithFeedback(context, _controller.delete(list.id))) return;
+    if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+      await context.closePage();
+    }
   }
 
   /// Долгое нажатие на заготовку: убрать её из разделов на всех устройствах.
-  Future<void> removeTemplate(String name) async {
-    if (!await confirmTemplateRemoval(context, name)) return;
-    await ref
-        .read(shoppingHiddenTemplatesControllerProvider.notifier)
-        .hide(name);
+  Future<void> _removeTemplate(String name) async {
+    if (!await confirmTemplateRemoval(context, name) || !context.mounted) {
+      return;
+    }
+    await saveWithFeedback(
+        context,
+        ref
+            .read(shoppingHiddenTemplatesControllerProvider.notifier)
+            .hide(name));
   }
 }

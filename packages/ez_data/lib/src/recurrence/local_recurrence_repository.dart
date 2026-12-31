@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/checked_preferences.dart';
+
 import 'package:ez_domain/ez_domain.dart';
 import 'recurrence_repository.dart';
 
@@ -51,7 +53,7 @@ class LocalRecurrenceRepository implements RecurrenceRepository {
 
   @override
   Future<void> replaceAll(List<RecurrenceSeries> series) async {
-    await (await SharedPreferences.getInstance()).setString(
+    await (await SharedPreferences.getInstance()).saveDiaryString(
       storageKey,
       jsonEncode(series.map((item) => item.toJson()).toList()),
     );

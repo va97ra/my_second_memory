@@ -1,131 +1,110 @@
 import 'package:flutter/material.dart';
 
-import '../themes/notebook/notebook_background.dart';
+import '../themes/app_section.dart';
 
-/// Ширина, которую шапка занимает под кнопку с каждой стороны заголовка.
+/// Отступ содержимого шапки от края страницы.
+const double notebookHeaderInset = 12;
+
+/// Зазор между кнопками шапки.
+const double notebookHeaderGap = 5;
+
+/// Наименьшая высота шапки: ниже неё кнопкам тесно.
+const double notebookHeaderHeight = 64;
+
+/// Шапка страницы: слева крупно, что это за страница, справа кнопки.
 ///
-/// Это слот AppBar внутренних страниц. Пока их было два разных, кнопка «назад»
-/// на разных экранах выходила разного размера.
-const double notebookHeaderSlot = 48;
-
-/// Зазор между шапкой и панелью над ней.
-///
-/// Шапка — продолжение верхней панели, а не плашка посреди страницы: она
-/// держится к панели вплотную.
-const double notebookHeaderTopSpacing = 2;
-
-/// Высота шапки. Одна на всех страницах: всё, что страница хочет сообщить,
-/// пишется мелко в несколько строк, а карточка не растёт.
-const double notebookHeaderHeight = 56;
-
-/// Сколько в карточке занимает одна кнопка. Сама кнопка обычного размера,
-/// слот только сокращает пустоту вокруг неё.
-const double notebookHeaderButtonSlot = 38;
-
-/// Шапка страницы: кнопки по краям карточки, сведения посередине.
-///
-/// Посередине карточки сведения стоят при любом числе кнопок: за более короткий
-/// край отвечают пустые слоты.
+/// Лежит прямо на коже, без карточки: здесь ярче всего свет раздела.
 class NotebookPageHeader extends StatelessWidget {
   const NotebookPageHeader({
     required this.child,
-    this.leading = const [],
-    this.trailing = const [],
-    this.cardKey,
+    this.back,
+    this.buttons = const [],
+    this.rowKey,
     super.key,
   });
 
+  /// Обычно [NotebookHeaderTitle].
   final Widget child;
-  final List<Widget> leading;
-  final List<Widget> trailing;
-  final Key? cardKey;
+
+  /// Клавиша «назад», если страница вложенная.
+  final Widget? back;
+
+  /// Кнопки справа, последняя стоит у самого края.
+  final List<Widget> buttons;
+  final Key? rowKey;
 
   @override
-  Widget build(BuildContext context) {
-    final difference = leading.length - trailing.length;
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          10,
-          notebookHeaderTopSpacing,
-          10,
-          6,
-        ),
-        child: NotebookCardSurface(
-          key: cardKey,
-          depth: NotebookSurfaceDepth.card,
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: SizedBox(
-            height: notebookHeaderHeight,
-            child: Row(
-              children: [
-                for (final button in leading) _slot(button),
-                for (var i = 0; i < -difference; i++) _slot(null),
-                Expanded(child: child),
-                for (var i = 0; i < difference; i++) _slot(null),
-                for (final button in trailing) _slot(button),
-              ],
-            ),
+  Widget build(BuildContext context) => ConstrainedBox(
+        key: rowKey,
+        constraints: const BoxConstraints(minHeight: notebookHeaderHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            children: [
+              if (back case final back?) ...[back, const SizedBox(width: 10)],
+              Expanded(child: child),
+              for (final button in buttons)
+                Padding(
+                  padding: const EdgeInsets.only(left: notebookHeaderGap),
+                  child: button,
+                ),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _slot(Widget? button) => SizedBox(
-        width: notebookHeaderButtonSlot,
-        // Отпускает кнопку: растянутая на слот, она стала бы шире обычной.
-        child: button == null ? null : Center(child: button),
       );
 }
 
-/// Сведения шапки: заголовок и под ним мелкие подробности в любое число строк.
-///
-/// Если строк больше, чем вмещает карточка, или шрифт в системе крупный, всё
-/// вместе ужимается, а шапка остаётся своего размера.
+/// Название страницы и живая строка под ним: что сейчас важно на этой
+/// странице. Строка написана цветом раздела.
 class NotebookHeaderTitle extends StatelessWidget {
-  const NotebookHeaderTitle({required this.title, this.details, super.key});
+  const NotebookHeaderTitle({required this.title, this.live, super.key});
 
   final Widget title;
-  final Widget? details;
+  final Widget? live;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, box) => Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SizedBox(
-            width: box.maxWidth,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DefaultTextStyle.merge(
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.w900,
-                    height: 1.1,
-                  ),
-                  child: title,
+    return MediaQuery.withClampedTextScaling(
+      // Крупный системный шрифт уважается, пока название не выталкивает кнопки.
+      maxScaleFactor: 1.35,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Длинное название ужимается, а не обрывается многоточием.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: DefaultTextStyle.merge(
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  height: 1.15,
                 ),
-                if (details case final details?) ...[
-                  const SizedBox(height: 2),
-                  DefaultTextStyle.merge(
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                      height: 1.1,
-                    ),
-                    child: details,
-                  ),
-                ],
-              ],
+                maxLines: 1,
+                child: title,
+              ),
             ),
-          ),
+            if (live case final live?) ...[
+              const SizedBox(height: 2),
+              DefaultTextStyle.merge(
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: SectionScope.of(context).ink(context),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                ),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                child: live,
+              ),
+            ],
+          ],
         ),
       ),
     );

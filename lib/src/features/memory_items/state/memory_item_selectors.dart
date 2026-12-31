@@ -29,7 +29,7 @@ class MemoryItemsIndex {
         archived.add(item);
         continue;
       }
-      if (item.remindAt != null && !item.isDone) {
+      if (item.hasActiveReminder) {
         activeReminderDays.add(dateKey(item.remindAt!));
       }
       if (item.isUndated) {
@@ -95,10 +95,6 @@ final memoryItemsForDayProvider =
   );
   return [...persisted, ...projected];
 });
-
-Map<int, List<MemoryItem>> indexMemoryItemsByDate(List<MemoryItem> items) {
-  return MemoryItemsIndex.build(items).byDate;
-}
 
 /// Everything the archive shows. A recurring occurrence is archived by writing
 /// an override, not by keeping a row, so the markers have to be read too or

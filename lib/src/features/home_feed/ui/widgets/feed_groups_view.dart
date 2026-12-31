@@ -19,6 +19,8 @@ class FeedGroupsView extends StatelessWidget {
     required this.layout,
     required this.columns,
     required this.carry,
+    this.head,
+    this.foot,
   });
 
   /// Отсюда прокрутка отсчитывается в обе стороны.
@@ -32,6 +34,8 @@ class FeedGroupsView extends StatelessWidget {
   final FeedLayout layout;
   final int columns;
   final StickerCarry carry;
+  final Widget? head;
+  final Widget? foot;
 
   bool get _labelled => allDates || filter.recurringFrequency != null;
 
@@ -88,7 +92,7 @@ class FeedGroupsView extends StatelessWidget {
               ],
             ),
           ),
-        const SliverToBoxAdapter(key: _todayKey, child: SizedBox.shrink()),
+        SliverToBoxAdapter(key: _todayKey, child: head),
         // Пустой день молчит, а пустой список всех дат — нет: иначе не понять,
         // ничего не нашлось или список ещё не появился.
         if (allDates && layout.itemIds.isEmpty)
@@ -122,6 +126,7 @@ class FeedGroupsView extends StatelessWidget {
             stamp: _labelled ? StickerStamp.dayAndTime : StickerStamp.time,
           ),
         ],
+        SliverToBoxAdapter(child: foot),
         const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
       ],
     );

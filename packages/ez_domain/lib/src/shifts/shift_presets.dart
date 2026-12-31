@@ -17,8 +17,7 @@ class ShiftPreset {
   final int workDays;
   final int restDays;
 
-  String label(String languageCode) =>
-      languageCode == 'ru' ? ruLabel : enLabel;
+  String label(String languageCode) => languageCode == 'ru' ? ruLabel : enLabel;
 }
 
 /// Рисунки графиков, которые предлагаются вместо ручного ввода.
@@ -69,8 +68,6 @@ bool supportsNextDayAlarmFor(int workDays, int restDays) =>
 /// их сохранилось от прошлых версий.
 int get shiftAlarmSlots => 2;
 
-/// На сколько дней вперёд график расставляет будильники.
-///
-/// Дальше загадывать нечего: система держит ограниченное число ожидающих
-/// уведомлений, а расписание всё равно пересобирается при каждом запуске.
-const shiftAlarmHorizonDays = 45;
+/// План охватывает следующий год, даже если дневник долго не открывают.
+/// В системе стоят только ближайшие события, остальные хранит приложение.
+const shiftAlarmHorizonDays = 366;

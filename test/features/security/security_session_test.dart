@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:ez_data/ez_data.dart';
 import 'package:ezhednevnik_v2/src/features/security/state/security_provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/provider_test_support.dart';
 
@@ -23,8 +26,30 @@ class _SessionSecurityService extends SecurityService {
   }
 }
 
+class _DelayedSensor extends _SessionSecurityService {
+  final result = Completer<AppCipher?>();
+  @override
+  Future<AppCipher?> unlockWithBiometrics() => result.future;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  test('a late biometric result cannot reopen a locked diary', () async {
+    final service = _DelayedSensor();
+    final controller = testContainer(overrides: [
+      securityServiceProvider.overrideWithValue(service),
+    ]).read(securitySessionProvider.notifier);
+    await controller.load();
+    final attempt = controller.unlockWithBiometrics();
+    controller.lock();
+    final cipher = AppCipher.fromKeyBytes(List.filled(32, 2));
+    service.result.complete(cipher);
+    expect(await attempt, isFalse);
+    expect(cipher.isDestroyed, isTrue);
+    expect(controller.state.canReadData, isFalse);
+  });
 
   test('lock clears only the in-memory unlock session', () async {
     final controller = testContainer(overrides: [

@@ -2,9 +2,40 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ezhednevnik_v2/src/app/theme/app_theme_controller.dart';
+import 'package:ezhednevnik_v2/src/app/theme/app_theme_colors_controller.dart';
+import 'package:ezhednevnik_v2/src/app/theme/app_content_font_controller.dart';
 import '../support/provider_test_support.dart';
 
 void main() {
+  for (final (label, read) in <(String, Object Function(SharedPreferences))>[
+    ('theme', AppThemeController.readInitialStyle),
+    ('font', AppContentFontController.readInitialStyle),
+    ('colors', (p) => AppThemeColorsController.read(p).length),
+  ]) {
+    test('malformed $label preference cannot block the first frame', () async {
+      SharedPreferences.setMockInitialValues({});
+      final expected = read(await SharedPreferences.getInstance());
+      SharedPreferences.setMockInitialValues({
+        AppContentFontController.storageKey: 4,
+        AppThemeController.storageKey: true,
+        AppThemeController.legacyLightKey: 'unreadable',
+        AppThemeColorsController.storageKey: 1,
+      });
+      final preferences = await SharedPreferences.getInstance();
+      expect(read(preferences), expected);
+      expect(preferences.getKeys(), hasLength(4));
+    });
+  }
+  test('a valid previous dark setting survives a broken new one', () async {
+    SharedPreferences.setMockInitialValues({
+      AppThemeController.storageKey: 3,
+      AppThemeController.legacyLightKey: false
+    });
+    expect(
+        AppThemeController.readInitialStyle(
+            await SharedPreferences.getInstance()),
+        AppThemeStyle.notebookDark);
+  });
   test('removed screen themes fall back to the dark theme', () async {
     SharedPreferences.setMockInitialValues(
         {AppThemeController.storageKey: 'cyberpunk'});

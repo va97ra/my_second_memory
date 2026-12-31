@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:ez_data/ez_data.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Куда лёг файл, который человек сохраняет себе.
 enum SavedTo {
@@ -10,6 +11,9 @@ enum SavedTo {
 
   /// Туда, куда указал человек: «Загрузок» здесь нет.
   chosenPlace,
+
+  /// Браузер получил файл, но не сообщает, завершилась ли загрузка.
+  browser,
 
   /// Человек передумал и закрыл окно выбора.
   nowhere,
@@ -43,8 +47,10 @@ Future<SavedTo> saveUserFile({
       : XFile.fromData(
           bytes!,
           mimeType: type.mimeTypes?.firstOrNull,
-          name: location.path.split(RegExp(r'[\/]')).last,
+          // На Web путь пуст. Браузер берёт название только из XFile,
+          // на компьютере место и выбранное имя определяет saveTo.
+          name: fileName,
         );
   await file.saveTo(location.path);
-  return SavedTo.chosenPlace;
+  return kIsWeb ? SavedTo.browser : SavedTo.chosenPlace;
 }

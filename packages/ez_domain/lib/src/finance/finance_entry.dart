@@ -13,6 +13,7 @@ class FinanceEntry {
     required this.createdAt,
     required this.updatedAt,
     String description = '',
+    this.budgetId,
   })  : id = id.trim(),
         amount = normalizedMoneyAmount(amount),
         currencyCode = currencyCode.trim().toUpperCase(),
@@ -41,6 +42,12 @@ class FinanceEntry {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Лимит, в счёт которого идёт операция; `null` — ни в какой.
+  ///
+  /// Лимита с таким идентификатором может уже не быть: удаление лимита
+  /// операций не переписывает, и ссылка просто никуда не ведёт.
+  final String? budgetId;
+
   FinanceEntry copyWith({
     FinanceEntryKind? kind,
     String? amount,
@@ -61,6 +68,7 @@ class FinanceEntry {
       occurredOn: occurredOn ?? this.occurredOn,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      budgetId: budgetId,
     );
   }
 
@@ -74,6 +82,9 @@ class FinanceEntry {
         'occurredOn': occurredOn.toIso8601String(),
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
+        // Без лимита ключа нет: операции прошлых версий пишутся точно так же,
+        // как раньше, и синхронизация не считает их изменёнными.
+        if (budgetId != null) 'budgetId': budgetId,
       };
 
   factory FinanceEntry.fromJson(Map<String, Object?> json) {
@@ -87,6 +98,7 @@ class FinanceEntry {
       occurredOn: DateTime.parse(json['occurredOn'] as String),
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
+      budgetId: json['budgetId'] as String?,
     );
   }
 }

@@ -1,25 +1,28 @@
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/calendar_view.dart';
 import 'calendar_screen.dart';
 
-/// Листание календаря: стрелками и смахиванием, вбок и вверх-вниз, и кнопкой
-/// «сегодня» на странице месяца.
+/// Листание календаря. Соседний месяц — следующий лист: его переворачивают
+/// стрелкой и пальцем. Год дальше, и к нему страница уезжает вверх или вниз.
 ///
-/// Пока страница уезжает, [outgoingMonth] держит ту, что уходит; между
-/// листаниями он `null`.
+/// Пока страница уезжает к другому году, [outgoingMonth] держит ту, что
+/// уходит; между переходами он `null`.
 mixin CalendarPageTurning on ConsumerState<CalendarScreen>, TickerProvider {
-  late final AnimationController pageTurn = AnimationController(
+  /// Лист месяца.
+  final GlobalKey<PageTurnFrameState> sheet = GlobalKey();
+
+  late final AnimationController yearSlide = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 320),
+    duration: const Duration(milliseconds: 240),
   );
 
   DateTime? outgoingMonth;
-  Axis turnAxis = Axis.horizontal;
 
-  /// `1` — следующая страница, `-1` — предыдущая.
-  int turnDirection = 1;
+  /// `1` — следующий год, `-1` — предыдущий.
+  int slideDirection = 1;
 
   CalendarView get view;
   set view(CalendarView value);
@@ -27,50 +30,51 @@ mixin CalendarPageTurning on ConsumerState<CalendarScreen>, TickerProvider {
   /// Идёт переход масштаба: листание его не перебивает.
   bool get isZooming;
 
-  bool get isTurningPage => pageTurn.isAnimating;
+  bool get isTurningPage =>
+      yearSlide.isAnimating || (sheet.currentState?.isTurning ?? false);
 
-  void disposePageTurn() => pageTurn.dispose();
+  void disposePageTurn() => yearSlide.dispose();
+
+  /// Меняет страницу под листом.
+  void step(int offset) => setState(() => view = view.step(offset));
 
   void changeMonth(int offset) => _turnTo(
-        view.step(offset),
-        axis: Axis.horizontal,
-        direction: offset.sign,
-      );
-
-  void changeYear(int offset) => _turnTo(
-        view.stepYear(offset),
-        axis: Axis.vertical,
-        direction: offset.sign,
+        forward: offset > 0,
+        switchContent: () => step(offset),
       );
 
   void goToToday() {
     final target = view.zoomInto(DateTime.now());
+    if (target == view) return;
     _turnTo(
-      target,
-      axis: Axis.horizontal,
-      direction: target.month.isAfter(view.month) ? 1 : -1,
+      forward: target.month.isAfter(view.month),
+      switchContent: () => setState(() => view = target),
     );
   }
 
-  void _turnTo(
-    CalendarView target, {
-    required Axis axis,
-    required int direction,
-  }) {
-    if (pageTurn.isAnimating || isZooming || target == view) return;
+  void _turnTo({required bool forward, required VoidCallback switchContent}) {
+    if (isTurningPage || isZooming) return;
+    sheet.currentState?.turn(
+      direction:
+          forward ? PageTurnDirection.forward : PageTurnDirection.backward,
+      switchContent: switchContent,
+    );
+  }
+
+  void changeYear(int offset) {
+    final target = view.stepYear(offset);
+    if (isTurningPage || isZooming || target == view) return;
 
     final outgoing = view.month;
     setState(() {
       outgoingMonth = outgoing;
       view = target;
-      turnAxis = axis;
-      turnDirection = direction;
+      slideDirection = offset.sign;
     });
-
-    pageTurn.forward(from: 0).whenComplete(() {
+    yearSlide.forward(from: 0).whenComplete(() {
       if (!mounted || outgoingMonth != outgoing) return;
       setState(() => outgoingMonth = null);
-      pageTurn.value = 0;
+      yearSlide.value = 0;
     });
   }
 }

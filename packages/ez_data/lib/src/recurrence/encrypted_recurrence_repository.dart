@@ -3,6 +3,9 @@ import '../security/secure_entity_backend.dart';
 import '../security/secure_entity_codec.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'recurrence_repository.dart';
+import 'local_recurrence_repository.dart';
+import '../security/encrypted_entity_list_store.dart';
+import '../storage/entity_list_format.dart';
 
 class EncryptedRecurrenceRepository implements RecurrenceRepository {
   const EncryptedRecurrenceRepository({
@@ -20,37 +23,26 @@ class EncryptedRecurrenceRepository implements RecurrenceRepository {
 
   SecureEntityCodec get _codec => SecureEntityCodec(store.cipher);
 
+  static final _format = EntityListFormat<RecurrenceSeries>(
+    plainKey: LocalRecurrenceRepository.storageKey,
+    encryptedKey: storageKey,
+    entityKind: entityKind,
+    idOf: (value) => value.id,
+    toJson: (value) => value.toJson(),
+    fromJson: RecurrenceSeries.fromJson,
+  );
+
+  EncryptedEntityListStore<RecurrenceSeries> get _list =>
+      EncryptedEntityListStore(
+        format: _format,
+        store: store,
+        loadPlain: plainRepository.loadAll,
+        savePlain: plainRepository.replaceAll,
+        backend: backend,
+      );
+
   @override
-  Future<List<RecurrenceSeries>> loadAll() async {
-    final secureBackend = backend;
-    if (secureBackend != null) {
-      var rows = await secureBackend.loadSecureEntities(entityKind);
-      if (rows.isEmpty) {
-        final plain = await plainRepository.loadAll();
-        if (plain.isNotEmpty) {
-          await replaceAll(plain);
-          await plainRepository.replaceAll(const []);
-          rows = await secureBackend.loadSecureEntities(entityKind);
-        }
-      }
-      final result = <RecurrenceSeries>[];
-      for (final row in rows) {
-        result.add(RecurrenceSeries.fromJson(await _codec.decode(row)));
-      }
-      return result;
-    }
-    if (await store.contains(storageKey)) {
-      return (await store.readList(storageKey)).map((entry) {
-        return RecurrenceSeries.fromJson(
-          Map<String, Object?>.from(entry as Map),
-        );
-      }).toList();
-    }
-    final plain = await plainRepository.loadAll();
-    await replaceAll(plain);
-    await plainRepository.replaceAll(const []);
-    return plain;
-  }
+  Future<List<RecurrenceSeries>> loadAll() => _list.loadAll();
 
   @override
   Future<void> upsert(RecurrenceSeries series) async {
@@ -103,20 +95,7 @@ class EncryptedRecurrenceRepository implements RecurrenceRepository {
   }
 
   @override
-  Future<void> replaceAll(List<RecurrenceSeries> series) async {
-    if (backend != null) {
-      final records = <SecureEntityRecord>[];
-      for (final item in series) {
-        records.add(await _codec.encode(item.id, item.toJson()));
-      }
-      await backend!.replaceSecureEntities(entityKind, records);
-      return;
-    }
-    await store.writeList(
-      storageKey,
-      series.map((item) => item.toJson()).toList(),
-    );
-  }
+  Future<void> replaceAll(List<RecurrenceSeries> items) => _list.saveAll(items);
 
   @override
   Future<void> close() async {}

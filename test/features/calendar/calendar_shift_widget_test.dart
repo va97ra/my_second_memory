@@ -1,3 +1,4 @@
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ezhednevnik_v2/src/app/app.dart';
@@ -26,7 +27,11 @@ void main() {
     final today = DateTime(now.year, now.month, now.day);
     final dayKey = '${today.year}-${today.month.toString().padLeft(2, '0')}-'
         '${today.day.toString().padLeft(2, '0')}';
-    final secondWorkDay = today.add(const Duration(days: 1));
+    // Второй рабочий день нужен в том же месяце: в последнее число это вчера.
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    final secondWorkDay = tomorrow.month == today.month
+        ? tomorrow
+        : DateTime(today.year, today.month, today.day - 1);
     final secondWorkDayKey =
         '${secondWorkDay.year}-${secondWorkDay.month.toString().padLeft(2, '0')}-'
         '${secondWorkDay.day.toString().padLeft(2, '0')}';
@@ -35,7 +40,7 @@ void main() {
         id: 'factory',
         organizationName: 'Завод',
         colorValue: 0xFF2563EB,
-        startDate: today,
+        startDate: secondWorkDay.isBefore(today) ? secondWorkDay : today,
         workDays: 5,
         restDays: 2,
         alarms: const [ShiftAlarm(timeMinutes: 420, isEnabled: true)],
@@ -73,20 +78,11 @@ void main() {
 
     final cell = find.byKey(ValueKey('calendar_day_$dayKey'));
     expect(cell, findsOneWidget);
-    final todayContainer = tester.widget<AnimatedContainer>(
-      find.descendant(of: cell, matching: find.byType(AnimatedContainer)).first,
-    );
-    final todayDecoration = todayContainer.decoration! as BoxDecoration;
-    // Сегодня отмечено рамкой цвета отметки, а не подмесом в бумагу.
-    final ring = (todayDecoration.border! as Border).top;
+    // Сегодня отмечено линзой, а не рамкой и не подмесом в бумагу.
     expect(
-        ring.color,
-        tester
-            .widget<DayNumber>(
-              find.descendant(of: cell, matching: find.byType(DayNumber)),
-            )
-            .todayColor);
-    expect(ring.width, greaterThan(2));
+      tester.widget<MagnifyingLens>(find.byType(MagnifyingLens)).spot?.over,
+      today,
+    );
     final plainContainer = tester.widget<AnimatedContainer>(
       find
           .descendant(
@@ -267,7 +263,7 @@ void main() {
     await tester.tap(cell);
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_back')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('production_day_summary')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Завод'), findsOneWidget);

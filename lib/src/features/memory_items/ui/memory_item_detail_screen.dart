@@ -60,6 +60,10 @@ class _MemoryItemDetailScreenState extends ConsumerState<MemoryItemDetailScreen>
   );
   final _imagePicker = ImagePicker();
   late final MemoryEditorController _controller;
+  // Плюс открывает день без рамки на шкале. Оставляем выбор времени
+  // в меню и после того, как автосохранение сменит адрес черновика.
+  late final bool _chooseSchedule =
+      widget.initialDate != null && widget.initialTimeMinutes == null;
 
   @override
   void initState() {
@@ -107,6 +111,7 @@ class _MemoryItemDetailScreenState extends ConsumerState<MemoryItemDetailScreen>
       items: ref.watch(memoryItemsLoadProvider),
       series: ref.watch(recurrenceLoadProvider),
       needsSeries: editorNeedsSeries(item, hasItemId: widget.itemId != null),
+      found: item != null,
     );
     if (loading != null) return loading;
 
@@ -142,9 +147,7 @@ class _MemoryItemDetailScreenState extends ConsumerState<MemoryItemDetailScreen>
               ? null
               : formatMinutesOfDay(_controller.form.timeMinutes!),
           reminderEnabled: _controller.form.remindAt != null,
-          // Дата и время выбираются рамкой на шкале дня, в меню их не
-          // повторяем.
-          showDateAndTime: false,
+          showDateAndTime: _chooseSchedule,
           onTypeChanged: (type) =>
               _controller.applyForm((form) => form.withType(type)),
         ),

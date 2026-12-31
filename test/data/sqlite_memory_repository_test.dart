@@ -46,6 +46,8 @@ void main() {
     await oldDatabase.customStatement(
       'ALTER TABLE memory_items DROP COLUMN voice_notes_json',
     );
+    await oldDatabase
+        .customStatement('ALTER TABLE finance_entries DROP COLUMN budget_id');
     await oldDatabase.customStatement('PRAGMA user_version = 12');
     await oldDatabase.close();
 
@@ -71,12 +73,14 @@ void main() {
     await oldDatabase.customStatement(
       'ALTER TABLE memory_items DROP COLUMN voice_notes_json',
     );
+    await oldDatabase
+        .customStatement('ALTER TABLE finance_entries DROP COLUMN budget_id');
     await oldDatabase.customStatement('PRAGMA user_version = 11');
     await oldDatabase.close();
 
     final database = AppDatabase(NativeDatabase(file));
     addTearDown(database.close);
-    expect(database.schemaVersion, 13);
+    expect(database.schemaVersion, 15);
     final repository = SqliteMemoryRepository(database: database);
     final date = DateTime(2026, 9, 2);
     await repository.replaceAll([

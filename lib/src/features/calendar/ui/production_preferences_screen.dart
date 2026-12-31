@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/ui/memory_card/sticker_paper.dart';
 import '../../../shared/ui/screen_chrome.dart';
-import '../../settings/settings.dart';
+import '../../../shared/ui/settings_rows.dart';
 import '../state/production_preferences.dart';
 
-/// Что показывать из производственного календаря: плитками, как настройки.
+/// Что показывать из производственного календаря: строками, как настройки.
 class ProductionPreferencesScreen extends ConsumerWidget {
   const ProductionPreferencesScreen({super.key});
 
@@ -18,33 +18,26 @@ class ProductionPreferencesScreen extends ConsumerWidget {
     final settings = ref.watch(productionPreferencesProvider);
     final controller = ref.read(productionPreferencesProvider.notifier);
 
-    SettingsTile tile(
+    SettingsRow row(
       String key,
       IconData icon,
-      Color color,
       String title,
       bool value,
       VoidCallback onTap,
     ) =>
-        SettingsTile(
+        SettingsRow(
           key: ValueKey(key),
           icon: icon,
-          color: color,
+          color: AppPalette.magenta,
           title: title,
-          lit: value,
           toggled: value,
-          trailing: SettingsToggle(value: value),
           onTap: onTap,
         );
 
     return Scaffold(
       appBar: AppPageAppBar(
         fallbackLocation: '/settings',
-        title: Text(
-          strings.productionCalendar,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(strings.productionCalendar),
         hint: strings.productionSettingsHint,
       ),
       body: WarmGradientBackground(
@@ -64,38 +57,34 @@ class ProductionPreferencesScreen extends ConsumerWidget {
                 children: [
                   SettingsSection(
                     children: [
-                      tile(
+                      row(
                         'production_highlight_setting',
                         Icons.format_color_fill_rounded,
-                        AppPalette.cyan,
                         strings.productionHighlight,
                         settings.highlight,
                         () => controller.update(highlight: !settings.highlight),
                       ),
-                      tile(
+                      row(
                         'production_weeks_setting',
                         Icons.tag_rounded,
-                        AppPalette.indigo,
                         strings.productionWeekNumbers,
                         settings.weekNumbers,
                         () => controller.update(
                           weekNumbers: !settings.weekNumbers,
                         ),
                       ),
-                      tile(
+                      row(
                         'production_progress_setting',
                         Icons.donut_large_rounded,
-                        AppPalette.turquoise,
                         strings.productionShowProgress,
                         settings.showProgress,
                         () => controller.update(
                           showProgress: !settings.showProgress,
                         ),
                       ),
-                      tile(
+                      row(
                         'production_today_setting',
                         Icons.today_rounded,
-                        AppPalette.amber,
                         strings.productionIncludeToday,
                         settings.includeToday,
                         () => controller.update(

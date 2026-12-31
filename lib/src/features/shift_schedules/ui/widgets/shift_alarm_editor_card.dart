@@ -2,9 +2,7 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
-import '../../../settings/settings.dart';
-import 'shift_alarm_action_row.dart';
-import 'shift_editor_row.dart';
+import '../../../../shared/ui/settings_rows.dart';
 
 /// Один будильник смены: включение, а у включённого ещё время и звук.
 class ShiftAlarmEditorCard extends StatelessWidget {
@@ -31,26 +29,28 @@ class ShiftAlarmEditorCard extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
       children: [
-        ShiftEditorRow(
+        SettingsRow(
           icon: Icons.alarm_rounded,
           color: Theme.of(context).colorScheme.primary,
           title: title,
-          subtitle: subtitle,
+          note: Text(subtitle),
           lit: alarm.isEnabled,
           toggled: alarm.isEnabled,
-          trailing: SettingsToggle(value: alarm.isEnabled),
           onTap: () => onToggle(!alarm.isEnabled),
         ),
         if (alarm.isEnabled) ...[
-          ShiftAlarmActionRow(
+          SettingsRow(
             icon: Icons.schedule_rounded,
+            color: Theme.of(context).colorScheme.primary,
             title: strings.time,
             value: formatMinutesOfDay(alarm.timeMinutes),
             onTap: onPickTime,
           ),
-          ShiftAlarmActionRow(
+          SettingsRow(
             icon: Icons.music_note_rounded,
+            color: Theme.of(context).colorScheme.primary,
             title: strings.chooseSound,
             value: alarm.soundName ?? strings.systemAlarmSound,
             onTap: onPickSound,

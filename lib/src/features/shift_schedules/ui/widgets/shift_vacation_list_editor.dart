@@ -1,8 +1,9 @@
 import 'package:ez_core/ez_core.dart';
+import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
-import 'shift_editor_row.dart';
+import '../../../../shared/ui/settings_rows.dart';
 import 'shift_vacation_editor_dialog.dart';
 import 'shift_vacation_period_tile.dart';
 
@@ -27,6 +28,7 @@ class ShiftVacationListEditor extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
       children: [
         for (final vacation in vacations)
           ShiftVacationPeriodTile(
@@ -34,12 +36,13 @@ class ShiftVacationListEditor extends StatelessWidget {
             locale: locale,
             onRemove: () => onRemove(vacation.id),
           ),
-        ShiftEditorRow(
+        SettingsRow(
           key: const ValueKey('add_shift_vacation'),
-          icon: Icons.add_rounded,
+          icon: AppIcons.add,
           color: Theme.of(context).colorScheme.primary,
           title: strings.addVacation,
-          subtitle: vacations.isEmpty ? strings.noVacations : null,
+          note: vacations.isEmpty ? Text(strings.noVacations) : null,
+          trailing: const SizedBox.shrink(),
           onTap: () => _add(context),
         ),
         if (vacations.isEmpty)

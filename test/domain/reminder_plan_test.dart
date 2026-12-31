@@ -131,11 +131,53 @@ void main() {
     expect(plan.cancel, isEmpty);
   });
 
+  test('повторный вход сохраняет отложенный звонок до правки или удаления', () {
+    final item = _item(remindAt: _now.subtract(const Duration(minutes: 1)));
+    final ringing = PendingReminder(
+      notificationId: stableNotificationId(item.id),
+      source: ReminderSource.memory,
+      fingerprint: reminderFingerprint(item),
+      triggered: true,
+    );
+    ReminderPlan plan(List<MemoryItem> items) =>
+        _plan(ReminderSource.memory, items, [ringing]);
+    expect(plan([item]).cancel, isEmpty);
+    expect(plan([item]).schedule, isEmpty);
+    expect(plan([]).cancel, [ringing.notificationId]);
+    expect(plan([item.copyWith(status: MemoryStatus.done)]).cancel,
+        [ringing.notificationId]);
+    expect(plan([item.copyWith(clearReminder: true)]).cancel,
+        [ringing.notificationId]);
+    final changed = _item();
+    expect(plan([changed]).schedule, [changed]);
+  });
+
   test('notification ids are stable, positive and record-specific', () {
     final first = stableNotificationId('record-1');
 
     expect(first, stableNotificationId('record-1'));
     expect(first, greaterThanOrEqualTo(0));
     expect(first, isNot(stableNotificationId('record-2')));
+  });
+  test(
+      'нет отпечатка в 1.2.1, при совпадении времени сохраняется только отложенный звонок',
+      () {
+    final at = _now.subtract(const Duration(minutes: 1));
+    final item = _item(remindAt: at);
+    ReminderPlan plan(bool triggered, DateTime old) =>
+        _plan(ReminderSource.memory, [
+          item
+        ], [
+          PendingReminder(
+            source: ReminderSource.memory,
+            notificationId: stableNotificationId(item.id),
+            triggered: triggered,
+            legacyAt: old.millisecondsSinceEpoch,
+            fingerprint: -1,
+          ),
+        ]);
+    expect(plan(true, at).cancel, isEmpty);
+    expect(plan(false, at).cancel, hasLength(1));
+    expect(plan(true, _now).cancel, hasLength(1));
   });
 }

@@ -1,13 +1,15 @@
 import 'package:ez_core/ez_core.dart';
+import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shopping/shopping.dart';
 import '../../state/finance_controller.dart';
 import '../../state/finance_preferences.dart';
 import '../../state/finance_receipt_capture.dart';
+import 'finance_card_key.dart';
 
+/// Трата по QR-коду кассового чека.
 class FinanceReceiptButton extends ConsumerStatefulWidget {
   const FinanceReceiptButton({super.key});
 
@@ -21,14 +23,16 @@ class _FinanceReceiptButtonState extends ConsumerState<FinanceReceiptButton> {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
+    return FinanceCardKey(
       key: const ValueKey('finance_scan_receipt'),
-      onPressed: _busy ? null : _scan,
+      onTap: _busy ? null : _scan,
       icon: _busy
           ? const SizedBox.square(
-              dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.qr_code_scanner_rounded),
-      label: Text(AppStrings.of(context).financeReceiptButton),
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(AppIcons.scan),
+      label: AppStrings.of(context).financeReceiptButton,
     );
   }
 
@@ -54,23 +58,7 @@ class _FinanceReceiptButtonState extends ConsumerState<FinanceReceiptButton> {
         return;
       }
 
-      // Чек, приложенный к закупке, уже в её расходе: второй не заводим.
-      final ShoppingList? holder;
-      try {
-        holder = await ref
-            .read(shoppingListsControllerProvider.notifier)
-            .holderOfReceipt(await financeReceiptEntryId(receipt));
-      } catch (_) {
-        if (mounted) _message(strings.financeReceiptSaveFailed);
-        return;
-      }
-      if (!mounted) return;
-      if (holder != null) {
-        _message(strings.financeReceiptInShopping);
-        return;
-      }
-
-      final ({FinanceEntry entry, bool added}) result;
+      final ({FinanceEntry? entry, bool added}) result;
       try {
         result =
             await ref.read(financeControllerProvider.notifier).importReceipt(
@@ -87,8 +75,12 @@ class _FinanceReceiptButtonState extends ConsumerState<FinanceReceiptButton> {
       }
 
       final entry = result.entry;
+      if (entry == null) {
+        _message(strings.financeReceiptInShopping);
+        return;
+      }
       ref.read(financeMonthProvider.notifier).show(entry.occurredOn);
-      final amount = formatMoneyWithMark(entry.amount, entry.currencyCode);
+      final amount = strings.money(entry.amount, entry.currencyCode);
       try {
         await ref
             .read(financeCurrencyProvider.notifier)

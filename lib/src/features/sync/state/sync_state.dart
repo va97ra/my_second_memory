@@ -16,7 +16,6 @@ class SyncState {
     required this.status,
     this.email,
     this.vaultExists = false,
-    this.lastSyncedAt,
     this.lastResult,
     this.error,
     this.recoveryCode,
@@ -28,7 +27,6 @@ class SyncState {
   final SyncStatus status;
   final String? email;
   final bool vaultExists;
-  final DateTime? lastSyncedAt;
   final SyncRunResult? lastResult;
   final String? error;
   final String? recoveryCode;
@@ -40,7 +38,6 @@ class SyncState {
     SyncStatus? status,
     String? email,
     bool? vaultExists,
-    DateTime? lastSyncedAt,
     SyncRunResult? lastResult,
     String? error,
     bool clearError = false,
@@ -53,7 +50,6 @@ class SyncState {
       status: status ?? this.status,
       email: email ?? this.email,
       vaultExists: vaultExists ?? this.vaultExists,
-      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       lastResult: lastResult ?? this.lastResult,
       error: clearError ? null : error ?? this.error,
       recoveryCode:

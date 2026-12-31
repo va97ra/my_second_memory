@@ -3,6 +3,7 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/ui/memory_card/memory_item_presentation.dart';
+import 'theme_color_swatches.dart';
 
 /// Что перекрашивают в карточке темы: цвет темы или график смен.
 sealed class ThemeColorTarget {
@@ -20,6 +21,9 @@ sealed class ThemeColorTarget {
   AppThemeColors apply(AppThemeColors colors, Color? color);
 
   String label({required bool isRu});
+
+  /// Готовые цвета под образцом; у большинства целей их нет.
+  List<Color> get swatches => const [];
 }
 
 final class ThemeRoleTarget extends ThemeColorTarget {
@@ -48,12 +52,21 @@ final class ThemeRoleTarget extends ThemeColorTarget {
   String label({required bool isRu}) => switch (type) {
         final type? => type.label(isRu ? 'ru' : 'en'),
         null => switch (role) {
+            AppColorRole.day => isRu ? 'Все дни' : 'All days',
+            AppColorRole.dayFrame => isRu ? 'Рамки дней' : 'Day frames',
             AppColorRole.weekend => isRu ? 'Выходные' : 'Days off',
             AppColorRole.shortenedDay =>
               isRu ? 'Сокращённый день' : 'Shortened day',
             AppColorRole.today => isRu ? 'Сегодня' : 'Today',
             _ => isRu ? 'Кнопки' : 'Buttons',
           },
+      };
+
+  @override
+  List<Color> get swatches => switch (role) {
+        AppColorRole.day => ThemeColorSwatches.papers,
+        AppColorRole.dayFrame => ThemeColorSwatches.frames,
+        _ => const [],
       };
 
   @override

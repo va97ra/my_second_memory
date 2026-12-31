@@ -2,6 +2,11 @@ import 'dart:typed_data';
 
 import 'package:ez_domain/ez_domain.dart';
 
+/// The server rejected the whole batch against its older entity whitelist.
+class UnsupportedSyncKind extends StateError {
+  UnsupportedSyncKind() : super('Unsupported sync entity kind');
+}
+
 abstract interface class SyncRemoteStore {
   String? get currentUserId;
   String? get currentUserEmail;

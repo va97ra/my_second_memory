@@ -1,20 +1,20 @@
-import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../navigation/page_turn_navigation.dart';
+import '../../../../navigation/page_navigation.dart';
+import '../../../../shared/ui/edge_scroll.dart';
 import '../../state/memory_item_commands.dart';
 import '../../state/memory_item_selectors.dart';
 import 'memory_sticker_face.dart';
 import 'memory_sticker_menu.dart';
 import 'memory_sticker_strip.dart';
+import 'sealed_sticker_face.dart';
 import 'sticker_carry.dart';
-import 'sticker_edge_scroll.dart';
 
 export 'memory_sticker_strip.dart' show StickerStamp;
 
-/// Запись в виде квадратной карточки: в ленте и в записках одна и та же.
+/// Запись в виде квадратной карточки: в ленте, дне, записках и архиве.
 ///
 /// Получает идентификатор и читает запись сама. Нажатие открывает редактор,
 /// квадратик в углу отмечает выполненной. Долгое нажатие приподнимает карточку:
@@ -45,7 +45,7 @@ class MemorySticker extends ConsumerStatefulWidget {
 
 class _MemoryStickerState extends ConsumerState<MemorySticker>
     with AutomaticKeepAliveClientMixin {
-  final _edgeScroll = StickerEdgeScroll();
+  final _edgeScroll = EdgeScroll();
   Offset _liftedAt = Offset.zero;
   bool _carrying = false;
 
@@ -70,14 +70,9 @@ class _MemoryStickerState extends ConsumerState<MemorySticker>
     super.dispose();
   }
 
-  Future<void> _open(MemoryItem item) async {
-    // Карточка успевает вернуться на место: переворот снимает страницу в картинку.
-    await Future<void>.delayed(PressPulse.duration);
-    if (!mounted) return;
-    await context.pageTurnPush(
-      '/memory/item/${Uri.encodeComponent(item.id)}${widget.openQuery}',
-    );
-  }
+  Future<void> _open(MemoryItem item) => context.openPage(
+        '/memory/item/${Uri.encodeComponent(item.id)}${widget.openQuery}',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -85,12 +80,11 @@ class _MemoryStickerState extends ConsumerState<MemorySticker>
     final item = ref.watch(memoryItemByIdProvider(widget.itemId));
     if (item == null) return const SizedBox.shrink();
 
-    final sticker = MemoryStickerFace(
+    final sticker = SealedStickerFace(
       key: ValueKey('memory_sticker_${item.id}'),
       item: item,
-      stamp: widget.stamp,
+      stamp: item.isUndated ? StickerStamp.created : widget.stamp,
       onOpen: () => _open(item),
-      onToggleDone: () => toggleMemoryDone(ref, item),
     );
     final carry = widget.carry;
     if (carry == null) {
@@ -107,7 +101,7 @@ class _MemoryStickerState extends ConsumerState<MemorySticker>
       },
       builder: (context, candidates, _) => AnimatedScale(
         scale: candidates.isEmpty ? 1 : 1.05,
-        duration: const Duration(milliseconds: 120),
+        duration: const Duration(milliseconds: 90),
         child: LayoutBuilder(
           builder: (context, constraints) => _carried(
             item,
@@ -136,15 +130,15 @@ class _MemoryStickerState extends ConsumerState<MemorySticker>
           valueListenable: carry.overRail,
           builder: (context, overRail, face) => AnimatedOpacity(
             opacity: overRail ? 0.3 : 1,
-            duration: const Duration(milliseconds: 120),
+            duration: const Duration(milliseconds: 90),
             child: face,
           ),
           child: Transform.scale(
             scale: 1.06,
             child: Material(
               type: MaterialType.transparency,
-              child:
-                  MemoryStickerFace(item: item, stamp: widget.stamp, lifted: true),
+              child: MemoryStickerFace(
+                  item: item, stamp: widget.stamp, lifted: true),
             ),
           ),
         ),

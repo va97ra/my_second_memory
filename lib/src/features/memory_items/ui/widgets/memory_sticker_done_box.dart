@@ -2,10 +2,8 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../shared/ui/memory_card/memory_item_presentation.dart';
-
-/// Квадратик в углу листка: зелёная галочка у записи в работе,
-/// серая у выполненной. Рисуется мелко, а нажимается с запасом вокруг.
+/// Квадратик в углу листка: пустой у записи в работе, с зелёной галочкой
+/// у выполненной. Рисуется мелко, а нажимается с запасом вокруг.
 class MemoryStickerDoneBox extends StatelessWidget {
   const MemoryStickerDoneBox({
     super.key,
@@ -15,16 +13,22 @@ class MemoryStickerDoneBox extends StatelessWidget {
 
   static const boxSize = 20.0;
   static const _touchSize = 44.0;
+
+  /// Галочка крупнее квадратика: её должно быть видно с одного взгляда.
+  static const _tickSize = 23.0;
   static const _edgeInset = 6.0;
-  static const _active = AppPalette.success;
 
   final bool isDone;
-  final VoidCallback onToggle;
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final color = isDone ? memoryDoneColor : _active;
+    // Галочка стоит на чистой бумаге: на сером листке зелёный тускнеет.
+    final paper = paperColorOf(context);
+    final edge = isDone
+        ? legibleOn(AppPalette.success, paper, ratio: 3.2)
+        : Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
@@ -33,6 +37,7 @@ class MemoryStickerDoneBox extends StatelessWidget {
       excludeSemantics: true,
       child: NotebookPressable(
         onTap: onToggle,
+        keyboard: true,
         borderRadius: BorderRadius.circular(8),
         child: SizedBox.square(
           dimension: _touchSize,
@@ -44,11 +49,21 @@ class MemoryStickerDoneBox extends StatelessWidget {
                 width: boxSize,
                 height: boxSize,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: isDone ? paper : null,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: color, width: 1.4),
+                  border: Border.all(color: edge, width: 1.4),
                 ),
-                child: Icon(Icons.check_rounded, size: 16, color: color),
+                child: isDone
+                    ? OverflowBox(
+                        maxWidth: _tickSize,
+                        maxHeight: _tickSize,
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: _tickSize,
+                          color: edge,
+                        ),
+                      )
+                    : null,
               ),
             ),
           ),

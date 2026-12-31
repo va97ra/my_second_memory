@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../navigation/page_navigation.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../state/accounts_controller.dart';
 import 'widgets/account_grid.dart';
@@ -22,14 +22,13 @@ class AccountsScreen extends ConsumerWidget {
           slivers: [
             MainSliverAppBar(
               title: strings.accounts,
-              backLocation: '/calendar',
               hint: strings.accountsPageHint,
-              trailing: IconButton(
+              last: IconButton(
                 key: const ValueKey('accounts_add'),
                 tooltip: strings.addAccount,
-                onPressed: () => context.pageTurnPush('/accounts/new'),
-                icon: const Icon(Icons.add_rounded, size: 22),
-                style: notebookIconButtonStyle(),
+                onPressed: () => context.openPage('/tools/accounts/new'),
+                icon: const Icon(AppIcons.add, size: 24),
+                style: sectionIconButtonStyle(context),
               ),
             ),
             AccountGrid(

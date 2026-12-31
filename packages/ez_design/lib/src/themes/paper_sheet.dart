@@ -4,35 +4,18 @@ import '../tokens/app_palette.dart';
 import 'notebook/notebook_assets.dart';
 import 'notebook/notebook_visuals.dart';
 
-/// Лист бумаги на странице.
-///
-/// Где по смыслу пишут и читают записанное — запись в ленте, записка, день
-/// календаря, редактор, — там лист, лежащий на коже. Лист своей темы: в
-/// светлой он светлый с тёмными чернилами, в тёмной — тёмный графит со
-/// светлыми (решение владельца 20 ноября 2026: белый лист на чёрной коже бил
-/// по глазам в темноте). Правило записано в `docs/layout.md`.
-class PaperSheet extends StatelessWidget {
-  const PaperSheet({required this.child, super.key});
-
-  final Widget child;
-
-  /// Была ли страница под листом блокнотной.
-  ///
-  /// Форма листа от страницы зависит — в блокноте он вырван из тетради, в
-  /// остальных темах ровный.
-  static bool pageIsNotebook(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<_PaperPage>()?.notebook ??
-        NotebookVisuals.maybeOf(context) != null;
+/// Одна тень у листков и шкалы переноса.
+Color paperShadowColor(BuildContext context) {
+  if (NotebookVisuals.maybeOf(context) != null) {
+    return AppPalette.black.withValues(alpha: 0.6);
   }
-
-  @override
-  Widget build(BuildContext context) {
-    return _PaperPage(
-      notebook: Theme.of(context).extension<NotebookVisuals>() != null,
-      child: child,
-    );
-  }
+  return Theme.of(context).brightness == Brightness.dark
+      ? Colors.black.withValues(alpha: 0.68)
+      : AppPalette.black.withValues(alpha: 0.3);
 }
+
+/// Угол листа. Бумагу режут ножом: скруглённый угол превращает её в плашку.
+const paperRadius = BorderRadius.all(Radius.circular(2.5));
 
 /// Цвет листа в этой теме.
 Color paperColorOf(BuildContext context) =>
@@ -40,33 +23,32 @@ Color paperColorOf(BuildContext context) =>
 
 /// Лист с зерном: цвет своей темы и рисунок бумаги поверх.
 ///
-/// Рисунок светлый, поэтому на тёмном листе он еле заметен: иначе зерно
-/// высветлило бы лист обратно до серого.
+/// Своего цвета у зерна нет, только свет и тень волокон, поэтому оно одно на
+/// светлую и тёмную бумагу и на цветную полосу карточки ([color]). [tint]
+/// подкрашивает сам лист, а зерно ложится сверху и остаётся видно. Плитка
+/// везде одного размера: растянутая на лист, она шла бы крупными пятнами.
 BoxDecoration paperDecoration(
   BuildContext context, {
+  Color? color,
+  Color? tint,
   BorderRadius? radius,
-  String asset = NotebookAssets.paper,
   List<BoxShadow>? boxShadow,
 }) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
+  final sheet = color ?? paperColorOf(context);
   return BoxDecoration(
-    color: paperColorOf(context),
+    color: tint == null ? sheet : Color.alphaBlend(tint, sheet),
     image: DecorationImage(
-      image: AssetImage(asset),
-      fit: BoxFit.cover,
-      opacity: dark ? 0.06 : 0.5,
+      image: const AssetImage(NotebookAssets.paper),
+      repeat: ImageRepeat.repeat,
+      alignment: Alignment.topLeft,
+      scale: NotebookAssets.grain,
+      opacity: paperGrainOf(context),
     ),
     borderRadius: radius,
     boxShadow: boxShadow,
   );
 }
 
-class _PaperPage extends InheritedWidget {
-  const _PaperPage({required this.notebook, required super.child});
-
-  final bool notebook;
-
-  @override
-  bool updateShouldNotify(_PaperPage oldWidget) =>
-      oldWidget.notebook != notebook;
-}
+/// Насколько видно зерно. На тёмном светлые волокна заметнее, и их меньше.
+double paperGrainOf(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? 0.13 : 0.15;

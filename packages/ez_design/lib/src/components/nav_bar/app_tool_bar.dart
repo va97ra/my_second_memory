@@ -23,21 +23,20 @@ class AppToolBar extends StatelessWidget {
   ///
   /// Полоса экранной темы отступает от краёв и от системной строки сама,
   /// поэтому её поля входят в высоту слота.
-  static double heightOf(BuildContext context) => NavBarMetrics.toolHeight;
+  static double heightOf(BuildContext context) => NavBarMetrics.height;
 
   @override
   Widget build(BuildContext context) {
     return AppNavigationPanel(
       edge: NavigationPanelEdge.top,
       child: SizedBox(
-          height: NavBarMetrics.toolHeight,
-          child: AppNavigationItems(
-            items: items,
-            selectedIndex: selectedIndex,
-            onSelected: onSelected,
-            keyPrefix: 'top',
-            compact: true,
-          ),
+        height: NavBarMetrics.height,
+        child: AppNavigationItems(
+          items: items,
+          selectedIndex: selectedIndex,
+          onSelected: onSelected,
+          keyPrefix: 'top',
+        ),
       ),
     );
   }

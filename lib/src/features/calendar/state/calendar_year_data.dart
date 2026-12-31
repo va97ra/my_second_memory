@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../memory_items/memory_items.dart';
 import '../../recurrence/recurrence.dart';
+import '../../shopping/shopping.dart';
 import '../../shift_schedules/shift_schedules.dart';
 import 'calendar_month_data.dart';
 import 'calendar_preferences_controller.dart';
@@ -28,6 +29,7 @@ final calendarYearDataProvider =
     memoryItemsIndexProvider.select((index) => index.activeReminderDays),
   );
   final schedules = ref.watch(shiftSchedulesControllerProvider);
+  final shoppingDays = ref.watch(shoppingDaysProvider).dates;
   final holidayService = ref.watch(holidayCalendarServiceProvider);
   final showHolidays = ref.watch(appHolidaysProvider);
 
@@ -37,6 +39,7 @@ final calendarYearDataProvider =
         month: DateTime(year, month),
         items: byMonth[month - 1],
         persistedAlarmDays: alarmDays,
+        shoppingDays: shoppingDays,
         shiftSchedules: schedules,
         holidayService: holidayService,
         showHolidays: showHolidays,

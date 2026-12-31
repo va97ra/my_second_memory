@@ -51,6 +51,16 @@ void main() {
     );
   }
 
+  testWidgets('на планшете карточка стоит колонкой, а не во всю ширину',
+      (tester) async {
+    await open(tester, schedules: [schedule], width: 1280);
+    for (final key in ['theme_color_weekend', 'theme_enable']) {
+      final box = tester.getRect(find.byKey(ValueKey(key)));
+      expect(box.left, greaterThanOrEqualTo((1280 - PageColumn.maxWidth) / 2));
+      expect(box.right, lessThanOrEqualTo((1280 + PageColumn.maxWidth) / 2));
+    }
+  });
+
   testWidgets('the tile opens the card instead of switching the theme',
       (tester) async {
     final c = await open(tester, schedules: const []);
@@ -97,9 +107,29 @@ void main() {
     expect(colors(AppThemeStyle.notebookDark).chosen, isEmpty);
   });
 
+  testWidgets('дни и рамки красятся готовыми цветами в одно нажатие',
+      (tester) async {
+    final c = await open(tester, schedules: const []);
+    AppThemeColors dark() =>
+        c.read(appThemeColorsControllerProvider)[AppThemeStyle.notebookDark]!;
+    final swatch = find.byKey(const ValueKey('theme_swatch_0'));
+    // Выходные подбирают полосами: готовых цветов у них нет.
+    expect(swatch, findsNothing);
+
+    for (final role in [AppColorRole.day, AppColorRole.dayFrame]) {
+      await tester.tap(find.byKey(ValueKey('theme_color_${role.name}')));
+      await tester.pumpAndSettle();
+      await tester.tap(swatch);
+      await tester.pumpAndSettle();
+      expect(dark()[role], AppPalette.paperDay);
+    }
+  });
+
   for (final width in [320.0, 360.0, 600.0, 840.0]) {
     testWidgets('the card fits at width $width', (tester) async {
       await open(tester, schedules: [schedule], width: width);
+      await tester.tap(find.byKey(const ValueKey('theme_color_day')));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }

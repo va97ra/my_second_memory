@@ -2,7 +2,7 @@ import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/features/finance/finance.dart';
 import 'package:ezhednevnik_v2/src/features/security/security.dart';
-import 'package:ezhednevnik_v2/src/features/security/state/protected_data_reload.dart';
+import 'package:ezhednevnik_v2/src/app/diary_reload.dart';
 import 'package:ezhednevnik_v2/src/features/tool_data/tool_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +13,7 @@ import '../../support/widget_test_harness.dart';
 void main() {
   useTestEnvironment();
 
-  testWidgets('reloadProtectedData reloads finance and tool data after PIN',
+  testWidgets('reloadDiary reloads finance and tool data after PIN',
       (tester) async {
     final storage = TestLocalStorageScope();
     final date = DateTime.utc(2026, 8, 30);
@@ -80,7 +80,6 @@ void main() {
     );
 
     final migration = SecurityDataMigrationService(storage);
-    final snapshot = await migration.snapshotEncryptedData(null);
     capturedRef.read(securitySessionProvider.notifier).state =
         SecuritySessionState(
       setupCompleted: true,
@@ -88,8 +87,9 @@ void main() {
       cipher: cipher,
     );
 
-    await migration.encryptPlainData(cipher: cipher, snapshot: snapshot);
-    reloadProtectedData(capturedRef);
+    await migration.encryptPlainData(cipher: cipher);
+    reloadDiary(ProviderScope.containerOf(capturedRef.context, listen: false),
+        reopen: true);
     await tester.pumpAndSettle();
 
     expect(

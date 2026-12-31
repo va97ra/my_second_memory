@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../settings/settings.dart';
+import '../../../../shared/ui/settings_rows.dart';
 import 'reminder_tile_frame.dart';
 
 /// Переключатель напоминания в листе времени.

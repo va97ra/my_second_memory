@@ -1,16 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../notebook_pressable.dart';
 import 'nav_bar_item.dart';
+import 'nav_bar_metrics.dart';
+import 'navigation_item_button.dart';
+import 'navigation_mark.dart';
 
-/// Один ряд навигационных кнопок для обеих панелей оболочки.
+/// Один ряд равных кнопок. Длинная подпись меняет раскладку всей панели,
+/// поэтому у соседних кнопок одинаковый кегль и общая базовая линия.
 class AppNavigationItems extends StatelessWidget {
   const AppNavigationItems({
     required this.items,
     required this.selectedIndex,
     required this.onSelected,
     required this.keyPrefix,
-    required this.compact,
+    this.marked = false,
     super.key,
   });
 
@@ -18,131 +23,67 @@ class AppNavigationItems extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
   final String keyPrefix;
-  final bool compact;
+
+  /// Светится ли черта над открытым разделом.
+  final bool marked;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var index = 0; index < items.length; index++)
-          Expanded(
-            child: _NavigationItemButton(
-              key: ValueKey('${keyPrefix}_${items[index].id}'),
-              item: items[index],
-              selected: index == selectedIndex,
-              compact: compact,
-              onTap: () => onSelected(index),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _NavigationItemButton extends StatelessWidget {
-  const _NavigationItemButton({
-    required this.item,
-    required this.selected,
-    required this.compact,
-    required this.onTap,
-    super.key,
-  });
-
-  final NavBarItem item;
-  final bool selected;
-  final bool compact;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final navigationTheme = theme.navigationBarTheme;
-    final states = <WidgetState>{
-      if (selected) WidgetState.selected,
-    };
-    final iconTheme = navigationTheme.iconTheme?.resolve(states) ??
-        const IconThemeData(size: 22);
-    final labelStyle = navigationTheme.labelTextStyle?.resolve(states) ??
-        theme.textTheme.labelSmall;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.label,
-      child: Tooltip(
-        message: item.label,
-        child: NotebookPressable(
-          onTap: onTap,
-          playClick: false,
-          borderRadius: BorderRadius.circular(14),
-          child: compact
-              ? _inlineItem(navigationTheme, iconTheme, labelStyle)
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      width: 56,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? navigationTheme.indicatorColor
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        item.icon,
-                        size: iconTheme.size,
-                        color: iconTheme.color,
-                      ),
-                    ),
-                    SizedBox(
-                      height: 20,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child:
-                              Text(item.label, maxLines: 1, style: labelStyle),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-
-  /// Кнопка верхней панели: значок и подпись одной строкой на плашке.
-  Widget _inlineItem(
-    NavigationBarThemeData navigationTheme,
-    IconThemeData iconTheme,
-    TextStyle? labelStyle,
-  ) {
-    return Center(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        height: 34,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: selected ? navigationTheme.indicatorColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(item.icon, size: 18, color: iconTheme.color),
-            const SizedBox(width: 6),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(item.label, maxLines: 1, style: labelStyle),
+    final label = theme.navigationBarTheme.labelTextStyle
+            ?.resolve(const {WidgetState.selected}) ??
+        theme.textTheme.labelSmall!;
+    final size = label.fontSize ?? 12;
+    final scaled = MediaQuery.textScalerOf(context).scale(size);
+    final target = math.min(scaled, 14.0);
+    final longest = _longestLabel(context, label.copyWith(fontSize: target));
+    return LayoutBuilder(builder: (context, box) {
+      final cell = box.maxWidth / items.length;
+      final inline = cell >= longest + 56;
+      final available = math.max(0.0, cell - NavBarMetrics.labelInset);
+      final fontSize =
+          longest > available ? target * available / longest : target;
+      final row = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < items.length; index++)
+            Expanded(
+              child: NavigationItemButton(
+                key: ValueKey('${keyPrefix}_${items[index].id}'),
+                item: items[index],
+                selected: index == selectedIndex,
+                inline: inline,
+                fontSize: fontSize,
+                onTap: () => onSelected(index),
               ),
             ),
-          ],
-        ),
-      ),
+        ],
+      );
+      if (!marked) return row;
+      return Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          row,
+          NavigationMark(items: items, selectedIndex: selectedIndex),
+        ],
+      );
+    });
+  }
+
+  double _longestLabel(BuildContext context, TextStyle style) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      maxLines: 1,
     );
+    var widest = 0.0;
+    for (final item in items) {
+      painter.text = TextSpan(text: item.label, style: style);
+      painter.layout();
+      widest = math.max(widest, painter.width);
+    }
+    painter.dispose();
+    return widest.ceilToDouble();
   }
 }

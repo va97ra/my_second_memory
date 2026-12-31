@@ -7,6 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   List<String> hintsOf(AppStrings s) => [
         s.feedPageHint,
+        s.searchPageHint,
+        s.financeSearchPageHint,
+        s.shoppingPageHint,
         s.calendarPageHint,
         s.dayPageHint,
         s.recordPageHint,

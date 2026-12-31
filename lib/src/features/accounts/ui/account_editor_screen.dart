@@ -3,11 +3,13 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../navigation/page_navigation.dart';
+import '../../../shared/ui/record_loading_view.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../state/account_form.dart';
 import '../state/accounts_controller.dart';
 import 'widgets/account_editor_fields.dart';
+import 'widgets/account_tint.dart';
 
 /// Окно создания и правки аккаунта, на весь экран.
 ///
@@ -31,6 +33,8 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
   final _note = TextEditingController();
   bool _showPassword = false;
   bool _initialized = false;
+  bool _saving = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -50,20 +54,12 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
     final isNew = id == null;
     final loadState = id == null ? null : ref.watch(accountsLoadProvider);
     final existing = id == null ? null : ref.watch(accountByIdProvider(id));
-    if (loadState != null && loadState.isLoading) {
-      return const Scaffold(
-        body: WarmGradientBackground(
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      );
-    }
-    if (loadState != null && loadState.hasError) {
-      return Scaffold(
-        body: WarmGradientBackground(
-          child: Center(child: Text(strings.loadFailed)),
-        ),
-      );
-    }
+    final loading = recordLoadingView(
+      context,
+      load: loadState,
+      found: existing != null,
+    );
+    if (loading != null) return loading;
     if (!_initialized) {
       _initialized = true;
       if (existing != null) {
@@ -83,12 +79,12 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
             MainPageHeader(
               title: isNew ? strings.addAccount : strings.editAccount,
               backLocation: '/tools/accounts',
-              trailing: [
+              actions: [
                 if (!isNew)
                   IconButton(
                     key: const ValueKey('account_delete'),
                     tooltip: strings.delete,
-                    onPressed: _delete,
+                    onPressed: _saving ? null : _delete,
                     icon: const Icon(Icons.delete_rounded, size: 22),
                     style: notebookIconButtonStyle(),
                   ),
@@ -98,9 +94,10 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                 child: WritingPaper(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+                  child: ClipRRect(
+                    borderRadius: paperRadius,
                     child: AccountEditorFields(
+                      accent: accountTintAccent(existing?.tintHue),
                       service: _service,
                       login: _login,
                       email: _email,
@@ -115,6 +112,13 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
                 ),
               ),
             ),
+            if (_failed)
+              Semantics(
+                liveRegion: true,
+                child: Text(strings.saveFailed,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
             SafeArea(
               top: false,
               minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -123,7 +127,7 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
                 height: 48,
                 child: FilledButton.icon(
                   key: const ValueKey('account_save'),
-                  onPressed: _save,
+                  onPressed: _saving ? null : _save,
                   icon: const Icon(Icons.save_rounded),
                   label: Text(strings.save),
                 ),
@@ -136,8 +140,13 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final id = widget.accountId;
     final existing = id == null ? null : ref.read(accountByIdProvider(id));
+    if (id != null && existing == null) {
+      setState(() => _failed = true);
+      return;
+    }
     final account = accountFromForm(
       existing: existing,
       serviceName: _service.text,
@@ -150,12 +159,28 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
     );
 
     final controller = ref.read(accountsControllerProvider.notifier);
-    if (existing == null) {
-      await controller.add(account);
-    } else {
-      await controller.update(account);
+    await _commit(() => existing == null
+        ? controller.add(account)
+        : controller.update(account));
+  }
+
+  Future<void> _commit(Future<void> Function() save) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await save();
+    } catch (_) {
+      if (mounted) _failed = true;
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    if (mounted) await context.pageTurnPop();
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      await context.closePage();
+    }
   }
 
   /// Пароль может не храниться больше нигде, а удаление разъезжается по всем
@@ -179,10 +204,10 @@ class _AccountEditorScreenState extends ConsumerState<AccountEditorScreen> {
           ),
         ) ??
         false;
-    if (!confirmed) return;
-    await ref
+    if (!confirmed || !mounted) return;
+    PressFeedbackScope.of(context)?.press(PressFeel.discard);
+    await _commit(() => ref
         .read(accountsControllerProvider.notifier)
-        .delete(widget.accountId!);
-    if (mounted) await context.pageTurnPop();
+        .delete(widget.accountId!));
   }
 }

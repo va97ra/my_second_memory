@@ -2,10 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../security/app_cipher.dart';
+import 'media_migration.dart';
 
 class MediaStorage {
   static const encryptedExtension = '.ezm';
@@ -51,7 +53,7 @@ class MediaStorage {
   /// 1.1.0. Условие уйдёт, когда обновятся все устройства.
   static String referenceFor(String path) {
     if (isExternal(path)) return path;
-    final name = p.basename(path);
+    final name = path.split(RegExp(r'[\\/]')).last;
     return name.endsWith(encryptedExtension)
         ? name.substring(0, name.length - encryptedExtension.length)
         : name;
@@ -187,63 +189,71 @@ class MediaStorage {
     }
   }
 
-  Future<Map<String, String>> stageEncryption(
-    Iterable<String> references,
-    AppCipher cipher,
-  ) async {
-    if (references.isEmpty) return const {};
+  Future<MediaMigration> stageEncryption(
+          Iterable<String> references, AppCipher cipher) =>
+      _stage(references, cipher, encrypt: true);
+
+  Future<MediaMigration> stageDecryption(
+          Iterable<String> references, AppCipher cipher) =>
+      _stage(references, cipher, encrypt: false);
+
+  Future<MediaMigration> _stage(Iterable<String> references, AppCipher cipher,
+      {required bool encrypt}) async {
+    final staged = MediaMigration();
+    final names = storedNames(references);
+    if (names.isEmpty) return staged;
     await initialize();
-    final mapping = <String, String>{};
-    for (final reference in references.toSet()) {
-      if (isExternal(reference)) continue;
-      final name = referenceFor(reference);
-      final source = File(resolve(name));
-      if (!await source.exists()) continue;
-      final destination = resolve(name, encrypted: true);
-      await File(destination).writeAsBytes(
-        await cipher.encryptBytes(await source.readAsBytes()),
-        flush: true,
-      );
-      mapping[source.path] = destination;
+    try {
+      for (final name in names) {
+        final source = File(resolve(name, encrypted: !encrypt));
+        final target = File(resolve(name, encrypted: encrypt));
+        if (!await source.exists()) {
+          if (encrypt && await target.exists()) {
+            // Завершённый перенос можно повторить только с тем же ключом.
+            await cipher.decryptBytes(await target.readAsBytes());
+          }
+          continue;
+        }
+        final input = await source.readAsBytes();
+        final plain = encrypt ? input : await cipher.decryptBytes(input);
+        if (!await target.exists()) {
+          final output = encrypt ? await cipher.encryptBytes(plain) : plain;
+          await target.create(exclusive: true);
+          staged.created.add(target.path);
+          await target.writeAsBytes(output, flush: true);
+        }
+        final written = await target.readAsBytes();
+        final verified = encrypt ? await cipher.decryptBytes(written) : written;
+        if (!listEquals(plain, verified)) {
+          throw StateError('Attachment migration conflict');
+        }
+        staged.targets[source.path] = target.path;
+      }
+      return staged;
+    } on Object {
+      await rollbackMigration(staged);
+      rethrow;
     }
-    return mapping;
   }
 
-  Future<Map<String, String>> stageDecryption(
-    Iterable<String> references,
-    AppCipher cipher,
-  ) async {
-    if (references.isEmpty) return const {};
-    await initialize();
-    final mapping = <String, String>{};
-    for (final reference in references.toSet()) {
-      if (isExternal(reference)) continue;
-      final name = referenceFor(reference);
-      final source = File(resolve(name, encrypted: true));
-      if (!await source.exists()) continue;
-      final destination = resolve(name);
-      await File(destination).writeAsBytes(
-        await cipher.decryptBytes(await source.readAsBytes()),
-        flush: true,
-      );
-      mapping[source.path] = destination;
-    }
-    return mapping;
-  }
-
-  Future<void> commitMigration(Map<String, String> mapping) async {
-    if (mapping.isEmpty) return;
-    for (final sourcePath in mapping.keys) {
-      final source = File(sourcePath);
+  Future<void> commitMigration(MediaMigration staged) async {
+    staged.committing = true;
+    for (final entry in staged.targets.entries) {
+      if (!await File(entry.value).exists()) {
+        throw StateError('Missing migration target');
+      }
+      final source = File(entry.key);
       if (await source.exists()) await source.delete();
     }
   }
 
-  Future<void> rollbackMigration(Map<String, String> mapping) async {
-    if (mapping.isEmpty) return;
-    for (final destinationPath in mapping.values) {
-      final destination = File(destinationPath);
-      if (await destination.exists()) await destination.delete();
+  Future<void> rollbackMigration(MediaMigration staged) async {
+    if (staged.committing) {
+      throw StateError('Media migration already committing');
+    }
+    for (final path in staged.created) {
+      final target = File(path);
+      if (await target.exists()) await target.delete();
     }
   }
 

@@ -14,8 +14,11 @@ class MemoryEditorSaveCoordinator {
   bool _hasPendingSave = false;
   int _revision = 0;
 
+  bool get hasPendingSave => _hasPendingSave;
+
   int beginSave() {
-    _hasPendingSave = false;
+    // Немедленная запись уже забрала правку, второй вызов таймера не нужен.
+    discardPending();
     return ++_revision;
   }
 
@@ -29,7 +32,7 @@ class MemoryEditorSaveCoordinator {
     required bool canSave,
     required Future<void> Function() save,
   }) {
-    _timer?.cancel();
+    discardPending();
     if (!canSave) return;
 
     _hasPendingSave = true;

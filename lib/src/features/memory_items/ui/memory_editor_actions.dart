@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
@@ -8,13 +9,15 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../navigation/leave_after_frame.dart' as navigation;
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../navigation/page_navigation.dart';
 import '../../recurrence/recurrence.dart';
 import '../state/memory_attachment_service.dart';
 import '../state/memory_editor_controller.dart';
 import '../state/memory_item_commands.dart';
 import '../state/memory_items_controller.dart';
 import 'memory_attachment_actions.dart';
+import 'memory_copy_strings.dart';
+import '../../../shared/ui/save_feedback.dart';
 import 'memory_editor_schedule_actions.dart';
 import 'widgets/delete_scope_sheet.dart';
 import 'widgets/edit_scope_sheet.dart';
@@ -72,7 +75,7 @@ class MemoryEditorActions {
       case MemoryEditorAction.repeat:
         unawaited(openRepeatPicker());
       case MemoryEditorAction.duplicate:
-        if (item != null) unawaited(duplicateToDates(item));
+        if (item != null) unawaited(duplicateToDates());
       case MemoryEditorAction.applyToFuture:
         if (item != null) unawaited(applyToFuture(item));
       case MemoryEditorAction.delete:
@@ -133,30 +136,44 @@ class MemoryEditorActions {
     await controller.save();
   }
 
-  Future<void> duplicateToDates(MemoryItem item) async {
+  Future<void> duplicateToDates() async {
     await controller.flushAutosave();
-    if (!context.mounted) return;
-    final dates = await showModalBottomSheet<List<DateTime>>(
+    if (!context.mounted || controller.hasSaveError) return;
+    // Меню могло открыться ещё до записи последней правки.
+    final item = controller.readItem();
+    if (item == null) return;
+    final repository = ref.read(memoryRepositoryProvider);
+    final count = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => MultiDatePickerSheet(sourceDate: item.memoryDate),
+      builder: (_) => MultiDatePickerSheet(
+        sourceDate: item.memoryDate,
+        save: (dates) async {
+          if (!context.mounted ||
+              !identical(repository, ref.read(memoryRepositoryProvider))) {
+            return 0;
+          }
+          final current = controller.readItem();
+          if (current == null ||
+              current.id != item.id ||
+              !isSameDay(current.memoryDate, item.memoryDate)) {
+            return 0;
+          }
+          final copies = await ref
+              .read(memoryItemsControllerProvider.notifier)
+              .duplicateToDates(current, dates);
+          return copies.length;
+        },
+      ),
     );
-    if (dates == null || dates.isEmpty || !context.mounted) return;
-
-    final copies = await ref
-        .read(memoryItemsControllerProvider.notifier)
-        .duplicateToDates(item, dates);
-    if (!context.mounted) return;
-    final ru = Localizations.localeOf(context).languageCode == 'ru';
+    if (!context.mounted || count == null) return;
+    final strings = AppStrings.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          ru
-              ? 'Создано копий: ${copies.length}'
-              : 'Copies created: ${copies.length}',
-        ),
-      ),
+          content: Text(count == 0
+              ? strings.copySourceChanged
+              : strings.copiesCreated(count))),
     );
   }
 
@@ -164,9 +181,11 @@ class MemoryEditorActions {
     final scope = await askMemoryDelete(context, item);
     if (scope == null || !context.mounted) return;
 
+    PressFeedbackScope.of(context)?.press(PressFeel.discard);
     controller.discardPendingSave();
-    await deleteMemory(ref, item, scope);
-    if (context.mounted) {
+    final deleted =
+        await saveWithFeedback(context, deleteMemory(ref, item, scope));
+    if (deleted && context.mounted) {
       await goBack(skipSave: true);
     }
   }
@@ -185,10 +204,10 @@ class MemoryEditorActions {
 
     controller.update(() => controller.allowPop = true);
     if (context.canPop()) {
-      await context.pageTurnPop();
+      await context.closePage();
       return;
     }
-    await context.pageTurnGo('/', direction: PageTurnDirection.backward);
+    await context.goToPage('/', motion: PageMotion.close);
   }
 
   /// Уводит с экрана исчезнувшей записи. Отложенное сохранение при этом

@@ -26,12 +26,12 @@ void main() {
   test('indexes dated items once and excludes undated notes', () {
     final firstDate = DateTime(2026, 8, 18, 9);
     final secondDate = DateTime(2026, 8, 19, 14);
-    final index = indexMemoryItemsByDate([
+    final index = MemoryItemsIndex.build([
       item('first', firstDate),
       item('second', secondDate),
       item('same-day', firstDate.add(const Duration(hours: 3))),
       item('undated', firstDate, isUndated: true),
-    ]);
+    ]).byDate;
 
     expect(
       index[dateKey(firstDate)]?.map((entry) => entry.id),

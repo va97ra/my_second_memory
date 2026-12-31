@@ -4,32 +4,31 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../navigation/page_turn_navigation.dart';
+import '../../../../navigation/page_navigation.dart';
 import '../../../../shared/ui/memory_card/sticker_paper.dart';
 import '../../../../shared/ui/memory_card/sticker_strip.dart';
 import '../../state/accounts_controller.dart';
 import 'account_card_header.dart';
-import 'account_field_icons.dart';
-import 'account_info_line.dart';
-import 'account_password_row.dart';
+import 'account_contents.dart';
 import 'account_tint.dart';
 import 'account_tint_strip.dart';
 
-/// Карточка аккаунта на той же бумаге, что и записки: сервис и его поля.
-/// Нажатие на карточку открывает её целиком, на букву — выбор цвета.
+/// Карточка аккаунта на той же бумаге, что и записки: чей это аккаунт и что в
+/// нём сохранено. Значений на ней нет: общий экран видит и тот, кто стоит
+/// рядом. Нажатие открывает аккаунт, нажатие на букву — выбор цвета.
 ///
 /// Получает идентификатор и читает аккаунт сама, из общего хранилища.
 class AccountCard extends ConsumerStatefulWidget {
   const AccountCard({super.key, required this.accountId});
 
-  /// Заголовок и пять полей, какое бы их число ни было заполнено: ряды сетки ровные.
-  static const _lines = 6;
-  static const _bodyInset = 3.0;
+  static const _bodyInset = 8.0;
 
+  /// Все карточки одной высоты: под название с адресом и ряд значков.
   static double heightOf(BuildContext context) =>
       StickerPaper.stripHeight +
       _bodyInset * 2 +
-      AccountInfoLine.heightOf(context) * _lines;
+      MediaQuery.textScalerOf(context).scale(44) +
+      32;
 
   final String accountId;
 
@@ -59,14 +58,8 @@ class _AccountCardState extends ConsumerState<AccountCard> {
         );
   }
 
-  Future<void> _open(AccountItem account) async {
-    // Карточка успевает вернуться на место: переворот снимает страницу со снимка.
-    await Future<void>.delayed(PressPulse.duration);
-    if (!mounted) return;
-    await context.pageTurnPush(
-      '/accounts/item/${Uri.encodeComponent(account.id)}',
-    );
-  }
+  Future<void> _open(AccountItem account) => context
+      .openPage('/tools/accounts/item/${Uri.encodeComponent(account.id)}');
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +70,7 @@ class _AccountCardState extends ConsumerState<AccountCard> {
 
     return PressPulse(
       child: StickerPaper(
+        id: ('account', account.id),
         accent: accent,
         tint: accountTintSurface(hue),
         strip: StickerStrip(
@@ -88,27 +82,29 @@ class _AccountCardState extends ConsumerState<AccountCard> {
           onTap: () => _open(account),
           borderRadius: BorderRadius.zero,
           pulse: false,
+          feel: PressFeel.card,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: AccountCard._bodyInset,
-            ),
+            padding: const EdgeInsets.all(AccountCard._bodyInset),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AccountCardHeader(
-                  account: account,
-                  accent: accent,
-                  picker: _picking
-                      ? AccountTintStrip(
-                          hue: _pickedHue,
-                          onChanged: (value) =>
-                              setState(() => _pickedHue = value),
-                          onDone: () => _savePicked(account),
-                        )
-                      : null,
-                  onAvatarTap: () => _togglePicker(account),
+                Expanded(
+                  child: AccountCardHeader(
+                    account: account,
+                    accent: accent,
+                    picker: _picking
+                        ? AccountTintStrip(
+                            hue: _pickedHue,
+                            onChanged: (value) =>
+                                setState(() => _pickedHue = value),
+                            onDone: () => _savePicked(account),
+                          )
+                        : null,
+                    onAvatarTap: () => _togglePicker(account),
+                  ),
                 ),
-                ..._lines(account),
+                const SizedBox(height: 8),
+                AccountContents(account: account),
               ],
             ),
           ),
@@ -116,21 +112,4 @@ class _AccountCardState extends ConsumerState<AccountCard> {
       ),
     );
   }
-
-  /// Пустое поле не занимает строку: заполняют обычно два-три из пяти.
-  List<Widget> _lines(AccountItem account) => [
-        if (account.login.isNotEmpty)
-          AccountInfoLine(icon: AccountFieldIcons.login, text: account.login),
-        if (account.email.isNotEmpty)
-          AccountInfoLine(icon: AccountFieldIcons.email, text: account.email),
-        if (account.password.isNotEmpty)
-          AccountPasswordRow(password: account.password),
-        if (account.website.isNotEmpty)
-          AccountInfoLine(
-            icon: AccountFieldIcons.website,
-            text: account.website,
-          ),
-        if (account.note.isNotEmpty)
-          AccountInfoLine(icon: AccountFieldIcons.note, text: account.note),
-      ];
 }

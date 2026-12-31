@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_diary_operations.dart';
+
 import 'package:ez_domain/ez_domain.dart';
 import '../../memory_items/memory_items.dart';
 import 'package:ez_data/ez_data.dart';
@@ -30,14 +32,16 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     _memoryItems = ref.watch(memoryItemsControllerProvider.notifier);
     _reminders = ref.watch(notificationServiceProvider);
     _sync = ref.watch(syncMutationObserverProvider);
+    final source = ref;
+    final repository = _repository;
     _legacyRepair = RecurrenceLegacyRepair(
       host: this,
-      repository: _repository,
+      saveSeries: (rows) => source.writeDiary(() => repository.upsertAll(rows)),
       exceptions: _exceptions,
       memoryItems: _memoryItems,
       sync: _sync,
     );
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const [];
   }
 
@@ -47,12 +51,14 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
   /// записи, серии и правки дат, и подписка на неё замкнула бы круг.
   MediaCleanup get _media => ref.read(mediaCleanupProvider);
 
-  Future<void> _load() async {
+  Future<void> _load(Ref source) async {
     await Future.wait([_memoryItems.load(), _exceptions.load()]);
+    if (!source.mounted) return;
     final series = await _repository.loadAll();
-    if (!ref.mounted) return;
+    if (!source.mounted) return;
     state = series;
     await _legacyRepair.runOnLoad();
+    if (!source.mounted) return;
     unawaited(_reconcileRecurringReminders());
   }
 
@@ -60,7 +66,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     MemoryItem item,
     RecurrenceFrequency frequency,
   ) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final now = DateTime.now();
     final series = RecurrenceSeries.forRecord(
       record: item,
@@ -68,7 +74,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       now: now,
       existing: _find(item.seriesId ?? 'recurrence_${item.id}'),
     );
-    await _repository.upsert(series);
+    await ref.writeDiary(() => _repository.upsert(series));
     state = _replace(series);
     _sync.recurrenceSeriesChanged();
     // Write the series before retiring the row, so an interruption can never
@@ -89,33 +95,36 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
   }
 
   Future<MemoryItem?> clearFrequency(MemoryItem item) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final seriesId = item.seriesId;
     if (seriesId == null) return null;
+    final source = ref;
     final now = DateTime.now();
-    // Make the cloud deletion durable before removing the local series. If
-    // the process is interrupted during the local cleanup, the next sync must
-    // finish the deletion instead of downloading the live cloud row again.
-    await _sync.recurrenceSeriesDeleted(seriesId, now);
-    // The series held the record, so hand it back a standalone row before the
-    // series goes. Without this the record would have no representation left.
+    // Сначала сохраняем запись. Если места не хватит, серия остаётся
+    // действующей и на диске, и на остальных устройствах.
     final series = _find(seriesId);
-    final held = _mediaOf(seriesId);
-    MemoryItem? restored;
-    if (series != null) {
-      restored = item.copyWith(
-        id: series.originItemId,
-        clearSeries: true,
-        clearRepeatRule: true,
-        isGeneratedOccurrence: false,
-        updatedAt: now,
-      );
-      if (_memoryItems.state.any((entry) => entry.id == restored!.id)) {
-        await _memoryItems.update(restored);
-      } else {
-        await _memoryItems.add(restored);
-      }
+    if (series == null) return null;
+    final restored = item.copyWith(
+      id: series.originItemId,
+      clearSeries: true,
+      clearRepeatRule: true,
+      isGeneratedOccurrence: false,
+      updatedAt: now,
+    );
+    if (_memoryItems.state.any((entry) => entry.id == restored.id)) {
+      await source.inSameDiary(_memoryItems.update(restored));
+    } else {
+      await source.inSameDiary(_memoryItems.add(restored));
     }
+    await source.inSameDiary(_sync.recurrenceSeriesDeleted(seriesId, now));
+    await finishClearingFrequency(seriesId, now);
+    unawaited(_reconcileRecurringReminders());
+    return restored;
+  }
+
+  @override
+  Future<void> finishClearingFrequency(String seriesId, DateTime now) async {
+    final held = _mediaOf(seriesId);
     for (final occurrence in [..._memoryItems.state]) {
       if (occurrence.seriesId != seriesId) continue;
       await _memoryItems.update(
@@ -128,32 +137,30 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       );
     }
     await _exceptions.deleteSeries(seriesId);
-    await _repository.delete(seriesId);
+    await ref.writeDiary(() => _repository.delete(seriesId));
     state = [
       for (final series in state)
         if (series.id != seriesId) series
     ];
-    unawaited(_media.release(held));
-    unawaited(_reconcileRecurringReminders());
-    return restored;
+    await _media.release(held);
   }
 
   Future<void> setEnabled(String id, bool enabled) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final current = _find(id);
     if (current == null) return;
     final updated = current.copyWith(
       isEnabled: enabled,
       updatedAt: DateTime.now(),
     );
-    await _repository.upsert(updated);
+    await ref.writeDiary(() => _repository.upsert(updated));
     state = _replace(updated);
     _sync.recurrenceSeriesChanged();
     unawaited(_reconcileRecurringReminders());
   }
 
   Future<RecurrenceSeries?> setTermMonths(String id, int? months) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     if (months != null && months <= 0) {
       throw ArgumentError.value(months, 'months', 'Must be greater than zero');
     }
@@ -178,7 +185,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       clearSubscriptionEndDate: subscriptionEndDate == null,
       updatedAt: DateTime.now(),
     );
-    await _repository.upsert(updated);
+    await ref.writeDiary(() => _repository.upsert(updated));
     state = _replace(updated);
     _sync.recurrenceSeriesChanged();
     unawaited(_reconcileRecurringReminders());
@@ -189,7 +196,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     MemoryItem edited, {
     DateTime? occurrenceDate,
   }) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final currentId = edited.seriesId;
     if (currentId == null) return null;
     final current = _find(currentId);
@@ -207,7 +214,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     );
 
     if (!split.splits) {
-      await _repository.upsert(split.replacement);
+      await ref.writeDiary(() => _repository.upsert(split.replacement));
       state = _replace(split.replacement);
       _sync.recurrenceSeriesChanged();
       await _retireOriginRow(split.replacement);
@@ -216,7 +223,8 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       return split.replacement;
     }
 
-    await _repository.upsertAll([split.ended!, split.replacement]);
+    await ref.writeDiary(
+        () => _repository.upsertAll([split.ended!, split.replacement]));
     state = [..._replace(split.ended!), split.replacement];
     _sync.recurrenceSeriesChanged();
     await _retireOriginRow(split.replacement);
@@ -235,7 +243,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     MemoryItem item, {
     DateTime? occurrenceDate,
   }) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final seriesId = item.seriesId;
     if (seriesId == null) return;
     final sourceDate = _sourceDateForItem(item, occurrenceDate);
@@ -301,7 +309,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       saveOccurrenceOverride(item.copyWith(status: MemoryStatus.active));
 
   Future<void> deleteOccurrence(MemoryItem item) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final seriesId = item.seriesId;
     if (seriesId == null) {
       await _memoryItems.delete(item.id);
@@ -317,18 +325,18 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
   }
 
   Future<void> deleteSeries(String id) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final deletedAt = DateTime.now();
     // Persist the series tombstone first. Future occurrences are virtual, so
     // deleting only materialized memory rows cannot prevent a stale cloud
     // series from projecting them again after a crash.
-    await _sync.recurrenceSeriesDeleted(id, deletedAt);
+    await ref.inSameDiary(_sync.recurrenceSeriesDeleted(id, deletedAt));
     final held = _mediaOf(id);
     for (final item in [..._memoryItems.state]) {
       if (item.seriesId == id) await _memoryItems.delete(item.id);
     }
     await _exceptions.deleteSeries(id);
-    await _repository.delete(id);
+    await ref.writeDiary(() => _repository.delete(id));
     state = [
       for (final series in state)
         if (series.id != id) series
@@ -342,7 +350,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     DateTime from, {
     MemoryItem? occurrence,
   }) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final current = _find(id);
     if (current == null) return;
     final held = _mediaOf(id);
@@ -355,7 +363,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       endDate: cutoff.subtract(const Duration(days: 1)),
       updatedAt: DateTime.now(),
     );
-    await _repository.upsert(updated);
+    await ref.writeDiary(() => _repository.upsert(updated));
     state = _replace(updated);
     _sync.recurrenceSeriesChanged();
     for (final item in [..._memoryItems.state]) {
@@ -378,7 +386,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
   }
 
   Future<void> replaceAll(List<RecurrenceSeries> series) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     await _replaceAllAndReconcile(series);
   }
 
@@ -386,7 +394,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
     List<RecurrenceSeries> series, {
     required List<RecurrenceSeries> baseline,
   }) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     await _replaceAllAndReconcile(mergeSyncedEntities(
       incoming: series,
       current: state,
@@ -397,7 +405,7 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
   }
 
   Future<void> _replaceAllAndReconcile(List<RecurrenceSeries> series) async {
-    await _repository.replaceAll(series);
+    await ref.writeDiary(() => _repository.replaceAll(series));
     state = series;
     // Синхронизация могла привезти данные со старой сборки, поэтому после
     // подмены состояния проходы ремонта нужны так же, как при загрузке.
@@ -419,25 +427,30 @@ class RecurrenceSeriesController extends Notifier<List<RecurrenceSeries>>
       _occurrenceIndex.sourceDateFor(item, fallback: fallback);
 
   Future<void> reconcileOriginOverrides() async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     await _legacyRepair.reconcileOriginOverrides();
   }
 
   Future<void> _reconcileRecurringReminders() async {
+    try {
+      await syncReminders();
+    } catch (_) {
+      // Сохранённая серия останется доступна для повторной сверки.
+    }
+  }
+
+  Future<void> syncReminders() {
     final now = DateTime.now();
-    final end = safeDate(now.year, now.month + 6, now.day);
+    final end = safeDate(now.year + 1, now.month, now.day);
+    // Отложенный через полночь сигнал всё ещё принадлежит вчерашней дате.
     final virtual = const RecurrenceProjectionService().itemsForRange(
-      start: now,
+      start: DateTime(now.year, now.month, now.day - 1),
       end: end,
       series: state,
       exceptions: _exceptions.state,
       persistedItems: _memoryItems.state,
     );
-    try {
-      await _reminders.reconcileRecurring(virtual);
-    } catch (_) {
-      // A later launch retries Android scheduling.
-    }
+    return _reminders.reconcileRecurring(virtual);
   }
 
   /// Вложения серии: шаблон и правки её дат. Берутся до операции, а

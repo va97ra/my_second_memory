@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../security/app_cipher.dart';
@@ -30,6 +31,7 @@ class EncryptedEntitySyncEngine<T> {
     required this.toJson,
     required this.fromJson,
     this.withCanonicalUpdatedAt,
+    this.needsRefreshAtSameTime,
   });
 
   final SyncRemoteStore remote;
@@ -39,8 +41,12 @@ class EncryptedEntitySyncEngine<T> {
   final String Function(T item) idOf;
   final DateTime Function(T item) updatedAtOf;
   final Map<String, Object?> Function(T item) toJson;
-  final T Function(Map<String, Object?> json) fromJson;
+  final FutureOr<T> Function(Map<String, Object?> json) fromJson;
   final T Function(T item, DateTime updatedAt)? withCanonicalUpdatedAt;
+
+  /// A previous version may have stored just part of the current payload
+  /// without touching the timestamp. Only refresh known affected rows.
+  final bool Function(T item)? needsRefreshAtSameTime;
 
   Future<EntitySyncOutcome<T>> merge({
     required List<T> localItems,
@@ -115,14 +121,19 @@ class EncryptedEntitySyncEngine<T> {
 
       // Расшифровывается только то, что заменит местное: время правки лежит
       // в облаке открыто, и сравнить его можно, не трогая слепок.
-      if (local == null || remoteEntity.updatedAt.isAfter(updatedAtOf(local))) {
+      final order = local == null
+          ? 1
+          : remoteEntity.updatedAt.compareTo(updatedAtOf(local));
+      if (local == null ||
+          order > 0 ||
+          (order == 0 && (needsRefreshAtSameTime?.call(local) ?? false))) {
         localById[id] = await _decode(remoteEntity);
         downloaded++;
         if (localDeletion != null) {
           deletedById.remove(id);
           tombstonesChanged = true;
         }
-      } else if (updatedAtOf(local).isAfter(remoteEntity.updatedAt)) {
+      } else if (order < 0) {
         changesToUpload.add(await _encode(local));
       }
     }
@@ -184,7 +195,7 @@ class EncryptedEntitySyncEngine<T> {
     final json = Map<String, Object?>.from(
       jsonDecode(await cipher.decryptString(payload)) as Map,
     );
-    final item = fromJson(json);
+    final item = await fromJson(json);
     if (idOf(item) != entity.entityId) {
       throw const FormatException('Synchronization entity id mismatch');
     }

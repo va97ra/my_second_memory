@@ -1,10 +1,13 @@
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/app/app.dart';
 import 'package:ezhednevnik_v2/src/features/home_feed/state/feed_layout_provider.dart';
+import 'package:ezhednevnik_v2/src/features/home_feed/state/feed_plan_provider.dart';
 import 'package:ezhednevnik_v2/src/features/home_feed/ui/widgets/feed_day_rail_bubble.dart';
 import 'package:ezhednevnik_v2/src/features/home_feed/ui/widgets/feed_day_scale.dart';
 import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_items_controller.dart';
+import 'package:ezhednevnik_v2/src/features/memory_items/ui/widgets/memory_sticker_grid.dart';
 import 'package:ezhednevnik_v2/src/features/security/security.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/memory_card/sticker_paper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -309,6 +312,38 @@ void main() {
       c.read(feedLayoutProvider).itemIds,
       ['future', 'morning', 'evening', 'old'],
     );
+  });
+
+  testWidgets('завтрашнее висит листками в один ряд, день рождения первым',
+      (tester) async {
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    final c = await open(tester, [
+      item('now', today),
+      for (var i = 0; i < 4; i++) item('plan$i', tomorrow, time: 480 + i),
+      item('cake', tomorrow).copyWith(type: MemoryType.birthday),
+    ]);
+
+    expect(c.read(feedTomorrowProvider),
+        ['cake', 'plan0', 'plan1', 'plan2', 'plan3']);
+    final columns = tester
+        .widget<MemoryStickerWrap>(find.byType(MemoryStickerWrap))
+        .columns;
+    expect(sticker('cake'), findsOneWidget);
+    expect(sticker('plan${columns - 2}'), findsOneWidget);
+    expect(sticker('plan${columns - 1}'), findsNothing);
+
+    // Мишура только у дня рождения.
+    bool festive(String id) => tester
+        .widget<StickerPaper>(find.descendant(
+            of: sticker(id), matching: find.byType(StickerPaper)))
+        .festive;
+    expect(festive('cake'), isTrue);
+    expect(festive('plan0'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('feed_tomorrow')));
+    await tester.pumpAndSettle();
+    expect(c.read(feedLayoutProvider).itemIds, contains('plan3'));
+    expect(tester.takeException(), isNull);
   });
 
   group('фокус на сегодняшнем дне', () {

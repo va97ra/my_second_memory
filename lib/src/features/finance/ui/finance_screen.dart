@@ -1,157 +1,48 @@
-import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
-import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/finance_controller.dart';
 import '../state/finance_preferences.dart';
-import 'widgets/currency_converter_sheet.dart';
-import 'widgets/finance_action_buttons.dart';
+import '../state/finance_search.dart';
 import 'widgets/finance_month_header.dart';
-import 'widgets/finance_entry_sheet_launcher.dart';
-import 'widgets/finance_entry_list.dart';
-import 'widgets/finance_receipt_button.dart';
-import 'widgets/finance_summary_card.dart';
+import 'widgets/finance_month_view.dart';
+import 'widgets/finance_search_view.dart';
 
-class FinanceScreen extends ConsumerWidget {
+/// Деньги месяца. Месяцы листаются бумагой, пальцем или стрелками; лупа ищет
+/// операции по всем месяцам сразу.
+class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final strings = AppStrings.of(context);
-    final currency = ref.watch(financeCurrencyProvider);
-    final month = ref.watch(financeMonthProvider);
-    final ledger = ref.watch(financeMonthLedgerProvider);
-    final locale = Localizations.localeOf(context).toString();
+  ConsumerState<FinanceScreen> createState() => _FinanceScreenState();
+}
+
+class _FinanceScreenState extends ConsumerState<FinanceScreen> {
+  final GlobalKey<PageLeavesState> _leaves = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final searching =
+        ref.watch(financeSearchProvider.select((search) => search.isOpen));
     return WarmGradientBackground(
-      child: CustomScrollView(
-        key: const ValueKey('finance_scroll'),
-        slivers: [
-          SliverToBoxAdapter(
-            child: FinanceMonthHeader(
-              currency: currency,
-              month: month,
-              onCurrency: (value) =>
-                  ref.read(financeCurrencyProvider.notifier).select(value),
-              onMonthDelta: (delta) => _changeMonth(ref, delta),
-              onConverter: () => showCurrencyConverterSheet(
-                context,
-                ledgerCurrency: currency,
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
-                  child: Column(
-                    children: [
-                      FinanceSummaryCard(
-                        summary: ledger.summary,
-                        currencyCode: currency,
-                      ),
-                      const SizedBox(height: 8),
-                      FinanceActionButtons(
-                        incomeLabel: strings.income,
-                        expenseLabel: strings.expense,
-                        onIncome: () => _edit(
-                          context,
-                          ref,
-                          FinanceEntryKind.income,
-                        ),
-                        onExpense: () => _edit(
-                          context,
-                          ref,
-                          FinanceEntryKind.expense,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const SizedBox(
-                          width: double.infinity,
-                          child: FinanceReceiptButton()),
-                    ],
-                  ),
+      child: searching
+          ? const FinanceSearchView()
+          : PageLeaves(
+              key: _leaves,
+              swipeKey: const ValueKey('finance_month_swipe_area'),
+              onStep: ref.read(financeMonthProvider.notifier).shift,
+              child: FinanceMonthView(
+                header: FinanceMonthHeader(
+                  currency: ref.watch(financeCurrencyProvider),
+                  month: ref.watch(financeMonthProvider),
+                  spendingChange: ref.watch(financeMonthLedgerProvider
+                      .select((ledger) => ledger.spendingChange)),
+                  onMonthDelta: (step) => _leaves.currentState?.turnBy(step),
+                  onSearch: ref.read(financeSearchProvider.notifier).toggle,
                 ),
               ),
             ),
-          ),
-          if (ledger.entries.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    AppStrings.of(context).financeEmptyMonth,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                ),
-              ),
-            )
-          else
-            FinanceEntryList(
-              days: ledger.days,
-              locale: locale,
-              onEdit: (entry) => _edit(context, ref, entry.kind, entry),
-              onDelete: (entry) => _delete(context, ref, entry),
-            ),
-        ],
-      ),
     );
-  }
-
-  void _changeMonth(WidgetRef ref, int offset) {
-    ref.read(financeMonthProvider.notifier).shift(offset);
-  }
-
-  Future<void> _edit(BuildContext context, WidgetRef ref, FinanceEntryKind kind,
-      [FinanceEntry? entry]) async {
-    final currency = ref.read(financeCurrencyProvider);
-    final strings = AppStrings.of(context);
-    final defaults = kind == FinanceEntryKind.income
-        ? strings.defaultIncomeCategories
-        : strings.defaultExpenseCategories;
-    final custom = ref
-        .read(financeControllerProvider)
-        .where((item) => item.currencyCode == currency && item.kind == kind)
-        .map((item) => item.category);
-    final categories = <String>{...defaults, ...custom}.toList();
-    final value = await showFinanceEntrySheet(context,
-        kind: kind,
-        currencyCode: currency,
-        categories: categories,
-        entry: entry);
-    if (value == null) return;
-    final controller = ref.read(financeControllerProvider.notifier);
-    entry == null
-        ? await controller.add(value)
-        : await controller.update(value);
-  }
-
-  Future<void> _delete(
-      BuildContext context, WidgetRef ref, FinanceEntry entry) async {
-    final strings = AppStrings.of(context);
-    final confirmed = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-                    title: Text(strings.deleteOperationQuestion),
-                    actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: Text(strings.cancel)),
-                      FilledButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: Text(strings.delete))
-                    ])) ??
-        false;
-    if (confirmed) {
-      await ref.read(financeControllerProvider.notifier).delete(entry.id);
-    }
   }
 }

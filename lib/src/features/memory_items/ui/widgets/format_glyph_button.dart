@@ -34,7 +34,7 @@ class FormatGlyphButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: radius,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: const Duration(milliseconds: 110),
             width: 44,
             height: 44,
             alignment: Alignment.center,

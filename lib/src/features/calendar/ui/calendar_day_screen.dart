@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../navigation/page_navigation.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../../memory_items/memory_items.dart';
 import '../../shopping/shopping.dart';
+import '../state/calendar_month_data.dart';
 import '../state/holiday_providers.dart';
 import 'widgets/day_records_list.dart';
 import 'widgets/day_shopping_strip.dart';
@@ -87,16 +88,18 @@ class CalendarDayScreen extends ConsumerWidget {
     return AppPageAppBar(
       fallbackLocation: '/calendar',
       hint: AppStrings.of(context).dayPageHint,
-      title: Text(
-        toBeginningOfSentenceCase(DateFormat.yMMMMEEEEd(locale).format(date)),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              height: 1.08,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
+      last: IconButton(
+        key: const ValueKey('calendar_day_add'),
+        tooltip: AppStrings.of(context).addRecordOn(
+          DateFormat.yMMMMd(locale).format(date),
+        ),
+        style: sectionIconButtonStyle(context),
+        icon: const Icon(Icons.add_rounded, size: 24),
+        onPressed: () => _openNewRecord(context),
+      ),
+      title: Text(DateFormat.MMMMd(locale).format(date)),
+      live: Text(
+        '${toBeginningOfSentenceCase(DateFormat.EEEE(locale).format(date))} · ${date.year}',
       ),
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
@@ -113,10 +116,10 @@ class CalendarDayScreen extends ConsumerWidget {
     int? fromMinutes,
     int? toMinutes,
   }) {
-    final day = DateFormat('yyyy-MM-dd').format(date);
+    final day = calendarDateStringKey(date);
     final range = fromMinutes == null || toMinutes == null
         ? ''
         : '&from=$fromMinutes&to=$toMinutes';
-    context.pageTurnPush('/memory/new?date=$day$range');
+    context.openPage('/memory/new?date=$day$range');
   }
 }

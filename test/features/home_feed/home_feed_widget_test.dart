@@ -79,23 +79,24 @@ void main() {
       bottomSheetShape.borderRadius,
       const BorderRadius.vertical(top: Radius.circular(8)),
     );
-    expect(find.text('Лента дня'), findsWidgets);
+    expect(find.byKey(const ValueKey('feed_period_card')), findsOneWidget);
     expect(find.text('Лента'), findsOneWidget);
     expect(find.text('Календарь'), findsOneWidget);
     expect(find.text('Аккаунты'), findsOneWidget);
     expect(find.text('Настройки'), findsOneWidget);
     expect(find.text('Люди'), findsNothing);
     expect(find.text('Проекты'), findsNothing);
-    expect(find.text('План на сегодня'), findsOneWidget);
+    expect(findSticker('План на сегодня'), findsOneWidget);
     expect(find.text('Подготовить задачи на день'), findsOneWidget);
     expect(find.text('Ежедневник V2'), findsWidgets);
     expect(find.text('Вчерашняя заметка'), findsNothing);
     expect(find.text('Позавчерашняя заметка'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('feed_previous_period')));
     await tester.pumpAndSettle();
-    expect(find.text('Вчерашняя заметка'), findsOneWidget);
+    expect(findSticker('Вчерашняя заметка'), findsOneWidget);
     expect(find.byIcon(Icons.delete_rounded), findsNothing);
-    expect(find.byIcon(Icons.check_rounded), findsWidgets);
+    // Дело ещё ждёт, и галочки на нём нет.
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
     // Повторы за месяц достаются фильтром, а не отдельной закладкой.
     await tester.tap(find.byKey(const ValueKey('feed_filter')));
     await tester.pumpAndSettle();
@@ -132,7 +133,7 @@ void main() {
     expect(find.text('Вчерашняя заметка'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('feed_previous_period')));
     await tester.pumpAndSettle();
-    expect(find.text('Вчерашняя заметка'), findsOneWidget);
+    expect(findSticker('Вчерашняя заметка'), findsOneWidget);
     expect(
       find.textContaining(DateFormat('d MMMM', 'ru').format(yesterday)),
       findsOneWidget,
@@ -140,7 +141,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('feed_next_period')));
     await tester.pumpAndSettle();
     expect(find.text('Вчерашняя заметка'), findsNothing);
-    expect(find.text('План на сегодня'), findsOneWidget);
+    expect(findSticker('План на сегодня'), findsOneWidget);
   });
 
   testWidgets('today button returns the feed to the current date',
@@ -163,53 +164,66 @@ void main() {
     await tester.pumpAndSettle();
     await openTab(tester, 'feed');
 
-    final today = find.byKey(const ValueKey('feed_today'));
-    expect(today, findsOneWidget);
+    final today = find.byKey(const ValueKey('feed_return_to_today'));
     // Nothing to return to while today is already on screen.
-    expect(tester.widget<IconButton>(today).onPressed, isNull);
+    expect(today, findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('feed_previous_period')));
     await tester.pumpAndSettle();
-    expect(find.text('Вчерашняя заметка'), findsOneWidget);
-    expect(tester.widget<IconButton>(today).onPressed, isNotNull);
+    expect(findSticker('Вчерашняя заметка'), findsOneWidget);
+    expect(today, findsOneWidget);
 
     await tester.tap(today);
     await tester.pumpAndSettle();
     expect(find.text('Вчерашняя заметка'), findsNothing);
-    expect(find.text('План на сегодня'), findsOneWidget);
-    expect(tester.widget<IconButton>(today).onPressed, isNull);
+    expect(findSticker('План на сегодня'), findsOneWidget);
+    expect(today, findsNothing);
   });
 
-  testWidgets('feed header keeps to the panel and takes whole ruled rows',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(360, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  for (final width in [320.0, 360.0, 600.0, 840.0]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('шапка и карточка дня помещаются: $width, шрифт $scale',
+          (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await tester.pumpWidget(
-      testProviderScope(
-        overrides: [
-          securityServiceProvider.overrideWithValue(UnlockedSecurityService()),
-          memoryRepositoryProvider.overrideWithValue(FeedMemoryRepository()),
-          shiftScheduleRepositoryProvider.overrideWithValue(
-            FakeShiftScheduleRepository(),
+        await tester.pumpWidget(
+          testProviderScope(
+            overrides: [
+              securityServiceProvider
+                  .overrideWithValue(UnlockedSecurityService()),
+              memoryRepositoryProvider
+                  .overrideWithValue(FeedMemoryRepository()),
+              shiftScheduleRepositoryProvider.overrideWithValue(
+                FakeShiftScheduleRepository(),
+              ),
+            ],
+            child: const EzhednevnikV2App(),
           ),
-        ],
-        child: const EzhednevnikV2App(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await openTab(tester, 'feed');
+        );
+        await tester.pumpAndSettle();
+        await openTab(tester, 'feed');
 
-    final card = find.byKey(const ValueKey('feed_header_card'));
-    final header = tester.getRect(card);
-    // Шапка — продолжение верхней панели: между ними ровно зазор, а не
-    // пустая полоса до ближайшей линейки.
-    final sheet = tester.getRect(
-      find.ancestor(of: card, matching: find.byType(NotebookPageSurface)).first,
-    );
-    expect(header.top - sheet.top, closeTo(notebookHeaderTopSpacing, 0.01));
-    expect(header.height % notebookPageLineHeight, closeTo(0, 0.01));
-  });
+        expect(tester.takeException(), isNull);
+        final header = tester.getRect(
+          find.byKey(const ValueKey('feed_header_card')),
+        );
+        final card = tester.getRect(
+          find.byKey(const ValueKey('feed_period_card')),
+        );
+        expect(header.height, greaterThanOrEqualTo(notebookHeaderHeight));
+        expect(card.top, greaterThanOrEqualTo(header.bottom - 0.01));
+        for (final key in ['feed_previous_period', 'feed_next_period']) {
+          final arrow = tester.getRect(find.byKey(ValueKey(key)));
+          expect(arrow.width, greaterThanOrEqualTo(44), reason: key);
+          expect(arrow.height, greaterThanOrEqualTo(44), reason: key);
+          expect(card.contains(arrow.center), isTrue, reason: key);
+        }
+      });
+    }
+  }
 
   testWidgets('feed page turns to the previous and next day on a swipe',
       (tester) async {
@@ -237,12 +251,12 @@ void main() {
     expect(find.text('Вчерашняя заметка'), findsNothing);
     await tester.drag(swipeArea, const Offset(140, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Вчерашняя заметка'), findsOneWidget);
+    expect(findSticker('Вчерашняя заметка'), findsOneWidget);
 
     await tester.drag(swipeArea, const Offset(-140, 0));
     await tester.pumpAndSettle();
     expect(find.text('Вчерашняя заметка'), findsNothing);
-    expect(find.text('План на сегодня'), findsOneWidget);
+    expect(findSticker('План на сегодня'), findsOneWidget);
   });
 
   testWidgets('hides empty previous day sections', (tester) async {

@@ -4,11 +4,15 @@ import 'package:ez_data/ez_data.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline.dart';
+import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_card.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_entry.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_geometry.dart';
+import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_handle.dart';
+import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_range_label.dart';
 import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_item_selectors.dart';
 import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_items_controller.dart';
 import 'package:ezhednevnik_v2/src/features/recurrence/recurrence.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/memory_card/ruled_miniature.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +147,82 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('по первому нажатию на шкале сразу лежит лист с линейкой',
+      (tester) async {
+    await openDraft(tester);
+    final sheet = find.byType(DayTimelineCard);
+    expect(tester.getRect(sheet).height, dayTimelineHourHeight);
+    expect(
+      find.descendant(of: sheet, matching: find.byType(RuledMiniature)),
+      findsOneWidget,
+    );
+    await holdAndMove(tester, const Offset(flagX, 192 + 8), 64);
+    expect(tester.getRect(sheet).height, 2 * dayTimelineHourHeight);
+  });
+
+  testWidgets('лист у нижнего края выезжает вместе с флажком', (tester) async {
+    await openDraft(tester);
+    await tester.tapAt(const Offset(150, 780));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byType(DayTimelineHandle).last).bottom,
+      lessThanOrEqualTo(800),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('флажок у края ведут от края: шкала не мешает', (tester) async {
+    await openDraft(tester);
+    // Лист лёг под самым верхом экрана, флажок попал в полосу прокрутки.
+    await tester.tapAt(const Offset(150, 40));
+    await tester.pumpAndSettle();
+    final flag = tester.getCenter(find.byType(DayTimelineHandle).first);
+    expect(flag.dy, lessThan(44));
+    final before = tester.getRect(find.byType(DayTimelineCard));
+
+    final finger = await tester.startGesture(flag);
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 16; i++) {
+      await finger.moveBy(const Offset(0, 2));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await finger.up();
+    await tester.pump();
+    final after = tester.getRect(find.byType(DayTimelineCard));
+    expect(after.top, closeTo(before.top + 32, 1.1));
+    expect(after.bottom, before.bottom);
+  });
+
+  testWidgets('у края экрана шкала едет и лист тянется за ней', (tester) async {
+    await openDraft(tester);
+    final finger = await tester.startGesture(const Offset(flagX, 192 + 8));
+    await tester.pump(const Duration(milliseconds: 600));
+    await finger.moveTo(const Offset(flagX, 790));
+    await tester.pump();
+    double bottom() => tester.getRect(find.byType(DayTimelineCard)).bottom;
+    double height() => tester.getRect(find.byType(DayTimelineCard)).height;
+    final before = height();
+    // Палец стоит у края, а время идёт.
+    for (var i = 0; i < 180; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(height(), greaterThan(before + 4 * dayTimelineHourHeight));
+    expect(bottom(), closeTo(782, 2));
+    // Верх листа уехал, а время по-прежнему видно.
+    expect(tester.getRect(find.byType(DayTimelineCard)).top, lessThan(0));
+    expect(
+      tester.getRect(find.byType(DayTimelineRangeLabel)).top,
+      inInclusiveRange(0, 40),
+    );
+
+    await finger.up();
+    await tester.pump();
+    final released = height();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(height(), released);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('флажок ловит палец и за границей рамки', (tester) async {
     await openDraft(tester);
     await holdAndMove(tester, const Offset(flagX, 192 + 20), 32);
@@ -262,6 +342,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('чем больше написано, тем мельче миниатюра страницы',
+        (tester) async {
+      double letters() =>
+          tester.getSize(find.byType(RuledMiniature)).width /
+          tester
+              .getSize(find.descendant(
+                of: find.byType(RuledMiniature),
+                matching: find.byType(Text),
+              ))
+              .width;
+
+      await open(tester, record(body: 'Дело'));
+      final few = letters();
+      await open(tester, record(body: 'Дело и ещё одно дело. ' * 12));
+      final many = letters();
+
+      expect(few, lessThan(1));
+      expect(many, lessThan(few));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('сделанное дело лежит с печатью', (tester) async {
+      await open(tester, record().copyWith(status: MemoryStatus.done));
+      expect(find.byType(SealPrint), findsOneWidget);
+    });
+
     testWidgets('нажатие поднимает нижнюю запись наверх и даёт её растянуть',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
@@ -294,7 +400,12 @@ void main() {
           .id;
       expect(top(), 'inner');
 
-      await tester.tap(find.text('outer'));
+      // Посередине внешнего листа лежит внутренний: нажимаем выше него.
+      final outer = find.ancestor(
+        of: find.text('outer'),
+        matching: find.byType(DayTimelineCard),
+      );
+      await tester.tapAt(tester.getTopLeft(outer) + const Offset(20, 20));
       await tester.pumpAndSettle();
       expect(top(), 'outer');
 
@@ -387,10 +498,7 @@ void main() {
       expect(exceptions.single.item?.timeMinutes, 600);
       expect(exceptions.single.item?.endMinutes, 660);
       expect(
-        container
-            .read(memoryItemsForDayProvider(day))
-            .single
-            .timeMinutes,
+        container.read(memoryItemsForDayProvider(day)).single.timeMinutes,
         600,
       );
 
@@ -429,7 +537,8 @@ void main() {
       await plainGesture.moveBy(const Offset(0, 64));
       await plainGesture.up();
       await tester.pumpAndSettle();
-      expect(plainRepo.savedItems.single.updatedAt.isAfter(oldUpdatedAt), isTrue);
+      expect(
+          plainRepo.savedItems.single.updatedAt.isAfter(oldUpdatedAt), isTrue);
     });
   });
 }

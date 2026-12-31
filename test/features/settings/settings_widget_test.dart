@@ -177,7 +177,9 @@ void main() {
     // Фильтр стоит кнопкой в шапке, как в ленте, а не рядом чипов под ней.
     expect(find.byKey(const ValueKey('feed_filter')), findsOneWidget);
     expect(find.byType(FilterChip), findsNothing);
-    await tester.tap(find.byTooltip('Вернуть в ленту'));
+    await tester.tap(
+      find.byKey(const ValueKey('memory_sticker_restore_archived-note')),
+    );
     await tester.pumpAndSettle();
 
     expect(
@@ -214,7 +216,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
-    final backup = find.text('Резервная копия');
+    final backup = find.byKey(const ValueKey('settings_backup'));
     await tester.ensureVisible(backup);
     await tester.pumpAndSettle();
     await tester.tap(backup);

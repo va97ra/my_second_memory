@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'scope_choice_sheet.dart';
+import '../../../../shared/ui/keycap_picker_sheet.dart';
 
 /// Спрашивает, правится одно вхождение серии или все будущие.
 ///
@@ -8,16 +8,19 @@ import 'scope_choice_sheet.dart';
 /// ответив.
 Future<bool?> askEditScope(BuildContext context) {
   final ru = Localizations.localeOf(context).languageCode == 'ru';
-  return askScopeChoice(context, [
-    ScopeChoice(
-      icon: Icons.event_note_rounded,
-      label: ru ? 'Редактировать только эту запись' : 'Edit only this record',
-      value: false,
-    ),
-    ScopeChoice(
-      icon: Icons.event_repeat_rounded,
-      label: ru ? 'Эту и будущие записи' : 'This and future records',
-      value: true,
-    ),
-  ]);
+  return showKeycapMenu(
+    context,
+    options: [
+      KeycapOption(
+        false,
+        ru ? 'Редактировать только эту запись' : 'Edit only this record',
+        icon: Icons.event_note_rounded,
+      ),
+      KeycapOption(
+        true,
+        ru ? 'Эту и будущие записи' : 'This and future records',
+        icon: Icons.event_repeat_rounded,
+      ),
+    ],
+  );
 }

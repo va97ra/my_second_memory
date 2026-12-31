@@ -119,7 +119,11 @@ void main() {
           EncryptedMemoryRepository.entityKind,
         ),
         hasLength(2));
-    expect((await repository.loadAll()).first.body, 'Изменена');
+    final saved = await repository.loadAll();
+    expect(
+        saved.singleWhere((e) => e.id == migrated.first.id).body, 'Изменена');
+    expect(saved.singleWhere((e) => e.id == migrated.last.id).toJson(),
+        migrated.last.toJson());
   });
 
   test('sqlite finance migration encrypts rows and clears plaintext', () async {

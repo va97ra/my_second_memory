@@ -151,22 +151,32 @@ double _contrast(Color first, Color second) {
   return (high + 0.05) / (low + 0.05);
 }
 
-/// Средний тон снимка чёрной кожи (`black_leather.webp`, 13 из 255): им
-/// просвечивает текстура сквозь цвет поверхности.
-const _blackLeatherMean = Color(0xFF0D0D0D);
-
-/// Цвет, которым поверхность на коже видна глазу: кожа тонируется её цветом
-/// на 55 %, как в [NotebookLeatherSurface].
-Color _seenOnLeather(Color surface) =>
-    Color.alphaBlend(surface.withValues(alpha: 0.55), _blackLeatherMean);
+/// Средний тон чёрной кожи (`black_leather.webp`).
+const _blackLeatherMean = Color(0xFF101012);
 
 void _darkCardStandsOutOnLeather() {
-  test('на чёрной коже карточка заметно светлее страницы и темнее диалога', () {
-    final colors = buildNotebookTheme(brightness: Brightness.dark).colorScheme;
-    final page = _seenOnLeather(AppPalette.black);
-    final card = _seenOnLeather(colors.surface);
+  testWidgets(
+      'на чёрной коже карточка заметно светлее страницы и темнее диалога',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildNotebookTheme(brightness: Brightness.dark),
+        home: const NotebookCardSurface(child: SizedBox.square(dimension: 40)),
+      ),
+    );
+    final surface = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(NotebookCardSurface),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .firstWhere((decoration) => decoration.color != null);
+    final card = Color.alphaBlend(surface.color!, _blackLeatherMean);
 
-    expect(_contrast(card, page), greaterThanOrEqualTo(1.2));
+    expect(_contrast(card, _blackLeatherMean), greaterThanOrEqualTo(1.2));
     expect(card.computeLuminance(),
         lessThan(AppPalette.blackDialog.computeLuminance()));
   });

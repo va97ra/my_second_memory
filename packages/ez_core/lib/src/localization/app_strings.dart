@@ -22,7 +22,6 @@ class AppStrings {
       isRu ? 'Записи не найдены' : 'No records found';
   String get appTitle => 'Ежедневник V2';
   String get feed => isRu ? 'Лента' : 'Feed';
-  String get dayFeed => isRu ? 'Лента дня' : 'Day feed';
   String get monthlyRecurring => isRu ? 'Каждый месяц' : 'Every month';
   String get yearlyRecurring => isRu ? 'Каждый год' : 'Every year';
   String get feedFilter => isRu ? 'Фильтр' : 'Filter';
@@ -46,14 +45,13 @@ class AppStrings {
   String get emptySlotHint => isRu
       ? 'Инструмент, который здесь стоял, убран. Место в панели осталось под следующий.'
       : 'The tool that lived here is gone. The slot is kept for the next one.';
-  String get toolSlotOne => isRu ? 'Слот 1' : 'Slot 1';
-  String get toolSlotTwo => isRu ? 'Слот 2' : 'Slot 2';
   String get calculator => isRu ? 'Калькулятор' : 'Calculator';
   String get calculatorStandard => isRu ? 'Обычный' : 'Standard';
   String get calculatorScientific => isRu ? 'Инженерный' : 'Scientific';
   String get calculatorCopyResult =>
       isRu ? 'Копировать результат' : 'Copy result';
   String get calculatorBackspace => isRu ? 'Стереть' : 'Backspace';
+  String get converterSpace => isRu ? 'Пробел' : 'Space';
   String get calculatorIncomplete => '';
   String calculatorError(String code) => switch (code) {
         'divisionByZero' => isRu ? 'Деление на ноль' : 'Cannot divide by zero',
@@ -66,7 +64,6 @@ class AppStrings {
   String get financeEmptyMonth =>
       isRu ? 'За этот месяц записей нет' : 'No entries this month';
   String get converter => isRu ? 'Конвертер' : 'Converter';
-  String get engineering => isRu ? 'Инженерка' : 'Engineering';
   String get plumbing => isRu ? 'Сантехника' : 'Plumbing';
   String get savedCalculations =>
       isRu ? 'Сохранённые расчёты' : 'Saved calculations';
@@ -106,12 +103,8 @@ class AppStrings {
   String get voltage => isRu ? 'Напряжение' : 'Voltage';
   String get current => isRu ? 'Ток' : 'Current';
 
-  String get fall => isRu ? 'Перепад' : 'Fall';
-
   String get width => isRu ? 'Ширина' : 'Width';
   String get height => isRu ? 'Высота' : 'Height';
-  String get incomeAndExpenses =>
-      isRu ? 'Доходы и расходы' : 'Income and expenses';
   String get income => isRu ? 'Доход' : 'Income';
   String get expenses => isRu ? 'Расходы' : 'Expenses';
   String get expense => isRu ? 'Расход' : 'Expense';
@@ -201,11 +194,14 @@ class AppStrings {
           'dates. A long press opens a menu, carrying a note moves it to '
           'another day.';
 
+  String addRecordOn(String day) =>
+      isRu ? 'Добавить запись на $day' : 'Add a record for $day';
+
   String get dayPageHint => isRu
-      ? 'Нажмите свободное время на шкале: встанет рамка, её тянут за кружки '
-          'и нажимают внутрь. Так заводится дело на эти часы.'
-      : 'Tap a free hour on the scale: a frame appears, drag it by the dots '
-          'and tap inside. That is how a record for those hours is made.';
+      ? 'Нажмите «+», чтобы добавить запись на этот день без указания времени. '
+          'Для записи на определённый час коснитесь шкалы, потяните за края рамки и нажмите внутри неё.'
+      : 'Tap + to add a record for this day without a time. '
+          'To set a time, tap the timeline, drag the edges of the frame and tap inside it.';
 
   String get recordPageHint => isRu
       ? 'Запись сохраняется сама, отдельной кнопки нет. Кнопки внизу добавляют '
@@ -216,17 +212,14 @@ class AppStrings {
           'the record recurring.';
 
   String get archivePageHint => isRu
-      ? 'Здесь лежат записи, убранные в архив. Любую можно вернуть обратно '
-          'в ленту.'
-      : 'Records moved to the archive live here. Any of them can be returned '
-          'to the feed.';
+      ? 'Нажмите стрелку на карточке, чтобы вернуть запись в её день или в записки.'
+      : 'Tap the arrow on a card to restore it to its day or to Notes.';
 
   String get accountsPageHint => isRu
-      ? 'Логины и пароли хранятся зашифрованными и открываются только после '
-          'разблокировки приложения. Нажатие на карточку открывает её для '
-          'правки, на букву в углу — полоску с цветом карточки.'
-      : 'Logins and passwords are stored encrypted and open only after the '
-          'app is unlocked. Tap a card to edit it.';
+      ? 'Нажмите на карточку, чтобы открыть логин и пароль, а на букву — чтобы '
+          'выбрать цвет. С включённым PIN аккаунты хранятся зашифрованными.'
+      : 'Tap a card to open the login and password, or its letter to pick a '
+          'color. With a PIN set, accounts are stored encrypted.';
 
   String get settingsPageHint => isRu
       ? 'Здесь меняются язык, шрифт записей и показ праздников. Отсюда же '
@@ -257,11 +250,8 @@ class AppStrings {
           'exists.';
 
   String get backupPageHint => isRu
-      ? 'Копия сохраняется одним файлом в папку «Загрузки» под паролем, '
-          'который вы придумываете. Тот же пароль понадобится, чтобы её '
-          'восстановить.'
-      : 'A backup is saved as one file in the Downloads folder, under a '
-          'password you choose. The same password is needed to restore it.';
+      ? 'Копия дневника сохраняется в ZIP-файле под паролем. Для восстановления понадобятся и файл, и пароль.'
+      : 'Your diary is saved in a password-protected ZIP file. You need both the file and the password to restore it.';
 
   String get shiftsPageHint => isRu
       ? 'Графики смен красят дни в календаре и могут будить будильником. '
@@ -284,26 +274,26 @@ class AppStrings {
           'the keys to their second meaning.';
 
   String get financePageHint => isRu
-      ? 'Доходы и расходы складываются по выбранному месяцу. Курс валют '
-          'берётся у Банка России, а нажатие на операцию открывает её для '
-          'правки.'
-      : 'Income and expenses are totalled for the chosen month. Exchange rates '
-          'come from the Bank of Russia, and tapping an entry opens it for '
-          'editing.';
+      ? 'Плюс и минус над графами записывают доход и расход, а нажатие на '
+          'запись открывает её: там её правят и удаляют. «Лимит» выделяет '
+          'сумму, например на поездку, и показывает, сколько от неё осталось.'
+      : 'Plus and minus above the columns record income and expenses, and '
+          'tapping an entry opens it to edit or delete. “Budget” sets money '
+          'aside, for a trip perhaps, and shows how much of it is left.';
 
   String get converterPageHint => isRu
-      ? 'Слева величина, справа результат; кнопка между полями меняет их '
-          'местами. Набирать можно в любое из двух полей.'
-      : 'The value is on the left and the result on the right; the button '
-          'between them swaps the two. You can type in either field.';
+      ? 'Набирайте в любую из двух строк: коснитесь её, и у неё загорится '
+          'указатель. Клавиша справа от строки меняет единицу.'
+      : 'Type into either line: tap it and its pointer lights up. '
+          'The key next to a line changes its unit.';
 
   String get calendarPageHint => isRu
-      ? 'Нажмите число для открытия дня, название месяца — для производственного календаря. '
-          'Листайте вбок по месяцам, вверх и вниз по годам, сведите два пальца — откроется весь год; '
-          'цветная шапка — смена, залитый день — выходной, * — сокращённый день.'
-      : 'Tap a date to open the day or the month name for working-day totals. '
-          'Swipe sideways for months, vertically for years, pinch for the whole year; '
-          'a coloured cap is a shift, a filled date is a day off, * is a shortened day.';
+      ? 'Чтобы добавить запись, откройте любую дату, даже прошедшую, и нажмите «+». '
+          'Зелёная точка отмечает закупку, название месяца открывает производственный '
+          'календарь, а щипок двумя пальцами — обзор года.'
+      : 'Open any date, even a past one, and tap + to add a record. '
+          'A green dot marks a shopping trip, the month name opens working-day '
+          'totals and pinching shows the whole year.';
   String get accounts => isRu ? 'Аккаунты' : 'Accounts';
   String get account => isRu ? 'Аккаунт' : 'Account';
   String get accountColor => isRu ? 'Цвет карточки' : 'Card color';
@@ -342,8 +332,6 @@ class AppStrings {
   String get projects => isRu ? 'Проекты' : 'Projects';
   String get memoryArchive => isRu ? 'Архив памяти' : 'Memory archive';
   String get backup => isRu ? 'Резервная копия' : 'Backup';
-  String get backupSubtitle =>
-      isRu ? 'Сохранить или восстановить данные' : 'Save or restore data';
   String get synchronization => isRu ? 'Синхронизация' : 'Synchronization';
   String get synchronizationSubtitle => isRu
       ? 'Android и Windows · сквозное шифрование'
@@ -450,6 +438,17 @@ class AppStrings {
   String get importBackup => isRu ? 'Восстановить из копии' : 'Import backup';
   String get backupCreated =>
       isRu ? 'Резервная копия сохранена' : 'Backup saved';
+  String get backupDownloadTitle =>
+      isRu ? 'Архив скачался?' : 'Did the backup download?';
+  String checkBrowserDownloads(String fileName) => isRu
+      ? 'Проверьте загрузки браузера. Имя файла — $fileName'
+      : 'Check your browser downloads for $fileName';
+  String get backupDownloadConfirmed =>
+      isRu ? 'Файл на месте' : 'I have the file';
+  String get backupDownloadDismiss => isRu ? 'Не вижу файла' : 'File not found';
+  String get backupDateNotSaved => isRu
+      ? 'Архив сохранён. Не удалось запомнить дату копии.'
+      : 'Backup saved. Could not record the backup date.';
   String get backupSavedToDownloads =>
       isRu ? 'Архив сохранён в папку Загрузки' : 'Archive saved to Downloads';
   String get backupRestored =>
@@ -467,25 +466,66 @@ class AppStrings {
   String get backupPasswordHint => isRu
       ? 'Этот пароль понадобится для восстановления'
       : 'This password is required to restore';
-  String get restoreBackupQuestion =>
-      isRu ? 'Восстановить резервную копию?' : 'Restore backup?';
+  String get restoreBackupQuestion => isRu ? 'Что в копии' : 'Backup contents';
   String get restoreBackupWarning => isRu
-      ? 'Текущие записи, графики смен и аккаунты будут заменены данными из файла.'
-      : 'Current records, shift schedules, and accounts will be replaced by the file data.';
-  String get invalidBackupFile =>
-      isRu ? 'Не удалось прочитать резервную копию' : 'Cannot read backup file';
-  String get invalidBackupPassword =>
-      isRu ? 'Неверный пароль резервной копии' : 'Incorrect backup password';
+      ? 'Эти данные заменят весь дневник на устройстве, включая архив и финансы. Разделы, которых нет в копии, станут пустыми.'
+      : 'This will replace the entire diary on this device, including the archive and finances. Sections missing from the backup will be cleared.';
+  String get emptyBackupWarning => isRu
+      ? 'В этой копии нет записей или других данных. Восстановление очистит дневник на устройстве.'
+      : 'This backup has no entries or other data. Restoring it will clear this diary.';
+  String get backupConfirmEmpty =>
+      isRu ? 'Я хочу очистить дневник' : 'I want to clear the diary';
+  String get replaceDiary => isRu ? 'Заменить' : 'Replace';
+  String get backupRemoved => isRu
+      ? 'При замене удалятся данные, которых нет в копии'
+      : 'Replacing the diary will remove these items missing from the backup';
+  String get backupConfirmRemoval =>
+      isRu ? 'Я хочу удалить эти данные' : 'I agree to remove these items';
+  String get backupConfirmMissingMedia => isRu
+      ? 'Восстановить без недостающих вложений'
+      : 'Restore without the missing attachments';
+  String get backupDiaryChanged => isRu
+      ? 'Дневник изменился. Замена отменена. Откройте копию ещё раз.'
+      : 'The diary changed. Nothing was replaced. Open the backup again.';
+  String get backupExceptions =>
+      isRu ? 'Изменённые повторы' : 'Changed occurrences';
+  String get backupHidden => isRu ? 'Скрытые заготовки' : 'Hidden templates';
+  String get backupRecurring => isRu ? 'Повторы' : 'Recurring series';
+  String get backupAttachments => isRu ? 'Вложения' : 'Attachments';
+  String get backupMissingAttachments => isRu
+      ? 'Часть вложений отсутствует в файле копии.'
+      : 'Some attachments are missing from the backup.';
+  String get invalidBackupFile => isRu
+      ? 'Копия повреждена или имеет неизвестный формат. Выберите другой файл.'
+      : 'This backup is damaged or unsupported. Choose another file.';
+  String get invalidBackupPassword => isRu
+      ? 'Проверьте пароль. Если он верный, архив может быть повреждён.'
+      : 'Check the password. If it is correct, the archive may be damaged.';
+  String get backupMediaKeyRequired => isRu
+      ? 'Вложения защищены ключом прежнего устройства. Создайте на нём новую копию в обновлённом приложении.'
+      : 'Attachments need the original device key. Update the app on that device and create a new backup.';
+  String get backupMediaConflict => isRu
+      ? 'У разных вложений одно имя. Восстановление отменено. Существующие файлы сохранены.'
+      : 'Different attachments have the same name. Restore cancelled. Existing files are unchanged.';
+  String get backupMediaUnsupported => isRu
+      ? 'Копию с файлами можно восстановить в приложении на телефоне или компьютере.'
+      : 'Restore backups with attachments in the mobile or desktop app.';
+  String get restoreInterrupted =>
+      isRu ? 'Восстановление прервалось' : 'Restore interrupted';
+  String get backupRollbackFailed => isRu
+      ? 'Дневник и синхронизация временно закрыты. Проверьте свободное место и нажмите «Повторить», чтобы проверить записи. Сохраните файл копии.'
+      : 'Your diary and sync are temporarily locked. Check available storage and tap Retry to verify your entries. Keep your backup file.';
   String get backupRestoreFailed => isRu
-      ? 'Не удалось восстановить данные. Текущие данные сохранены.'
-      : 'Could not restore data. Current data was preserved.';
+      ? 'Не удалось восстановить данные. Проверьте свободное место и файл копии.'
+      : 'Could not restore the diary. Check the backup and available storage.';
   String get backupCreateFailed =>
       isRu ? 'Не удалось создать резервную копию' : 'Could not create backup';
   String get showPassword => isRu ? 'Показать пароль' : 'Show password';
   String get hidePassword => isRu ? 'Скрыть пароль' : 'Hide password';
   String get archive => isRu ? 'Архив' : 'Archive';
   String get archiveRecord => isRu ? 'Скрыть в архив' : 'Archive record';
-  String get restoreToFeed => isRu ? 'Вернуть в ленту' : 'Restore to feed';
+  String get restoreRecord =>
+      isRu ? 'Вернуть из архива' : 'Restore from archive';
   String get settings => isRu ? 'Настройки' : 'Settings';
   String get title => isRu ? 'Название' : 'Title';
   String get recordType => isRu ? 'Тип записи' : 'Record type';
@@ -505,6 +545,7 @@ class AppStrings {
   String get formatLarge => isRu ? 'Крупный' : 'Large';
   String get formatHuge => isRu ? 'Заголовок' : 'Heading';
   String get description => isRu ? 'Запись' : 'Record';
+  String get tapToWrite => isRu ? 'Нажмите, чтобы записать' : 'Tap to write';
   String get date => isRu ? 'Дата' : 'Date';
   String get time => isRu ? 'Время' : 'Time';
   String get timeNotSet => isRu ? 'Без времени' : 'No time';
@@ -530,6 +571,7 @@ class AppStrings {
       : 'Sound reminders are available on Android.';
   String get ready => isRu ? 'Готово' : 'Done';
   String get save => isRu ? 'Сохранить' : 'Save';
+  String get noDate => isRu ? 'Без даты' : 'No date';
   String get saved => isRu ? 'Сохранено' : 'Saved';
   String get voice => isRu ? 'Голос' : 'Voice';
   String get stopRecording => isRu ? 'Остановить' : 'Stop';
@@ -619,13 +661,24 @@ class AppStrings {
       isRu ? 'Включить вход по биометрии?' : 'Enable biometric unlock?';
   String get maybeLater => isRu ? 'Позже' : 'Later';
   String get unlockWithPin => isRu ? 'Войти по PIN' : 'Unlock with PIN';
-  String get tryBiometricsAgain =>
-      isRu ? 'Повторить биометрию' : 'Try biometrics again';
+  String get enableBiometrics => isRu ? 'Включить' : 'Enable';
+  String get confirmSignIn => isRu ? 'Подтвердите вход' : 'Confirm sign-in';
+  String get touchSensor => isRu ? 'Приложите палец' : 'Touch the sensor';
+  String get fingerprintSignIn =>
+      isRu ? 'Вход по отпечатку' : 'Fingerprint sign-in';
+  String get biometricSignIn =>
+      isRu ? 'Вход по биометрии' : 'Biometric sign-in';
+  String get signInNotConfirmed =>
+      isRu ? 'Вход не подтверждён' : 'Sign-in not confirmed';
   String get biometrics => isRu ? 'Биометрия' : 'Biometrics';
   String get pinStatus => isRu ? 'PIN' : 'PIN';
   String get enablePin => isRu ? 'Включить PIN' : 'Enable PIN';
   String get changePin => isRu ? 'Сменить PIN' : 'Change PIN';
   String get disablePin => isRu ? 'Отключить PIN' : 'Disable PIN';
+  String get enterPin => isRu ? 'Введите PIN' : 'Enter your PIN';
+  String get securityChangeFailed => isRu
+      ? 'Не удалось изменить защиту. Проверьте свободное место и повторите попытку.'
+      : 'Could not update security. Check available space and try again.';
   String get currentPin => isRu ? 'Текущий PIN' : 'Current PIN';
   String get pinDisabled => isRu ? 'PIN отключен' : 'PIN disabled';
   String get disablePinWarning => isRu
@@ -659,6 +712,11 @@ class AppStrings {
 
   String get biometricsUnavailable =>
       isRu ? 'Биометрия недоступна' : 'Biometrics unavailable';
+  String get startupFailed =>
+      isRu ? 'Не удалось открыть ежедневник' : 'Could not open the diary';
+  String get startupRetryHint => isRu
+      ? 'Проверьте, есть ли свободное место на устройстве, и попробуйте ещё раз.'
+      : 'Check that your device has free space and try again.';
   String get secureStorageStartFailed => isRu
       ? 'Не удалось запустить защищённое хранилище'
       : 'Could not start secure storage';
@@ -674,9 +732,6 @@ class AppStrings {
   String get windowClose => isRu ? 'Закрыть' : 'Close';
   String get launchWithWindows =>
       isRu ? 'Запускать вместе с Windows' : 'Launch with Windows';
-  String get launchWithWindowsSubtitle => isRu
-      ? 'Показывать окно входа после входа в систему'
-      : 'Show the unlock window after signing in';
   String get launchWithWindowsFailed => isRu
       ? 'Не удалось изменить автозапуск Windows'
       : 'Could not update Windows startup';

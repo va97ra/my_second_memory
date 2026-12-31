@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'finger_press.dart';
+import 'page_motion/press_origin.dart';
+import 'press_feedback.dart';
 import 'press_pulse.dart';
 
 /// Нажатие без волны: клавиша мягко сжимается и на миг притеняется.
@@ -14,7 +17,8 @@ class NotebookPressable extends StatefulWidget {
     required this.onTap,
     this.borderRadius = const BorderRadius.all(Radius.circular(8)),
     this.pulse = true,
-    this.playClick = true,
+    this.feel = PressFeel.soft,
+    this.keyboard = false,
     this.onHighlightChanged,
     super.key,
   });
@@ -26,7 +30,13 @@ class NotebookPressable extends StatefulWidget {
   /// Сжиматься ли самому. Выключают, когда сжимается вещь снаружи: плитка дня,
   /// листок целиком.
   final bool pulse;
-  final bool playClick;
+
+  /// Чем отвечает нажатие: толчок и звук. `null` — молчит.
+  final PressFeel? feel;
+
+  /// Только для самостоятельной кнопки. Составные карточки с текстовыми
+  /// полями и другими кнопками управляют фокусом самостоятельно.
+  final bool keyboard;
   final ValueChanged<bool>? onHighlightChanged;
 
   @override
@@ -35,15 +45,22 @@ class NotebookPressable extends StatefulWidget {
 
 class _NotebookPressableState extends State<NotebookPressable> {
   bool _pressed = false;
+  bool _focused = false;
 
   void _setPressed(bool value) {
-    if (_pressed == value || !mounted) return;
     setState(() => _pressed = value);
     widget.onHighlightChanged?.call(value);
+    final feel = widget.feel;
+    if (feel == null || !feel.travels) return;
+    final feedback = PressFeedbackScope.of(context);
+    value ? feedback?.press(feel) : feedback?.release(feel);
   }
 
   void _activate() {
-    if (widget.playClick) SystemSound.play(SystemSoundType.click);
+    final feel = widget.feel;
+    if (feel != null && !feel.travels) {
+      PressFeedbackScope.of(context)?.press(feel);
+    }
     widget.onTap?.call();
   }
 
@@ -51,29 +68,70 @@ class _NotebookPressableState extends State<NotebookPressable> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final pressedTint = Colors.black.withValues(alpha: 0.08);
-    return Semantics(
+    final button = Semantics(
       button: true,
       enabled: enabled,
-      child: _pulsed(
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled ? _activate : null,
-          onTapDown: enabled ? (_) => _setPressed(true) : null,
-          onTapUp: enabled ? (_) => _setPressed(false) : null,
-          onTapCancel: enabled ? () => _setPressed(false) : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 90),
-            foregroundDecoration: BoxDecoration(
-              borderRadius: widget.borderRadius,
-              color: _pressed ? pressedTint : Colors.transparent,
+      child: PressOrigin(
+        child: _touched(
+          enabled,
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: enabled ? _activate : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 70),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: widget.borderRadius,
+                color: _pressed ? pressedTint : Colors.transparent,
+                border: _focused
+                    ? Border.all(
+                        color: Theme.of(context).colorScheme.primary, width: 2)
+                    : null,
+              ),
+              child: widget.child,
             ),
-            child: widget.child,
           ),
         ),
       ),
     );
+    if (!widget.keyboard || !enabled) return button;
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (value) => setState(() => _focused = value),
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
+          _activate();
+          return null;
+        }),
+      },
+      child: button,
+    );
   }
 
-  Widget _pulsed(Widget child) =>
-      widget.pulse ? PressPulse(child: child) : child;
+  Widget _touched(bool enabled, Widget child) {
+    final travels = widget.feel?.travels ?? false;
+    return widget.pulse
+        ? PressPulse(
+            enabled: enabled,
+            instant: travels,
+            onPress: () => _setPressed(true),
+            onRelease: () => _setPressed(false),
+            onCancel: () => _setPressed(false),
+            child: child,
+          )
+        : FingerPress(
+            enabled: enabled,
+            instant: travels,
+            // Вещь с ходом нажимается сама, а у остальных сжимается то, на чём
+            // они лежат.
+            claims: travels,
+            onPress: () => _setPressed(true),
+            onRelease: () => _setPressed(false),
+            onCancel: () => _setPressed(false),
+            child: child,
+          );
+  }
 }

@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:ez_domain/ez_domain.dart' as domain;
+import 'package:ez_domain/ez_domain.dart'
+    show MemoryStatus, MemoryType, VoiceNote;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/app_database.dart';
-import 'package:ez_domain/ez_domain.dart' as domain;
-import 'package:ez_domain/ez_domain.dart';
+import '../database/sqlite_time_details.dart';
+import 'legacy_memory.dart';
 import 'memory_repository.dart';
 
 class SqliteMemoryRepository implements MemoryRepository {
@@ -17,8 +20,8 @@ class SqliteMemoryRepository implements MemoryRepository {
         _legacyPreferences = legacyPreferences,
         _closeDatabase = closeDatabase;
 
-  static const legacyStorageKey = 'memory_items_v1';
-  static const legacyMigrationKey = 'memory_items_sqlite_migrated_v1';
+  static const legacyStorageKey = LegacyMemory.key;
+  static const legacyMigrationKey = LegacyMemory.migrated;
 
   final AppDatabase _database;
   final SharedPreferences? _legacyPreferences;
@@ -30,7 +33,7 @@ class SqliteMemoryRepository implements MemoryRepository {
     final rows = await _database.select(_database.memoryItems).get();
     final userRows = [
       for (final row in rows)
-        if (!_isStarterId(row.id)) row,
+        if (!LegacyMemory.starterIds.contains(row.id)) row,
     ];
 
     if (userRows.length != rows.length) {
@@ -43,7 +46,7 @@ class SqliteMemoryRepository implements MemoryRepository {
   @override
   Future<void> upsert(domain.MemoryItem item) async {
     await _migrateLegacyItemsIfNeeded();
-    if (_isStarterId(item.id)) {
+    if (LegacyMemory.starterIds.contains(item.id)) {
       return;
     }
     await _database
@@ -56,7 +59,7 @@ class SqliteMemoryRepository implements MemoryRepository {
     await _migrateLegacyItemsIfNeeded();
     final userItems = [
       for (final item in items)
-        if (!_isStarterId(item.id)) item,
+        if (!LegacyMemory.starterIds.contains(item.id)) item,
     ];
     if (userItems.isEmpty) return;
     await _database.batch((batch) {
@@ -84,7 +87,7 @@ class SqliteMemoryRepository implements MemoryRepository {
     await _migrateLegacyItemsIfNeeded();
     final userItems = [
       for (final item in items)
-        if (!_isStarterId(item.id)) item,
+        if (!LegacyMemory.starterIds.contains(item.id)) item,
     ];
 
     await _database.transaction(() async {
@@ -110,52 +113,68 @@ class SqliteMemoryRepository implements MemoryRepository {
   Future<void> close() =>
       _closeDatabase ? _database.close() : Future<void>.value();
 
-  Future<void> _migrateLegacyItemsIfNeeded() async {
-    final prefs = _legacyPreferences ?? await SharedPreferences.getInstance();
-    if (prefs.getBool(legacyMigrationKey) == true) {
-      return;
-    }
+  Future<void>? _migration;
 
+  Future<void> _migrateLegacyItemsIfNeeded() =>
+      _migration ??= _migrate().catchError((Object error, StackTrace trace) {
+        _migration = null;
+        Error.throwWithStackTrace(error, trace);
+      });
+
+  Future<void> _migrate() async {
+    final prefs = _legacyPreferences ?? await SharedPreferences.getInstance();
     final raw = prefs.getString(legacyStorageKey);
     if (raw == null || raw.isEmpty) {
-      await prefs.setBool(legacyMigrationKey, true);
+      await LegacyMemory.finish(prefs, raw, remove: true);
       return;
     }
 
-    final decoded = jsonDecode(raw) as List<dynamic>;
-    final legacyItems = decoded.map((entry) {
-      return domain.MemoryItem.fromJson(
-        Map<String, Object?>.from(entry as Map),
-      );
-    }).where((item) {
-      return !_isStarterId(item.id);
-    }).toList();
-
-    await _database.transaction(() async {
-      for (final item in legacyItems) {
-        await _database
-            .into(_database.memoryItems)
-            .insertOnConflictUpdate(_toCompanion(item));
+    final completed = prefs.getBool(legacyMigrationKey) == true;
+    final incoming =
+        completed ? const <domain.MemoryItem>[] : LegacyMemory.decode(raw);
+    final verified = await _database.transaction(() async {
+      final table = _database.memoryItems;
+      final existing = await _database.select(table).get();
+      final ids = existing.map((row) => row.id).toSet();
+      final inserted = <domain.MemoryItem>[];
+      for (final item in incoming) {
+        // Повтор после сбоя не имеет права перезаписать отредактированную
+        // строку. Уже существующий ID всегда принадлежит действующей базе.
+        if (LegacyMemory.starterIds.contains(item.id) || !ids.add(item.id)) {
+          continue;
+        }
+        await _database.into(table).insert(_toCompanion(item));
+        inserted.add(item);
       }
-      await _deleteStarterRows();
+      final rows =
+          inserted.isEmpty ? existing : await _database.select(table).get();
+      final current = {for (final row in rows) row.id: _fromRow(row)};
+      for (final item in inserted) {
+        if (jsonEncode(current[item.id]?.toJson()) !=
+            jsonEncode(item.toJson())) {
+          throw StateError('Legacy note migration failed');
+        }
+      }
+      return LegacyMemory.isDuplicate(raw, current.values);
     });
-    await prefs.setBool(legacyMigrationKey, true);
+    // Сначала commit, затем отметка и только потом очистка старого списка.
+    await LegacyMemory.finish(prefs, raw, remove: verified);
   }
 
   Future<void> _deleteStarterRows() async {
     await (_database.delete(_database.memoryItems)
-          ..where((row) {
-            return row.id.isIn([
-              'starter-event',
-              'starter-project',
-              'starter-person',
-            ]);
-          }))
+          ..where((row) => row.id.isIn(LegacyMemory.starterIds)))
         .go();
   }
 
   MemoryItemsCompanion _toCompanion(domain.MemoryItem item) {
     return MemoryItemsCompanion(
+      timeDetailsJson: Value(SqliteTimeDetails.encode({
+        'memoryDate': item.memoryDate,
+        'createdAt': item.createdAt,
+        'updatedAt': item.updatedAt,
+        'remindAt': item.remindAt,
+      })),
       id: Value(item.id),
       type: Value(item.type.name),
       title: Value(item.title),
@@ -196,6 +215,7 @@ class SqliteMemoryRepository implements MemoryRepository {
   }
 
   domain.MemoryItem _fromRow(MemoryItemRow row) {
+    final times = SqliteTimeDetails(row.timeDetailsJson);
     return domain.MemoryItem(
       id: row.id,
       type: MemoryType.values.byName(row.type),
@@ -203,13 +223,13 @@ class SqliteMemoryRepository implements MemoryRepository {
       body: row.body,
       timeMinutes: row.timeMinutes,
       endMinutes: row.endMinutes,
-      memoryDate: row.memoryDate,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
+      memoryDate: times.read('memoryDate', row.memoryDate),
+      createdAt: times.read('createdAt', row.createdAt),
+      updatedAt: times.read('updatedAt', row.updatedAt),
       status: MemoryStatus.values.byName(row.status),
       priority: row.priority,
       tags: _decodeStringList(row.tagsJson),
-      remindAt: row.remindAt,
+      remindAt: times.optional('remindAt', row.remindAt),
       reminderSoundUri: row.reminderSoundUri,
       reminderSoundName: row.reminderSoundName,
       repeatRule: row.repeatRule,
@@ -255,11 +275,5 @@ class SqliteMemoryRepository implements MemoryRepository {
   List<String> _decodeStringList(String raw) {
     final decoded = jsonDecode(raw) as List<dynamic>;
     return decoded.cast<String>();
-  }
-
-  bool _isStarterId(String id) {
-    return id == 'starter-event' ||
-        id == 'starter-project' ||
-        id == 'starter-person';
   }
 }

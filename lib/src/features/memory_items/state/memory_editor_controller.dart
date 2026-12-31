@@ -64,7 +64,8 @@ class MemoryEditorController extends ChangeNotifier {
   bool scopeRequested;
   bool refreshNewSeriesTemplate;
   bool isRecording = false;
-  bool isSaving = false;
+  bool _writing = false;
+  bool get isSaving => _writing || _coordinator.hasPendingSave;
   bool hasSaveError = false;
   bool allowPop = false;
   bool isLeaving = false;
@@ -137,7 +138,9 @@ class MemoryEditorController extends ChangeNotifier {
 
   /// Откладывает сохранение: человек ещё печатает.
   void scheduleAutosave() {
+    final wasSaving = isSaving;
     _coordinator.schedule(canSave: _canSave, save: save);
+    if (wasSaving != isSaving) _notify();
   }
 
   /// Досохраняет отложенное — перед уходом с экрана и при сворачивании
@@ -155,7 +158,7 @@ class MemoryEditorController extends ChangeNotifier {
     final snapshot = _draft();
     final revision = _coordinator.beginSave();
     update(() {
-      isSaving = true;
+      _writing = true;
       hasSaveError = false;
     });
 
@@ -163,7 +166,7 @@ class MemoryEditorController extends ChangeNotifier {
       await _coordinator.enqueue(() => _persist(snapshot));
       if (_disposed || !_coordinator.isCurrent(revision)) return;
       update(() {
-        isSaving = false;
+        _writing = false;
         // Отметку «срок трогали» снимаем только если с начала сохранения
         // ничего из того, что попало в серию, не изменилось снова.
         if (_savedTermMatchesForm(snapshot)) {
@@ -173,7 +176,7 @@ class MemoryEditorController extends ChangeNotifier {
     } catch (_) {
       if (_disposed || !_coordinator.isCurrent(revision)) return;
       update(() {
-        isSaving = false;
+        _writing = false;
         hasSaveError = true;
       });
     }

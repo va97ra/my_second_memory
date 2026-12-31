@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:ez_data/ez_data.dart' show ErrorArea, ErrorJournal;
 
 import 'security_provider.dart';
 
@@ -12,7 +13,10 @@ enum SecurityGateProblem { wrongPin, pinLocked, biometricsUnavailable }
 /// Сам PIN сюда не попадает дальше вызова: он приходит из поля ввода, уходит
 /// в сессию и не сохраняется.
 class SecurityGateController extends ChangeNotifier {
-  SecurityGateController(this._session);
+  SecurityGateController(this._session, {ErrorJournal? journal})
+      : _journal = journal;
+
+  final ErrorJournal? _journal;
 
   final SecuritySessionController _session;
 
@@ -30,7 +34,6 @@ class SecurityGateController extends ChangeNotifier {
   Duration? retryAfter;
   Timer? _retryTimer;
 
-  bool _biometricAttempted = false;
   bool _disposed = false;
 
   @override
@@ -40,34 +43,35 @@ class SecurityGateController extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Биометрию спрашивают один раз за показ карточки: иначе системный запрос
-  /// открывался бы заново на каждом кадре.
-  bool takeBiometricAttempt() {
-    if (_biometricAttempted || biometricBusy) return false;
-    _biometricAttempted = true;
-    return true;
-  }
-
   /// Переход между двумя способами открыть замок.
   void switchTo({required bool pinFallback}) {
+    if (pinUnlockBusy || biometricBusy) return;
     showPinFallback = pinFallback;
-    if (!pinFallback) _biometricAttempted = false;
-    problem = null;
+    problem = pinFallback && retryAfter != null
+        ? SecurityGateProblem.pinLocked
+        : null;
     _notify();
   }
 
-  /// Открывает защищённое хранилище. Оно может не ответить, поэтому ожидание
-  /// ограничено: без этого приложение не показало бы вообще ничего.
-  Future<void> load() async {
+  Future<void>? _starting;
+
+  /// Два нажатия «Повторить» дожидаются одного открытия, в том числе
+  /// когда приложение ещё возвращает данные после прерванного импорта.
+  Future<void> load() =>
+      _starting ??= _load().whenComplete(() => _starting = null);
+
+  Future<void> _load() async {
+    if (_disposed) return;
     isLoading = true;
     startupError = null;
     _notify();
     try {
-      await _session.load().timeout(const Duration(seconds: 8));
+      await _session.load();
       // Ожидание, начатое до перезапуска, продолжается: его видно сразу.
       // Без PIN ждать нечего.
-      if (_session.hasPin) await _refreshRetryDelay();
-    } on Object catch (error) {
+      if (!_disposed && _session.hasPin) await _refreshRetryDelay();
+    } on Object catch (error, stack) {
+      _journal?.capture(ErrorArea.security, error, stack);
       startupError = error.toString();
     } finally {
       isLoading = false;
@@ -76,6 +80,7 @@ class SecurityGateController extends ChangeNotifier {
   }
 
   Future<void> createInitialPin(String pin) async {
+    if (setupBusy) return;
     if (pin.isEmpty) {
       problem = SecurityGateProblem.wrongPin;
       _notify();
@@ -87,7 +92,15 @@ class SecurityGateController extends ChangeNotifier {
     _notify();
     try {
       await _session.setPin(pin);
-      offerBiometrics = true;
+      if (_disposed) return;
+      offerBiometrics = await _session.canOfferBiometrics().timeout(
+            const Duration(seconds: 4),
+            onTimeout: () => false,
+          );
+    } on Object catch (error, stack) {
+      _journal?.capture(ErrorArea.security, error, stack);
+      // После частичной записи PIN повторно читаем состояние хранилища.
+      startupError = error.toString();
     } finally {
       setupBusy = false;
       _notify();
@@ -96,10 +109,15 @@ class SecurityGateController extends ChangeNotifier {
 
   /// Включает биометрию. Возвращает false, если устройство её не даёт.
   Future<bool> enableInitialBiometrics() async {
+    if (biometricBusy) return false;
     biometricBusy = true;
     _notify();
     try {
       return await _session.setBiometricsEnabled(true);
+    } on Object catch (error, stack) {
+      _journal?.capture(ErrorArea.security, error, stack);
+      // PIN уже создан. Ошибка датчика не должна отменять вход по PIN.
+      return false;
     } finally {
       biometricBusy = false;
       offerBiometrics = false;
@@ -108,7 +126,9 @@ class SecurityGateController extends ChangeNotifier {
   }
 
   Future<void> unlockWithPin(String pin) async {
-    if (pinUnlockBusy || retryAfter != null) return;
+    if (_disposed || pinUnlockBusy || biometricBusy || retryAfter != null) {
+      return;
+    }
     if (pin.isEmpty) {
       problem = SecurityGateProblem.wrongPin;
       _notify();
@@ -121,7 +141,10 @@ class SecurityGateController extends ChangeNotifier {
     try {
       final ok = await _session.unlockWithPin(pin);
       problem = ok ? null : SecurityGateProblem.wrongPin;
-      if (!ok) await _refreshRetryDelay();
+      if (!ok && !_disposed) await _refreshRetryDelay();
+    } on Object catch (error, stack) {
+      _journal?.capture(ErrorArea.security, error, stack);
+      startupError = error.toString();
     } finally {
       pinUnlockBusy = false;
       _notify();
@@ -129,12 +152,17 @@ class SecurityGateController extends ChangeNotifier {
   }
 
   Future<void> unlockWithBiometrics() async {
+    if (_disposed || biometricBusy || pinUnlockBusy || showPinFallback) return;
     biometricBusy = true;
     problem = null;
     _notify();
     var ok = false;
     try {
       ok = await _session.unlockWithBiometrics();
+    } on Object catch (error, stack) {
+      _journal?.capture(ErrorArea.security, error, stack);
+      // Хранилище может отказать и после ответа датчика. PIN остаётся доступен.
+      ok = false;
     } finally {
       // Занятость снимается при любом исходе: иначе после ошибки кнопки замка
       // молчали бы до перезапуска.
@@ -146,7 +174,9 @@ class SecurityGateController extends ChangeNotifier {
 
   /// Спрашивает у хранилища, ждёт ли замок, и запускает отсчёт.
   Future<void> _refreshRetryDelay() async {
-    final delay = await _session.pinRetryDelay();
+    final delay =
+        await _session.pinRetryDelay().timeout(const Duration(seconds: 8));
+    if (_disposed) return;
     _retryTimer?.cancel();
     retryAfter = delay;
     if (delay == null) return;

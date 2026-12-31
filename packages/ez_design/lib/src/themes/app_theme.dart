@@ -41,7 +41,6 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     panelSurface: surface,
     raisedSurface: surfaceHigh,
     nestedSurface: isDark ? const Color(0xFF303E4B) : const Color(0xFFE5E0D3),
-    calendarTile: isDark ? const Color(0xFF202A34) : const Color(0xFFF2EEE4),
     weekdaySurface: isDark ? const Color(0xFF2A3642) : const Color(0xFFE8E2D2),
     borderStart: isDark ? const Color(0xFF718397) : const Color(0xFF96907F),
     borderEnd: isDark ? const Color(0xFF344351) : const Color(0xFFDDD8C8),

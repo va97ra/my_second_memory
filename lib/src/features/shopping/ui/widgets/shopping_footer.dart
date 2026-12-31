@@ -1,5 +1,4 @@
 import 'package:ez_core/ez_core.dart';
-import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
@@ -42,7 +41,7 @@ class _ShoppingFooterState extends State<ShoppingFooter> {
     final list = widget.list;
     final hasAction = list.isConfirmed || canConfirmShopping(list);
     return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 170),
       curve: Curves.easeOutCubic,
       alignment: Alignment.bottomCenter,
       child: list.items.isEmpty && !hasAction
@@ -60,9 +59,8 @@ class _ShoppingFooterState extends State<ShoppingFooter> {
 
   Widget _panel(BuildContext context, {required bool hasAction}) {
     final strings = AppStrings.of(context);
-    final theme = Theme.of(context);
     final confirmed = widget.list.isConfirmed;
-    final amount = formatMoneyWithMark(
+    final amount = strings.money(
       widget.list.spent.toString(),
       widget.list.spentCurrencyCode ?? widget.currencyCode,
     );
@@ -78,7 +76,7 @@ class _ShoppingFooterState extends State<ShoppingFooter> {
       busy: _busy,
     );
     const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
+      borderRadius: BorderRadius.all(Radius.circular(8)),
     );
     const insets = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
     const minimumSize = Size(0, 68);
@@ -99,23 +97,16 @@ class _ShoppingFooterState extends State<ShoppingFooter> {
         style: OutlinedButton.styleFrom(
           minimumSize: minimumSize,
           padding: insets,
-          shape: shape,
         ),
         child: content,
       );
     }
-    final shades = AccentShades.of(theme.colorScheme.primary);
     return FilledButton(
       key: const ValueKey('shopping_confirm'),
       onPressed: _busy ? null : () => _submit(widget.onConfirm),
       style: FilledButton.styleFrom(
-        backgroundColor: shades.deep,
-        foregroundColor: readableInkOn(shades.deep),
-        elevation: 0,
-        side: BorderSide.none,
         minimumSize: minimumSize,
         padding: insets,
-        shape: shape,
       ),
       child: content,
     );

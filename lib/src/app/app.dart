@@ -6,18 +6,31 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ez_core/ez_core.dart';
+import 'package:ez_data/ez_data.dart' show ErrorArea, ReminderAccess;
+import '../shared/state/error_journal_provider.dart';
+import 'settings_task.dart';
+import 'reminder_session.dart';
+import 'local_diary_operations.dart';
 import '../navigation/app_router.dart';
 import 'package:ez_design/ez_design.dart';
 import '../features/security/security.dart';
 import '../features/sync/sync.dart';
+import '../platform/android/recents_privacy.dart';
 import '../platform/windows/windows_desktop.dart';
 import '../platform/windows/windows_phone_frame.dart';
 import 'app_shell.dart';
+import 'diary_operation_guard.dart';
+import 'feel/press_feel_host.dart';
 import 'theme/app_content_font_controller.dart';
 import 'theme/app_theme_controller.dart';
 import 'theme/app_theme_data_provider.dart';
 import 'locale/app_locale_controller.dart';
 import '../shared/state/notification_providers.dart';
+
+final _canOpenNotification = Provider<bool>((ref) =>
+    !ref.watch(settingsTaskProvider) &&
+    !ref.watch(localDiaryOperationsProvider) &&
+    ref.watch(securitySessionProvider.select((s) => s.canReadData)));
 
 class EzhednevnikV2App extends ConsumerStatefulWidget {
   const EzhednevnikV2App({super.key});
@@ -28,18 +41,25 @@ class EzhednevnikV2App extends ConsumerStatefulWidget {
 
 class _EzhednevnikV2AppState extends ConsumerState<EzhednevnikV2App> {
   StreamSubscription<String>? _notificationSubscription;
+  String? _pendingNotification;
   late final AppLifecycleListener _lifecycleObserver;
   late final ProviderSubscription<bool> _securityUnlockSubscription;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual(
+      securitySessionProvider.select((session) => session.privatePreview),
+      (_, hidden) => unawaited(setPrivatePreview(hidden)),
+      fireImmediately: true,
+    );
+    ref.listenManual(reminderSessionProvider, (_, next) {});
     _securityUnlockSubscription = ref.listenManual(
-      securitySessionProvider.select((session) => session.isUnlocked),
-      (_, isUnlocked) {
+      securitySessionProvider.select((session) => session.canReadData),
+      (_, available) {
         ref
             .read(syncControllerProvider.notifier)
-            .localDataAvailabilityChanged(isUnlocked);
+            .localDataAvailabilityChanged(available);
       },
       fireImmediately: true,
     );
@@ -48,13 +68,23 @@ class _EzhednevnikV2AppState extends ConsumerState<EzhednevnikV2App> {
       onShow: () => ref.read(syncControllerProvider.notifier).appShown(),
       onResume: () {
         ref.read(syncControllerProvider.notifier).schedule(Duration.zero);
+        unawaited(ref.read(reminderAccessProvider)?.refresh());
       },
     );
+    ref.listenManual(_canOpenNotification, (_, available) {
+      if (available && _pendingNotification != null) {
+        scheduleMicrotask(_openPendingNotification);
+      }
+    });
     Future<void>.microtask(_initializeNotifications);
     Future<void>.microtask(() async {
+      if (!mounted) return;
       try {
         await ref.read(syncControllerProvider.notifier).load();
-      } catch (_) {
+      } catch (error, stack) {
+        if (mounted) {
+          ref.read(errorJournalProvider)?.capture(ErrorArea.sync, error, stack);
+        }
         // Cloud synchronization is optional and must not block local startup.
       }
     });
@@ -97,25 +127,34 @@ class _EzhednevnikV2AppState extends ConsumerState<EzhednevnikV2App> {
   }
 
   Future<void> _initializeNotifications() async {
+    if (!mounted) return;
+    final journal = ref.read(errorJournalProvider);
     final notifications = ref.read(notificationServiceProvider);
     _notificationSubscription = notifications.openedItemIds.listen((itemId) {
       if (mounted) {
-        _openNotificationItem(itemId);
+        _pendingNotification = itemId;
+        _openPendingNotification();
       }
-    });
+    },
+        onError: (Object error, StackTrace stack) =>
+            journal?.capture(ErrorArea.notifications, error, stack));
     try {
       await notifications.initialize();
-    } catch (_) {
-      // The app remains usable when notifications are unavailable.
+    } catch (error, stack) {
+      journal?.capture(ErrorArea.notifications, error, stack);
     }
   }
 
   /// Уведомление открывает запись без переворота листа: лист принадлежит
   /// оболочке, а сюда, выше маршрутов, она не дотягивается — и незачем.
-  void _openNotificationItem(String itemId) {
-    ref
-        .read(appRouterProvider)
-        .go('/memory/item/${Uri.encodeComponent(itemId)}');
+  void _openPendingNotification() {
+    final itemId = _pendingNotification;
+    if (!mounted || itemId == null || !ref.read(_canOpenNotification)) return;
+    _pendingNotification = null;
+    final router = ref.read(appRouterProvider);
+    router.go(itemId == ReminderAccess.settingsTarget
+        ? '/settings/reminders'
+        : '/memory/item/${Uri.encodeComponent(itemId)}');
   }
 
   @override
@@ -147,46 +186,47 @@ class _EzhednevnikV2AppState extends ConsumerState<EzhednevnikV2App> {
     );
 
     return MaterialApp.router(
-        debugShowCheckedModeBanner: false,
-        onGenerateTitle: (context) => AppStrings.of(context).appTitle,
-        theme: selectedTheme,
-        darkTheme: selectedTheme,
-        themeMode: brightness == Brightness.dark
-            ? ThemeMode.dark
-            : ThemeMode.light,
-        locale: locale,
-        supportedLocales: AppStrings.supportedLocales,
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        routerConfig: ref.watch(appRouterProvider),
-        builder: (context, child) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          final overlayStyle = SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            statusBarIconBrightness:
-                isDark ? Brightness.light : Brightness.dark,
-            statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
-            systemNavigationBarColor:
-                AppSurfacePalette.of(context).navigationSurface,
-            systemNavigationBarIconBrightness:
-                isDark ? Brightness.light : Brightness.dark,
-          );
+      debugShowCheckedModeBanner: false,
+      onGenerateTitle: (context) => AppStrings.of(context).appTitle,
+      theme: selectedTheme,
+      darkTheme: selectedTheme,
+      themeMode:
+          brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      locale: locale,
+      supportedLocales: AppStrings.supportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      routerConfig: ref.watch(appRouterProvider),
+      builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor:
+              AppSurfacePalette.of(context).navigationSurface,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+        );
 
-          // Оболочка стоит выше навигатора: панели живут одни на всё
-          // приложение, страницы приходят и уходят под ними, и переворот листа
-          // достаётся только странице. Замок закрывает и панели тоже.
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: overlayStyle,
-            child: WindowsPhoneFrame(
+        // Оболочка стоит выше навигатора: панели живут одни на всё
+        // приложение, страницы приходят и уходят под ними, и переворот листа
+        // достаётся только странице. Замок закрывает и панели тоже.
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: WindowsPhoneFrame(
+            child: PressFeelHost(
               child: SecurityGate(
-                child: AppShell(child: child ?? const SizedBox.shrink()),
+                child: DiaryOperationGuard(
+                    child: AppShell(child: child ?? const SizedBox.shrink())),
               ),
             ),
-          );
-        },
-      );
+          ),
+        );
+      },
+    );
   }
 }

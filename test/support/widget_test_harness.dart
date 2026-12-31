@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'test_restore_journal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/state/production_calendar_provider.dart';
 import 'package:ezhednevnik_v2/src/app/local_storage_scope_provider.dart';
+import 'package:ezhednevnik_v2/src/features/memory_items/ui/widgets/memory_sticker.dart';
 
 /// Общая обстановка виджет-тестов: форматы дат и пустые настройки.
 ///
@@ -36,6 +38,22 @@ Future<void> openTab(WidgetTester tester, String tab) async {
   await tester.tap(find.byKey(ValueKey('bottom_$tab')));
   await tester.pumpAndSettle();
 }
+
+/// При прямом открытии системный возврат дожидается движения страницы.
+/// Даём кадрам пройти до завершения запроса, даже если горит индикатор.
+Future<void> pressSystemBack(WidgetTester tester) async {
+  final handled = tester.binding.handlePopRoute();
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(await handled, isTrue);
+}
+
+/// Запись в списке. Ближайшее дело ленты названо ещё и в карточке дня.
+Finder findSticker(String title) => find.descendant(
+      of: find.byType(MemorySticker),
+      matching: find.text(title),
+    );
 
 /// Заводит новую записку: окно записок, затем плюс.
 Future<void> openNewNote(WidgetTester tester) async {
@@ -69,6 +87,9 @@ class OfflineProductionSource implements ProductionCalendarSource {
 }
 
 class TestLocalStorageScope implements LocalStorageScope {
+  @override
+  final RestoreJournal restoreJournal = TestRestoreJournal();
+
   @override
   final memoryRepository = const LocalMemoryRepository();
 

@@ -1,4 +1,4 @@
-import 'shopping_catalog.dart';
+import 'shopping_input.dart';
 
 /// Заготовка, которую человек убрал из разделов.
 ///

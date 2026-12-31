@@ -1,7 +1,7 @@
 import 'package:ezhednevnik_v2/src/features/settings/ui/settings_screen.dart';
 import 'package:ezhednevnik_v2/src/platform/windows/windows_desktop_contract.dart';
 import 'package:ezhednevnik_v2/src/platform/windows/windows_startup_controller.dart';
-import 'package:ezhednevnik_v2/src/features/settings/ui/widgets/settings_toggle.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/rows/settings_toggle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

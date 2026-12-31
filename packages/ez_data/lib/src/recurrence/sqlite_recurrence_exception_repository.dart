@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../database/sqlite_time_details.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'recurrence_exception_repository.dart';
 
@@ -105,6 +106,11 @@ class SqliteRecurrenceExceptionRepository
     RecurrenceOccurrenceException exception,
   ) {
     return RecurrenceOccurrenceExceptionRowsCompanion.insert(
+      timeDetailsJson: Value(SqliteTimeDetails.encode({
+        'occurrenceDate': exception.occurrenceDate,
+        'createdAt': exception.createdAt,
+        'updatedAt': exception.updatedAt,
+      })),
       id: exception.id,
       seriesId: exception.seriesId,
       occurrenceDate: exception.occurrenceDate,
@@ -129,16 +135,17 @@ class SqliteRecurrenceExceptionRepository
     final itemJson = row.itemJson == null
         ? null
         : Map<String, Object?>.from(jsonDecode(row.itemJson!) as Map);
+    final times = SqliteTimeDetails(row.timeDetailsJson);
     return RecurrenceOccurrenceException(
       id: row.id,
       seriesId: row.seriesId,
-      occurrenceDate: row.occurrenceDate,
+      occurrenceDate: times.read('occurrenceDate', row.occurrenceDate),
       kind: RecurrenceOccurrenceExceptionKind.values.byName(row.kind),
       item: itemJson == null ? null : MemoryItem.fromJson(itemJson),
       survivesMemoryDeletion:
           itemJson?['_survivesMemoryDeletion'] as bool? ?? false,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
+      createdAt: times.read('createdAt', row.createdAt),
+      updatedAt: times.read('updatedAt', row.updatedAt),
     );
   }
 

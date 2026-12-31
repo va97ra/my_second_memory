@@ -6,57 +6,68 @@ import '../../state/app_hints_provider.dart';
 import '../page_hint_button.dart';
 import 'app_back_button.dart';
 
-/// Шапка главной страницы: одна маленькая карточка на все страницы.
+/// Шапка страницы: название и живая строка слева, кнопки справа.
 ///
-/// Сведения — либо просто [title], либо своя сборка [center] на основе
+/// Сведения — либо [title] с [live], либо своя сборка [center] на основе
 /// [NotebookHeaderTitle].
 class MainPageHeader extends ConsumerWidget {
   const MainPageHeader({
     this.title,
+    this.live,
     this.center,
     this.backLocation,
     this.hint,
-    this.leading = const [],
-    this.trailing = const [],
-    this.cardKey,
+    this.actions = const [],
+    this.last,
+    this.rowKey,
     super.key,
   }) : assert((title == null) != (center == null));
 
   final String? title;
+
+  /// Что сейчас важно на этой странице, одной фразой.
+  final String? live;
   final Widget? center;
+
+  /// Куда ведёт «назад». Только у вложенных страниц: разделы и инструменты
+  /// открывают с панелей, и возвращаться с них некуда.
   final String? backLocation;
 
-  /// Что можно сделать на этой странице. Кнопка встаёт второй от края.
-  ///
-  /// Выключенные подсказки убирают и кнопку, и слот: шапка не остаётся с дырой
-  /// на месте кнопки.
+  /// Что можно сделать на этой странице. Выключенные подсказки убирают кнопку
+  /// совсем, и название занимает её место.
   final String? hint;
 
-  /// Кнопки слева, первая стоит у самого края.
-  final List<Widget> leading;
+  /// Кнопки слева от подсказки.
+  final List<Widget> actions;
 
-  /// Кнопки справа, последняя стоит у самого края.
-  final List<Widget> trailing;
-  final Key? cardKey;
+  /// Кнопка у самого края: главная кнопка страницы или стрелка «вперёд».
+  final Widget? last;
+  final Key? rowKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final left = [
-      if (backLocation case final location?)
-        AppBackButton(fallbackLocation: location),
-      ...leading,
-    ];
-    if (hint != null && ref.watch(appHintsProvider)) {
-      left.insert(left.isEmpty ? 0 : 1, PageHintButton(hint: hint!));
-    }
-    return NotebookPageHeader(
-      cardKey: cardKey,
-      leading: left,
-      trailing: trailing,
-      child: center ??
-          NotebookHeaderTitle(
-            title: Text(title!, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
+    final showHint = hint != null && ref.watch(appHintsProvider);
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: notebookHeaderInset),
+        child: NotebookPageHeader(
+          rowKey: rowKey,
+          back: backLocation == null
+              ? null
+              : AppBackButton(fallbackLocation: backLocation),
+          buttons: [
+            ...actions,
+            if (showHint) PageHintButton(hint: hint!),
+            if (last case final last?) last,
+          ],
+          child: center ??
+              NotebookHeaderTitle(
+                title: Text(title!),
+                live: live == null ? null : Text(live!),
+              ),
+        ),
+      ),
     );
   }
 }

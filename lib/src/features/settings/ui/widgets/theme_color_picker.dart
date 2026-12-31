@@ -1,6 +1,8 @@
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
+import 'theme_color_track.dart';
+
 /// Палитра карточки темы: оттенок, яркость и прозрачность тремя полосами.
 ///
 /// На каждом движении ручки цвет уходит в [onChanged], чтобы образцы и сама
@@ -25,6 +27,18 @@ class ThemeColorPicker extends StatefulWidget {
 }
 
 class _ThemeColorPickerState extends State<ThemeColorPicker> {
+  static const _hues = LinearGradient(
+    colors: [
+      Color(0xFFFF3333),
+      Color(0xFFFFFF33),
+      Color(0xFF33FF33),
+      Color(0xFF33FFFF),
+      Color(0xFF3333FF),
+      Color(0xFFFF33FF),
+      Color(0xFFFF3333),
+    ],
+  );
+
   late ColorTone _tone;
   late double _opacity;
   Color? _lastEmitted;
@@ -77,92 +91,43 @@ class _ThemeColorPickerState extends State<ThemeColorPicker> {
       AppPalette.paper,
     );
 
-    Widget track(
-      String key,
-      String label,
-      double value,
-      LinearGradient gradient,
-      Color thumb,
-      void Function(double position) onChanged,
-      double step,
-    ) {
-      void stepBy(double delta) {
-        onChanged(value + delta);
-        widget.onChangeEnd();
-      }
-
-      return Row(
-        children: [
-          SizedBox(
-            width: 96,
-            child: ExcludeSemantics(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: ColorGradientTrack(
-              key: ValueKey('theme_color_$key'),
-              semanticLabel: label,
-              value: value,
-              gradient: gradient,
-              thumbColor: thumb,
-              onChanged: onChanged,
-              onChangeEnd: widget.onChangeEnd,
-              onDecrease: () => stepBy(-step),
-              onIncrease: () => stepBy(step),
-            ),
-          ),
-        ],
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        track(
-          'hue',
-          isRu ? 'Цвет' : 'Colour',
-          _tone.hue / 360,
-          const LinearGradient(
-            colors: [
-              Color(0xFFFF3333),
-              Color(0xFFFFFF33),
-              Color(0xFF33FF33),
-              Color(0xFF33FFFF),
-              Color(0xFF3333FF),
-              Color(0xFFFF33FF),
-              Color(0xFFFF3333),
-            ],
-          ),
-          _tone.thumbColor,
-          (position) => _emit(tone: _tone.withHuePosition(position)),
-          0.02,
+        ThemeColorTrack(
+          key: const ValueKey('theme_color_hue'),
+          label: isRu ? 'Цвет' : 'Colour',
+          value: _tone.hue / 360,
+          gradient: _hues,
+          thumbColor: _tone.thumbColor,
+          onChanged: (position) => _emit(tone: _tone.withHuePosition(position)),
+          onChangeEnd: widget.onChangeEnd,
+          step: 0.02,
         ),
-        track(
-          'brightness',
-          isRu ? 'Яркость' : 'Brightness',
-          _tone.tone,
-          LinearGradient(
+        ThemeColorTrack(
+          key: const ValueKey('theme_color_brightness'),
+          label: isRu ? 'Яркость' : 'Brightness',
+          value: _tone.tone,
+          gradient: LinearGradient(
             colors: [_tone.lightestColor, _tone.vividColor, _tone.darkestColor],
             stops: const [0, 0.5, 1],
           ),
-          solid,
-          (position) => _emit(tone: _tone.withTonePosition(position)),
-          0.04,
+          thumbColor: solid,
+          onChanged: (position) =>
+              _emit(tone: _tone.withTonePosition(position)),
+          onChangeEnd: widget.onChangeEnd,
+          step: 0.04,
         ),
-        track(
-          'opacity',
-          isRu ? 'Прозрачность' : 'Opacity',
-          _opacityPosition,
-          LinearGradient(colors: [faint, solid]),
-          Color.alphaBlend(solid.withValues(alpha: _opacity), AppPalette.paper),
-          (position) => _emit(opacity: _opacityAt(position)),
-          0.05,
+        ThemeColorTrack(
+          key: const ValueKey('theme_color_opacity'),
+          label: isRu ? 'Прозрачность' : 'Opacity',
+          value: _opacityPosition,
+          gradient: LinearGradient(colors: [faint, solid]),
+          thumbColor: Color.alphaBlend(
+              solid.withValues(alpha: _opacity), AppPalette.paper),
+          onChanged: (position) => _emit(opacity: _opacityAt(position)),
+          onChangeEnd: widget.onChangeEnd,
+          step: 0.05,
         ),
       ],
     );

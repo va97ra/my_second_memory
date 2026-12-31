@@ -3,14 +3,15 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../shared/ui/section_label.dart';
+import '../../../navigation/page_navigation.dart';
 import '../../../shared/ui/memory_card/even_wrap.dart';
 import '../../../shared/ui/memory_card/sticker_paper.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../../accounts/accounts.dart' show accountCardColumns;
 import '../state/shopping_selectors.dart';
+import 'shopping_plan_text.dart';
 import 'widgets/shopping_card.dart';
-import 'widgets/shopping_section_label.dart';
 
 /// Вкладка «Покупки»: закупки карточками по две в ряд, как аккаунты.
 ///
@@ -39,14 +40,14 @@ class ShoppingScreen extends ConsumerWidget {
           slivers: [
             MainSliverAppBar(
               title: strings.shopping,
-              backLocation: '/calendar',
+              live: _live(context, ref.watch(shoppingNextProvider)),
               hint: strings.shoppingPageHint,
-              trailing: IconButton(
+              last: IconButton(
                 key: const ValueKey('shopping_add'),
                 tooltip: strings.addShopping,
                 onPressed: () => _create(context),
-                icon: const Icon(Icons.add_rounded, size: 22),
-                style: notebookIconButtonStyle(),
+                icon: const Icon(AppIcons.add, size: 24),
+                style: sectionIconButtonStyle(context),
               ),
             ),
             SliverPadding(
@@ -66,11 +67,11 @@ class ShoppingScreen extends ConsumerWidget {
                       onAction: () => _create(context),
                     ),
                   if (tab.ahead.isNotEmpty) ...[
-                    ShoppingSectionLabel(strings.shoppingAhead),
+                    SectionLabel(strings.shoppingAhead),
                     grid(tab.ahead),
                   ],
                   if (tab.confirmed.isNotEmpty) ...[
-                    ShoppingSectionLabel(strings.shoppingConfirmedSection),
+                    SectionLabel(strings.shoppingConfirmedSection),
                     grid(tab.confirmed),
                   ],
                 ],
@@ -82,5 +83,21 @@ class ShoppingScreen extends ConsumerWidget {
     );
   }
 
-  void _create(BuildContext context) => context.pageTurnPush('/shopping/new');
+  String? _live(BuildContext context, ({DateTime? day, int left})? next) {
+    if (next == null) return null;
+    final strings = AppStrings.of(context);
+    final day = next.day;
+    if (day == null) return strings.shoppingToBuy(next.left);
+    return strings.shoppingNext(
+      shoppingDayText(
+        strings,
+        Localizations.localeOf(context).languageCode,
+        day,
+        today: DateTime.now(),
+      ),
+      next.left,
+    );
+  }
+
+  void _create(BuildContext context) => context.openPage('/shopping/new');
 }

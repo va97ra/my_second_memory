@@ -1,12 +1,15 @@
 import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/ui/keycap_picker_sheet.dart';
 import '../../state/memory_item_commands.dart';
+import '../../../../shared/ui/save_feedback.dart';
 import 'delete_scope_sheet.dart';
 
-enum _StickerAction { move, archive, delete }
+enum _StickerAction { move, archive, restore, delete }
 
 /// Меню карточки по долгому нажатию. Отметка о выполнении здесь не нужна: для неё
 /// квадратик на самой карточке.
@@ -16,34 +19,39 @@ Future<void> showMemoryStickerMenu(
   MemoryItem item,
 ) async {
   final strings = AppStrings.of(context);
-  final action = await showModalBottomSheet<_StickerAction>(
-    context: context,
-    builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!item.isUndated)
-            ListTile(
-              key: ValueKey('sticker_move_${item.id}'),
-              leading: const Icon(Icons.event_rounded),
-              title: Text(strings.moveToDay),
-              onTap: () => Navigator.of(sheet).pop(_StickerAction.move),
-            ),
-          ListTile(
-            key: ValueKey('sticker_archive_${item.id}'),
-            leading: const Icon(Icons.archive_rounded),
-            title: Text(strings.archiveRecord),
-            onTap: () => Navigator.of(sheet).pop(_StickerAction.archive),
+  final action = await showKeycapMenu(
+    context,
+    options: [
+      if (item.isArchived)
+        KeycapOption(
+          _StickerAction.restore,
+          strings.restoreRecord,
+          icon: Icons.unarchive_rounded,
+          key: ValueKey('sticker_restore_${item.id}'),
+        )
+      else ...[
+        if (!item.isUndated)
+          KeycapOption(
+            _StickerAction.move,
+            strings.moveToDay,
+            icon: Icons.event_rounded,
+            key: ValueKey('sticker_move_${item.id}'),
           ),
-          ListTile(
-            key: ValueKey('sticker_delete_${item.id}'),
-            leading: const Icon(Icons.delete_rounded),
-            title: Text(strings.delete),
-            onTap: () => Navigator.of(sheet).pop(_StickerAction.delete),
-          ),
-        ],
-      ),
-    ),
+        KeycapOption(
+          _StickerAction.archive,
+          strings.archiveRecord,
+          icon: Icons.archive_rounded,
+          key: ValueKey('sticker_archive_${item.id}'),
+        ),
+        KeycapOption(
+          _StickerAction.delete,
+          strings.delete,
+          icon: Icons.delete_rounded,
+          danger: true,
+          key: ValueKey('sticker_delete_${item.id}'),
+        ),
+      ],
+    ],
   );
   if (action == null || !context.mounted) return;
 
@@ -55,11 +63,18 @@ Future<void> showMemoryStickerMenu(
         firstDate: DateTime(2000),
         lastDate: DateTime(2100),
       );
-      if (picked != null) await moveMemoryToDay(ref, item, picked);
+      if (picked != null && context.mounted) {
+        await saveWithFeedback(context, moveMemoryToDay(ref, item, picked));
+      }
+    case _StickerAction.restore:
+      await saveWithFeedback(context, restoreMemory(ref, item));
     case _StickerAction.archive:
-      archiveMemory(ref, item);
+      await saveWithFeedback(context, archiveMemory(ref, item));
     case _StickerAction.delete:
       final scope = await askMemoryDelete(context, item);
-      if (scope != null) await deleteMemory(ref, item, scope);
+      if (scope != null && context.mounted) {
+        PressFeedbackScope.of(context)?.press(PressFeel.discard);
+        await saveWithFeedback(context, deleteMemory(ref, item, scope));
+      }
   }
 }

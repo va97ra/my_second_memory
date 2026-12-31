@@ -61,7 +61,7 @@ void main() {
     );
     await tester.tap(find.text('Платёж').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButton<PaymentCategory>));
+    await tester.tap(find.byKey(const ValueKey('payment_category')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Подписка').last);
     await tester.pumpAndSettle();

@@ -37,9 +37,9 @@ class CalendarHeader extends StatelessWidget {
     ];
 
     return MainPageHeader(
-      cardKey: const ValueKey('calendar_header_card'),
+      rowKey: const ValueKey('calendar_header_card'),
       hint: strings.calendarPageHint,
-      leading: [
+      actions: [
         IconButton(
           key: const ValueKey('calendar_previous_month'),
           tooltip: showsYear ? strings.previousYear : strings.previousMonth,
@@ -47,8 +47,6 @@ class CalendarHeader extends StatelessWidget {
           icon: const Icon(Icons.chevron_left_rounded, size: 24),
           style: notebookIconButtonStyle(),
         ),
-      ],
-      trailing: [
         IconButton(
           key: const ValueKey('calendar_today'),
           tooltip: strings.today,
@@ -56,14 +54,14 @@ class CalendarHeader extends StatelessWidget {
           icon: const Icon(Icons.today_rounded, size: 22),
           style: notebookIconButtonStyle(),
         ),
-        IconButton(
-          key: const ValueKey('calendar_next_month'),
-          tooltip: showsYear ? strings.nextYear : strings.nextMonth,
-          onPressed: () => onChangeMonth(1),
-          icon: const Icon(Icons.chevron_right_rounded, size: 24),
-          style: notebookIconButtonStyle(),
-        ),
       ],
+      last: IconButton(
+        key: const ValueKey('calendar_next_month'),
+        tooltip: showsYear ? strings.nextYear : strings.nextMonth,
+        onPressed: () => onChangeMonth(1),
+        icon: const Icon(Icons.chevron_right_rounded, size: 24),
+        style: notebookIconButtonStyle(),
+      ),
       center: NotebookHeaderTitle(
         title: Tooltip(
           message: strings.productionCalendar,
@@ -71,18 +69,15 @@ class CalendarHeader extends StatelessWidget {
             key: const ValueKey('production_calendar_open'),
             onTap: () => ProductionCalendarDialog.show(context, visibleMonth),
             borderRadius: BorderRadius.circular(4),
-            child: Center(
-              child: showsYear
-                  ? Text(
-                      '${visibleMonth.year}',
-                      key: const ValueKey('calendar_year_label'),
-                      maxLines: 1,
-                    )
-                  : CalendarMonthLabel(month: visibleMonth, locale: locale),
-            ),
+            child: showsYear
+                ? Text(
+                    '${visibleMonth.year}',
+                    key: const ValueKey('calendar_year_label'),
+                  )
+                : CalendarMonthLabel(month: visibleMonth, locale: locale),
           ),
         ),
-        details: legend.isEmpty ? null : CalendarShiftLegend(legend),
+        live: legend.isEmpty ? null : CalendarShiftLegend(legend),
       ),
     );
   }

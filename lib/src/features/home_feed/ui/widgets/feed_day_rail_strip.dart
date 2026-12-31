@@ -1,7 +1,7 @@
+import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../shared/ui/memory_card/memory_card_paper.dart';
 import 'feed_day_rail_day.dart';
 import 'feed_day_rail_paper.dart';
 import 'feed_day_scale.dart';
@@ -22,7 +22,7 @@ class FeedDayRailStrip extends StatelessWidget {
   /// День под пальцем. Пусто, пока палец не на шкале.
   final int? activeIndex;
 
-  /// Цвет отметки сегодня. Спрашивают снаружи листа: внутри тема всегда светлая.
+  /// Цвет отметки сегодняшнего дня.
   final Color todayColor;
 
   @override
@@ -33,7 +33,7 @@ class FeedDayRailStrip extends StatelessWidget {
       radius: _radius,
       elevation: 8,
       child: Ink(
-        decoration: MemoryCardPaper.surface(context, _radius),
+        decoration: paperDecoration(context, radius: _radius),
         child: LayoutBuilder(
           builder: (context, constraints) => Stack(
             children: [

@@ -1,4 +1,3 @@
-import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 
 import '../../memory_items/memory_items.dart';
@@ -16,6 +15,8 @@ abstract interface class RecurrenceRepairHost {
   RecurrenceSeries? findSeries(String id);
 
   DateTime sourceDateFor(MemoryItem item, [DateTime? fallback]);
+
+  Future<void> finishClearingFrequency(String seriesId, DateTime now);
 
   /// Снимает отдельную строку, которую повторяющаяся запись держала рядом с
   /// серией, сохраняя её медиа и напоминание.
@@ -46,34 +47,58 @@ abstract interface class RecurrenceRepairHost {
 class RecurrenceLegacyRepair {
   RecurrenceLegacyRepair({
     required RecurrenceRepairHost host,
-    required RecurrenceRepository repository,
+    required Future<void> Function(List<RecurrenceSeries>) saveSeries,
     required RecurrenceExceptionController exceptions,
     required MemoryItemsController memoryItems,
     required SyncMutationObserver sync,
   })  : _host = host,
-        _repository = repository,
+        _saveSeries = saveSeries,
         _exceptions = exceptions,
         _memoryItems = memoryItems,
         _sync = sync;
 
   final RecurrenceRepairHost _host;
-  final RecurrenceRepository _repository;
+  final Future<void> Function(List<RecurrenceSeries>) _saveSeries;
   final RecurrenceExceptionController _exceptions;
   final MemoryItemsController _memoryItems;
   final SyncMutationObserver _sync;
 
   /// Полный набор проходов, выполняемый при загрузке.
   ///
-  /// Порядок важен: сначала материализованные копии превращаются в
-  /// исключения, затем применяются отметки удаления, и только потом строки
-  /// сворачиваются в серии — после сворачивания читать уже нечего.
+  /// Сначала проверяем реальные удаления. Иначе при переносе старой
+  /// копии уже удалённая правка получит защиту от удаления строки.
+  /// Сами строки снимаем лишь после сохранения их содержимого.
   Future<void> runOnLoad() async {
-    await _migrateGeneratedCopies();
+    await _finishInterruptedClears();
     await _applyMemoryDeletionTombstones();
+    await _migrateGeneratedCopies();
     await _applySkippedOccurrenceDeletes();
     await _restoreOriginOverrides();
     await _refreshStaleTemplatesFromOrigins();
     await _foldOriginRowsIntoSeries();
+  }
+
+  /// Снятие повтора сохраняет одиночную запись и отметку удаления серии с
+  /// одним временем. Только эта пара позволяет закончить прерванное действие.
+  Future<void> _finishInterruptedClears() async {
+    if (_host.series.isEmpty || _memoryItems.items.isEmpty) return;
+    final plain = {
+      for (final row in _memoryItems.items)
+        if (row.seriesId == null &&
+            row.repeatRule == null &&
+            !row.isGeneratedOccurrence)
+          row.id: row,
+    };
+    Map<String, DateTime>? removed;
+    for (final series in _host.series) {
+      final row = plain[series.originItemId];
+      if (row == null || row.updatedAt.isBefore(series.updatedAt)) continue;
+      removed ??= await _sync.recurrenceSeriesDeletions();
+      final at = removed[series.id];
+      if (at != null && at.isAtSameMomentAs(row.updatedAt)) {
+        await _host.finishClearingFrequency(series.id, row.updatedAt);
+      }
+    }
   }
 
   /// Повторное согласование после синхронизации: удаление могло приехать с
@@ -127,7 +152,7 @@ class RecurrenceLegacyRepair {
       latestTimestamp = latestTimestamp.add(const Duration(microseconds: 1));
     }
     if (repaired.isEmpty) return;
-    await _repository.upsertAll(repaired);
+    await _saveSeries(repaired);
     final replacements = {for (final series in repaired) series.id: series};
     _host.replaceSeries([
       for (final series in _host.series) replacements[series.id] ?? series,
@@ -192,9 +217,6 @@ class RecurrenceLegacyRepair {
   Future<void> _restoreOriginOverrides() async {
     if (_host.series.isEmpty || _exceptions.exceptions.isEmpty) return;
     final memoryDeletions = await _sync.memoryDeletions();
-    final itemsById = {
-      for (final item in _memoryItems.items) item.id: item,
-    };
     for (final series in _host.series) {
       final canonicalId = recurrenceExceptionId(series.id, series.startDate);
       final related = [
@@ -220,14 +242,15 @@ class RecurrenceLegacyRepair {
         continue;
       }
       final item = winner.item!;
-      if (item.id != series.originItemId || item.isGeneratedOccurrence) {
+      if (item.id != series.originItemId) {
         continue;
       }
       // A recurrence marker can recover a partially written edit. A newer
       // marker is also allowed to recreate an intentionally re-added item,
       // while an equal/newer deletion remains authoritative.
       final deletedAt = memoryDeletions[item.id];
-      if (deletedAt != null &&
+      if (!winner.survivesMemoryDeletion &&
+          deletedAt != null &&
           !winner.updatedAt.isAfter(deletedAt) &&
           !item.updatedAt.isAfter(deletedAt)) {
         continue;
@@ -246,6 +269,7 @@ class RecurrenceLegacyRepair {
           occurrenceDate: dateOnly(series.startDate),
           kind: RecurrenceOccurrenceExceptionKind.modified,
           item: item,
+          survivesMemoryDeletion: winner.survivesMemoryDeletion,
           createdAt: existingCanonical?.createdAt ?? winner.createdAt,
           updatedAt: winner.updatedAt,
         );
@@ -254,73 +278,101 @@ class RecurrenceLegacyRepair {
         await _exceptions.upsert(winner);
       }
       await _host.deleteMiskeyedOverrides(item, dateOnly(series.startDate));
-      final persisted = itemsById[series.originItemId];
-      if (persisted != null && !item.updatedAt.isAfter(persisted.updatedAt)) {
-        continue;
-      }
-      final restored = item.copyWith(
-        seriesId: series.id,
-        repeatRule: series.frequency.name,
-        isGeneratedOccurrence: false,
-        updatedAt: winner.updatedAt.isAfter(item.updatedAt)
-            ? winner.updatedAt
-            : item.updatedAt,
-      );
-      if (persisted == null) {
-        await _memoryItems.add(restored);
-      } else {
-        await _memoryItems.update(restored);
-      }
-      itemsById[item.id] = restored;
     }
   }
 
-  /// Folds the standalone row a recurring record used to keep into its series.
-  /// Whatever that row still says is kept as an override of the first
-  /// occurrence, never promoted to the template: an edit is only ever known to
-  /// apply to the occurrence it was made on, and guessing wider once corrupted
-  /// whole series.
+  /// Облако сравнивает время до расшифровки. Без новой метки изменение
+  /// защиты от удаления оставалось бы только на одном устройстве.
+  DateTime _overrideTime(DateTime edited, RecurrenceOccurrenceException? old) {
+    if (old == null || edited.isAfter(old.updatedAt)) return edited;
+    return old.updatedAt.add(const Duration(microseconds: 1));
+  }
 
+  /// При снятии старой строки её дата и содержимое конкурируют с правкой
+  /// того же вхождения. Дата создания автоматической копии не является
+  /// временем правки. При равенстве сохраняем уже записанное исключение.
+  RecurrenceOccurrenceException? _overrideForRow(
+    RecurrenceSeries series,
+    DateTime sourceDate,
+    MemoryItem row,
+    RecurrenceOccurrenceException? marker,
+    DateTime? deletedAt,
+  ) {
+    final moved = dateKey(row.memoryDate) != dateKey(sourceDate);
+    final changed = moved ||
+        !isUntouchedGeneratedOccurrence(
+            row, occurrenceFromSeries(series, sourceDate));
+    // Старые версии оставляли пустой пропуск в исходный день переноса.
+    // У настоящего удаления есть ID или отдельная отметка удаления строки.
+    final deleted = deletedAt != null && !row.updatedAt.isAfter(deletedAt);
+    final moveSkip =
+        moved && !deleted && marker?.isSkipped == true && marker?.item == null;
+    final older = marker != null &&
+        !moveSkip &&
+        (!row.updatedAt.isAfter(marker.updatedAt) ||
+            marker.item?.updatedAt.isAfter(row.updatedAt) == true ||
+            (marker.isSkipped && deleted));
+    if (!changed || older) {
+      if (marker == null || marker.isSkipped || marker.survivesMemoryDeletion) {
+        return null;
+      }
+      return marker.copyWith(
+        survivesMemoryDeletion: true,
+        updatedAt:
+            _overrideTime(marker.item?.updatedAt ?? marker.updatedAt, marker),
+      );
+    }
+    return RecurrenceOccurrenceException(
+      id: recurrenceExceptionId(series.id, sourceDate),
+      seriesId: series.id,
+      occurrenceDate: dateOnly(sourceDate),
+      kind: RecurrenceOccurrenceExceptionKind.modified,
+      item: row.copyWith(
+        seriesId: series.id,
+        repeatRule: series.frequency.name,
+        isGeneratedOccurrence: true,
+      ),
+      survivesMemoryDeletion: true,
+      createdAt: marker?.createdAt ?? row.createdAt,
+      updatedAt: _overrideTime(row.updatedAt, marker),
+    );
+  }
+
+  /// Правка первой даты не должна изменять всю серию.
   Future<void> _foldOriginRowsIntoSeries() async {
     if (_host.series.isEmpty || _memoryItems.items.isEmpty) return;
     final rowsById = {for (final item in _memoryItems.items) item.id: item};
+    final markers = {
+      for (final entry in _exceptions.exceptions) entry.id: entry
+    };
     final overrides = <RecurrenceOccurrenceException>[];
+    Map<String, DateTime>? deletions;
     for (final series in _host.series) {
       final row = rowsById[series.originItemId];
       if (row == null || row.seriesId != series.id) continue;
       final startDate = dateOnly(series.startDate);
-      final exceptionId = recurrenceExceptionId(series.id, startDate);
-      final hasMarker = _exceptions.exceptions
-          .any((exception) => exception.id == exceptionId);
-      if (hasMarker) continue;
-      if (isUntouchedGeneratedOccurrence(
-        row,
-        occurrenceFromSeries(series, startDate),
-      )) {
-        continue;
+      final marker = markers[recurrenceExceptionId(series.id, startDate)];
+      if (marker?.isSkipped == true) {
+        deletions ??= await _sync.memoryDeletions();
       }
-      overrides.add(
-        RecurrenceOccurrenceException(
-          id: exceptionId,
-          seriesId: series.id,
-          occurrenceDate: startDate,
-          kind: RecurrenceOccurrenceExceptionKind.modified,
-          item: row.copyWith(
-            seriesId: series.id,
-            repeatRule: series.frequency.name,
-            isGeneratedOccurrence: true,
-          ),
-          // The row is dropped below, which tombstones its id. This marker
-          // takes its place, so it has to outlive that tombstone.
-          survivesMemoryDeletion: true,
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt,
-        ),
-      );
+      final entry =
+          _overrideForRow(series, startDate, row, marker, deletions?[row.id]);
+      if (entry != null) overrides.add(entry);
     }
     // Write the overrides before dropping the rows they came from.
     await _exceptions.upsertAll(overrides);
     for (final series in _host.series) {
+      final row = rowsById[series.originItemId];
+      if (row == null) continue;
+      // При включении повтора возможен обрыв после записи шаблона.
+      // Совпадения ID мало, чтобы удалить отдельную запись или чужую серию.
+      if (row.seriesId != series.id &&
+          (row.seriesId != null ||
+              !row.updatedAt.isBefore(series.updatedAt) ||
+              dateKey(row.memoryDate) != dateKey(series.startDate) ||
+              !isUntouchedGeneratedOccurrence(row, series.template))) {
+        continue;
+      }
       await _host.retireOriginRow(series);
     }
   }
@@ -344,10 +396,10 @@ class RecurrenceLegacyRepair {
       }
       final sourceDate = _host.sourceDateFor(item, exception.occurrenceDate);
       final canonicalId = recurrenceExceptionId(exception.seriesId, sourceDate);
-      if (exception.id == canonicalId &&
-          exception.isSkipped &&
-          exception.item?.id == item.id &&
-          !deletedAt.isAfter(exception.updatedAt)) {
+      // Снятие автокопии создаёт собственную дату удаления строки.
+      // Не продлеваем ей уже записанное удаление вхождения: иначе
+      // не пройдёт более свежая правка с другого устройства.
+      if (exception.id == canonicalId && exception.isSkipped) {
         continue;
       }
       await _host.writeDeletionMarker(item, sourceDate, deletedAt: deletedAt);
@@ -417,52 +469,24 @@ class RecurrenceLegacyRepair {
         if (sourceDate == null || !isOccurrenceDate(series, sourceDate)) {
           continue;
         }
-        final expected = occurrenceFromSeries(series, sourceDate);
-        final wasMoved = dateKey(sourceDate) != dateKey(item.memoryDate);
-        final exceptionId = recurrenceExceptionId(series.id, sourceDate);
-        final existing = existingExceptions[exceptionId];
+        final id = recurrenceExceptionId(series.id, sourceDate);
+        final existing = existingExceptions[id];
         final deletedAt = memoryDeletions[item.id];
-        final hasDeletionSkip = _exceptions.exceptions.any(
-          (exception) =>
-              exception.seriesId == series.id &&
-              exception.isSkipped &&
-              (exception.item?.id == item.id ||
-                  (!wasMoved &&
-                      dateKey(exception.occurrenceDate) ==
-                          dateKey(sourceDate)) ||
-                  (wasMoved &&
-                      deletedAt != null &&
-                      existing?.survivesMemoryDeletion != true &&
-                      (dateKey(exception.occurrenceDate) ==
-                              dateKey(sourceDate) ||
-                          dateKey(exception.occurrenceDate) ==
-                              dateKey(item.memoryDate)))),
-        );
-        final hasModifiedCopy = existing != null && !existing.isSkipped;
-        final wasEdited =
-            wasMoved || !isUntouchedGeneratedOccurrence(item, expected);
-        if (!hasDeletionSkip && (hasModifiedCopy || wasEdited)) {
-          final markerItem = existing != null &&
-                  !item.updatedAt.isAfter(existing.updatedAt) &&
-                  existing.item != null
-              ? existing.item!
-              : item;
-          final markerUpdatedAt = existing != null &&
-                  existing.updatedAt.isAfter(markerItem.updatedAt)
-              ? existing.updatedAt
-              : markerItem.updatedAt;
-          migrated.add(
-            RecurrenceOccurrenceException(
-              id: exceptionId,
-              seriesId: series.id,
-              occurrenceDate: dateOnly(sourceDate),
-              kind: RecurrenceOccurrenceExceptionKind.modified,
-              item: markerItem,
-              survivesMemoryDeletion: true,
-              createdAt: existing?.createdAt ?? markerItem.updatedAt,
-              updatedAt: markerUpdatedAt,
-            ),
-          );
+        // Пометка под другой датой с тем же ID тоже может означать удаление.
+        final skippedElsewhere = _exceptions.exceptions.any((other) =>
+            other.id != id &&
+            other.seriesId == series.id &&
+            other.isSkipped &&
+            (other.item?.id == item.id ||
+                (deletedAt != null &&
+                    !item.updatedAt.isAfter(deletedAt) &&
+                    existing?.survivesMemoryDeletion != true &&
+                    dateKey(other.occurrenceDate) ==
+                        dateKey(item.memoryDate))));
+        if (!skippedElsewhere) {
+          final entry =
+              _overrideForRow(series, sourceDate, item, existing, deletedAt);
+          if (entry != null) migrated.add(entry);
         }
         migratedIds.add(item.id);
       }
@@ -479,7 +503,7 @@ class RecurrenceLegacyRepair {
           historyThrough: today,
         ),
     ];
-    await _repository.upsertAll(reset);
+    await _saveSeries(reset);
     _host.replaceSeries(reset);
   }
 }

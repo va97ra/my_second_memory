@@ -16,7 +16,7 @@ class FeedPageShell extends StatelessWidget {
           return Align(
             alignment: Alignment.topCenter,
             child: SizedBox(
-              width: constraints.maxWidth.clamp(0, 760),
+              width: constraints.maxWidth.clamp(0, PageColumn.maxWidth),
               height: constraints.maxHeight,
               child: MediaQuery.removePadding(
                 context: context,

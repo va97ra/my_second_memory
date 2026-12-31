@@ -4,7 +4,7 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../navigation/page_navigation.dart';
 
 /// Клавиша «назад». Одна на всё приложение, поэтому и размер у неё
 /// везде один.
@@ -29,17 +29,17 @@ class AppBackButton extends StatelessWidget {
           return;
         }
         if (context.canPop()) {
-          unawaited(context.pageTurnPop());
+          unawaited(context.closePage());
           return;
         }
         unawaited(
-          context.pageTurnGo(
+          context.goToPage(
             fallbackLocation!,
-            direction: PageTurnDirection.backward,
+            motion: PageMotion.close,
           ),
         );
       },
-      icon: const Icon(Icons.arrow_back_rounded, size: 22),
+      icon: const Icon(AppIcons.back, size: 22),
       style: notebookIconButtonStyle(),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:ez_domain/ez_domain.dart';
 
+import 'shopping_picks_controller.dart';
+
 /// Пустая закупка, которую открыли кнопкой «Новая закупка». В хранилище она
 /// попадает с первой правкой: открыть и закрыть — значит ничего не завести.
 ShoppingList blankShoppingList(DateTime now) => ShoppingList(
@@ -8,29 +10,19 @@ ShoppingList blankShoppingList(DateTime now) => ShoppingList(
       updatedAt: now,
     );
 
-/// Строки из набранного. Если количество не написано, берётся прошлое из
-/// каталога: молоко, которое берут по два пакета, и встанет «×2».
+/// Строки закупки из выбранного на полке.
 List<ShoppingItem> shoppingItemsFrom(
-  Iterable<ShoppingInputLine> lines, {
+  Iterable<ShoppingPick> picks, {
   required ShoppingCatalog catalog,
   required DateTime now,
-  String? section,
-}) {
-  var index = 0;
-  return [
-    for (final line in lines)
-      ShoppingItem(
-        id: '${now.microsecondsSinceEpoch}_${index++}',
-        name: line.name,
-        quantity: line.quantity.isNotEmpty
-            ? line.quantity
-            : catalog.entryFor(line.name)?.quantity ?? '',
-        section: section ?? catalog.entryFor(line.name)?.section,
-        createdAt: now,
-      ),
-  ];
-}
-
-/// Названия, которые уже есть в закупке: каталог их не предлагает.
-Set<String> shoppingNamesIn(ShoppingList list) =>
-    {for (final item in list.items) shoppingNameKey(item.name)};
+}) =>
+    [
+      for (final (index, pick) in picks.indexed)
+        ShoppingItem(
+          id: '${now.microsecondsSinceEpoch}_$index',
+          name: pick.name,
+          quantity: pick.quantity,
+          section: pick.section ?? catalog.entryFor(pick.name)?.section,
+          createdAt: now,
+        ),
+    ];

@@ -17,6 +17,7 @@ class AppDestination {
   const AppDestination.branch({
     required this.id,
     required this.icon,
+    required this.selectedIcon,
     required this.label,
     required this.location,
     required this.branchIndex,
@@ -26,6 +27,7 @@ class AppDestination {
   const AppDestination.route({
     required this.id,
     required this.icon,
+    required this.selectedIcon,
     required this.label,
     required this.location,
   })  : target = NavTarget.route,
@@ -34,6 +36,7 @@ class AppDestination {
   /// Стабильный ключ пункта. По нему строится ключ кнопки в панели.
   final String id;
   final IconData icon;
+  final IconData selectedIcon;
   final String label;
 
   /// Путь, который представляет пункт.
@@ -45,5 +48,14 @@ class AppDestination {
 
   bool get isBranch => target == NavTarget.branch;
 
-  NavBarItem get barItem => NavBarItem(id: id, icon: icon, label: label);
+  /// Имя пункта и есть имя раздела: второй таблицы для цвета не нужно.
+  AppSection get section => AppSection.values.byName(id);
+
+  NavBarItem get barItem => NavBarItem(
+        id: id,
+        icon: icon,
+        selectedIcon: selectedIcon,
+        label: label,
+        section: section,
+      );
 }

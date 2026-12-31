@@ -17,8 +17,6 @@ extension ProductionStrings on AppStrings {
       isRu ? 'Без сегодняшнего дня' : 'Excluding today';
   String get productionStatistics =>
       isRu ? 'Статистика работы' : 'Work statistics';
-  String get productionFederal =>
-      isRu ? 'Пятидневка РФ' : 'Russian five-day week';
   String get productionChooseSource => isRu
       ? 'Добавьте или включите график смен в настройках'
       : 'Add or enable a shift schedule in settings';
@@ -39,9 +37,6 @@ extension ProductionStrings on AppStrings {
       isRu
           ? '${source ?? '5/2'} · Прошло рабочих: $passed из $total · Осталось: $remaining'
           : '${source ?? '5/2'} · Elapsed: $passed of $total · Remaining: $remaining';
-  String get productionProgressHint => isRu
-      ? 'Плановый расчёт по выбранному графику, не табель явки. График и учёт сегодняшнего дня задаются в настройках.'
-      : 'Planned shifts, not attendance. Enabled schedules apply automatically; configure whether to include today.';
   String get productionHighlight =>
       isRu ? 'Подсветка ячеек' : 'Highlight cells';
   String get productionWeekNumbers => isRu ? 'Номера недель' : 'Week numbers';

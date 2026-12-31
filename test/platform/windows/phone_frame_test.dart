@@ -1,7 +1,9 @@
 import 'package:ezhednevnik_v2/src/platform/windows/windows_desktop.dart';
 import 'package:ezhednevnik_v2/src/platform/windows/windows_phone_frame.dart';
+import 'package:ezhednevnik_v2/src/platform/windows/windows_phone_geometry.dart';
 import 'package:ezhednevnik_v2/src/platform/windows/windows_tray_window_bounds.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _WindowControls implements WindowsDesktopPlatform {
@@ -37,7 +39,8 @@ Future<Size> _pumpFrame(
   addTearDown(tester.view.resetDevicePixelRatio);
   late Size seen;
   await tester.pumpWidget(
-    MaterialApp(
+    ProviderScope(
+        child: MaterialApp(
       locale: const Locale('ru'),
       builder: (context, child) => WindowsPhoneFrame(
         enabled: enabled,
@@ -51,7 +54,7 @@ Future<Size> _pumpFrame(
           color: Colors.white,
         );
       }),
-    ),
+    )),
   );
   return seen;
 }
@@ -64,12 +67,12 @@ void main() {
     expect(seen, screen);
     expect(
       tester.getRect(find.byKey(const ValueKey('content'))),
-      const Offset(windowsPhoneBezelSide, windowsPhoneBezelTop) & screen,
+      WindowsPhoneFrame.screenInsets.topLeft & screen,
     );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('window buttons sit together on the straight top bezel',
+  testWidgets('window buttons sit right of the camera, inside the screen',
       (tester) async {
     await _pumpFrame(tester, enabled: true);
 
@@ -77,18 +80,61 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('windows_phone_minimize')));
     final close =
         tester.getRect(find.byKey(const ValueKey('windows_phone_close')));
-    final bodyRight = windowsTrayWindowWidth - windowsPhoneSideButtonsOutset;
 
     // Как в Windows: справа, «свернуть» перед «закрыть», на одной линии.
-    expect(minimize.right, lessThan(close.left));
+    expect(minimize.right, lessThanOrEqualTo(close.left));
     expect(close.left - minimize.right, lessThan(12));
     expect(minimize.center.dy, close.center.dy);
-    expect(minimize.left, greaterThan(windowsTrayWindowWidth / 2));
-    // Не на дуге скругления угла, а на прямом участке рамки.
-    expect(close.right, lessThanOrEqualTo(bodyRight - 46));
-    // Внутри верхней рамки, над экраном.
-    expect(close.bottom, lessThanOrEqualTo(windowsPhoneBezelTop));
-    expect(close.center.dy, windowsPhoneBezelTop / 2);
+    // Не под вырезом камеры и не на дуге угла.
+    expect(
+      minimize.left,
+      greaterThan((windowsTrayWindowWidth + windowsPhoneIslandWidth) / 2),
+    );
+    expect(
+      close.right,
+      lessThan(windowsTrayWindowWidth - windowsPhoneBezel - 24),
+    );
+    // В строке часов: место приложения начинается под ней.
+    expect(minimize.top, greaterThan(windowsPhoneBezel));
+    expect(
+      close.bottom,
+      lessThan(windowsPhoneBezel + windowsPhoneStatusHeight),
+    );
+  });
+
+  testWidgets('the app keeps clear of the clock line and the home bar',
+      (tester) async {
+    late EdgeInsets padding;
+    tester.view.physicalSize =
+        const Size(windowsTrayWindowWidth, windowsTrayWindowHeight);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('ru'),
+          builder: (context, child) =>
+              WindowsPhoneFrame(enabled: true, child: child!),
+          home: Builder(builder: (context) {
+            padding = MediaQuery.paddingOf(context);
+            return const SizedBox.expand();
+          }),
+        ),
+      ),
+    );
+
+    expect(
+      padding,
+      const EdgeInsets.only(
+        top: windowsPhoneStatusHeight,
+        bottom: windowsPhoneHomeHeight,
+      ),
+    );
+    final now = DateTime.now();
+    expect(
+      find.text('${now.hour}:${now.minute.toString().padLeft(2, '0')}'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the body buttons minimize, close and drag the window',
@@ -106,7 +152,7 @@ void main() {
     await tester.dragFrom(
       const Offset(
         windowsTrayWindowWidth / 2,
-        windowsTrayWindowHeight - windowsPhoneBezelBottom / 2,
+        windowsTrayWindowHeight - windowsPhoneBezel / 2,
       ),
       const Offset(0, -40),
     );

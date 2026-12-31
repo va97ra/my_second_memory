@@ -19,8 +19,11 @@ Widget? editorLoadingView(
   required AsyncValue<void> items,
   required AsyncValue<void> series,
   required bool needsSeries,
+  required bool found,
 }) {
-  if (items.isLoading || (needsSeries && series.isLoading)) {
+  // Открытая с карточки запись под рукой: листок переворачивается сразу
+  // заполненным.
+  if ((!found && items.isLoading) || (needsSeries && series.isLoading)) {
     return const Scaffold(
       body: Center(
         child: CircularProgressIndicator(key: ValueKey('editor_loading')),

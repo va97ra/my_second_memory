@@ -35,7 +35,8 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> turn(PageTurnDirection direction) async {
-      final completed = frameKey.currentState!.beginTurn(
+      final previous = showAlternatePage;
+      final completed = frameKey.currentState!.turn(
         direction: direction,
         switchContent: () {
           setHostState(() => showAlternatePage = !showAlternatePage);
@@ -48,6 +49,8 @@ void main() {
         await completed.timeout(const Duration(seconds: 5)),
         isTrue,
       );
+      expect(showAlternatePage, !previous);
+      expect(frameKey.currentState!.isTurning, isFalse);
     }
 
     // Exclude shader compilation and the first image capture from the sample.

@@ -7,7 +7,8 @@ const memoryAttachmentPreviewHeight = 210.0;
 const memoryAttachmentPreviewMaxWidth = 320.0;
 
 IconData memoryTypeIcon(MemoryType type) => switch (type) {
-      MemoryType.task => Icons.task_alt_rounded,
+      // Пустой квадратик: галочка на значке читалась бы «сделано».
+      MemoryType.task => Icons.check_box_outline_blank_rounded,
       MemoryType.note => Icons.sticky_note_2_rounded,
       MemoryType.voiceNote => Icons.mic_rounded,
       MemoryType.event => Icons.event_rounded,

@@ -1,30 +1,29 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
-import 'opaque_snapshot.dart';
-import 'page_turn_coordinator.dart';
-import 'paper_texture_cache.dart';
+import '../../themes/surface_palette.dart';
+import '../page_motion/page_motion_coordinator.dart';
+import '../page_motion/page_snapshot.dart';
+import '../press_feedback.dart';
+import 'page_paper_back.dart';
+import 'page_sheet_geometry.dart';
 import 'page_turn_painter.dart';
+import 'paper_texture_cache.dart';
 
 enum PageTurnDirection { forward, backward }
 
-/// Captures a complete, opaque page and animates it as a sheet bound at the
-/// left edge. The child remains live underneath the frozen sheet.
+/// Лист, который переворачивают: месяц, день, период ленты.
+///
+/// Переворачивают его кнопкой ([turn]) или пальцем ([grab], [pull],
+/// [release]). Содержимое под листом живое, сам лист — снимок. Отпустили
+/// раньше времени — лист ложится обратно и содержимое возвращается.
 class PageTurnFrame extends StatefulWidget {
-  const PageTurnFrame({
-    required this.child,
-    this.provideNavigation = false,
-    this.coordinator,
-    super.key,
-  });
+  const PageTurnFrame({required this.child, super.key});
 
   final Widget child;
-  final bool provideNavigation;
-  final PageTurnCoordinator? coordinator;
 
   @override
   State<PageTurnFrame> createState() => PageTurnFrameState();
@@ -32,269 +31,256 @@ class PageTurnFrame extends StatefulWidget {
 
 class PageTurnFrameState extends State<PageTurnFrame>
     with SingleTickerProviderStateMixin {
-  static const _duration = Duration(milliseconds: 520);
+  /// Какую долю ширины надо протянуть, чтобы лист перевернулся сам.
+  static const _enough = 0.3;
 
-  final GlobalKey _boundaryKey = GlobalKey();
-  late final AnimationController _controller;
+  /// На широком экране — не больше этого: палец там тот же, что на телефоне.
+  static const _enoughMost = 110.0;
+  static const _flick = 350.0;
 
-  ui.Image? _sourceSnapshot;
-  ui.Image? _targetSnapshot;
-  final PaperTextureCache _paperTexture = PaperTextureCache();
+  final GlobalKey _page = GlobalKey();
+  final PaperTextureCache _texture = PaperTextureCache();
+
+  /// 0 — лист лежит, 1 — перевёрнут.
+  late final AnimationController _turned;
+
+  PageMotionCoordinator? _coordinator;
   PageTurnDirection _direction = PageTurnDirection.forward;
-  PagePaperStyle? _paperStyle;
   bool _isTurning = false;
-  bool _preparingBackward = false;
-  PageTurnCoordinator? _activeCoordinator;
+  ui.Image? _front;
+  ui.Image? _back;
 
-  /// Идёт затухание страницы вместо переворота листа.
+  /// Страница, на которую ложится лист, когда листают назад.
+  ui.Image? _under;
+
+  Future<bool>? _lifted;
+  VoidCallback? _revert;
+  double _travel = 0;
 
   bool get isTurning => _isTurning;
 
-  @visibleForTesting
-  bool get debugUsesRuledBackside => _paperStyle?.backLineColor != null;
+  bool get _forward => _direction == PageTurnDirection.forward;
+
+  /// Переворачивает лист целиком. `false` — другая страница ещё в движении.
+  Future<bool> turn({
+    required PageTurnDirection direction,
+    required VoidCallback switchContent,
+  }) async {
+    if (!_begin(direction)) return false;
+    PressFeedbackScope.of(context)?.press(PressFeel.page);
+    if (!await _lift(switchContent)) return mounted;
+    return _settle(turned: true);
+  }
+
+  /// Палец взялся за лист. `false` — вести нечего: анимации выключены или
+  /// идёт другое движение.
+  bool grab({
+    required PageTurnDirection direction,
+    required VoidCallback switchContent,
+    required VoidCallback revertContent,
+  }) {
+    if (MediaQuery.disableAnimationsOf(context) || !_begin(direction)) {
+      return false;
+    }
+    _revert = revertContent;
+    _travel = 0;
+    _lifted = _lift(switchContent);
+    return true;
+  }
+
+  /// Палец ушёл на [travel] в сторону листания.
+  void pull(double travel) {
+    _travel = math.max(0, travel);
+    if (_front != null) _turned.value = _progressAt(_travel);
+  }
+
+  /// Палец отпустил лист; [velocity] — скорость в сторону листания.
+  Future<void> release(double velocity) async {
+    final lifted = _lifted;
+    if (lifted == null) return;
+    _lifted = null;
+    final enough = math.min((context.size?.width ?? 1) * _enough, _enoughMost);
+    final turned =
+        velocity > _flick || (velocity > -_flick && _travel > enough);
+    if (!await lifted || !mounted) return;
+    if (turned) PressFeedbackScope.of(context)?.press(PressFeel.page);
+    await _settle(turned: turned);
+  }
+
+  bool _begin(PageTurnDirection direction) {
+    if (_isTurning) return false;
+    final coordinator = PageMotionCoordinatorScope.maybeOf(context);
+    if (coordinator != null && !coordinator.tryAcquire(this, onCut: _cut)) {
+      return false;
+    }
+    _coordinator = coordinator;
+    _direction = direction;
+    _isTurning = true;
+    return true;
+  }
+
+  /// Снимает лист и меняет содержимое под ним. `false` — листа не вышло,
+  /// содержимое уже сменилось.
+  Future<bool> _lift(VoidCallback switchContent) async {
+    final source = MediaQuery.disableAnimationsOf(context) ? null : _sheet();
+    if (source == null) {
+      switchContent();
+      _finish();
+      return false;
+    }
+    if (_forward) {
+      _turned.value = 0;
+      setState(() => _take(source));
+      switchContent();
+      return true;
+    }
+    setState(() => _under = source);
+    switchContent();
+    // Лист, который вернётся, — новая страница: её надо сначала нарисовать.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_isTurning) return false;
+    final target = _sheet();
+    if (target == null) {
+      _finish();
+      return false;
+    }
+    _turned.value = _progressAt(_travel);
+    setState(() => _take(target));
+    return true;
+  }
+
+  ui.Image? _sheet() => sheetOf(
+        _page,
+        fallback: AppSurfacePalette.of(context).backgroundStart,
+      );
+
+  void _take(ui.Image sheet) {
+    _front = sheet;
+    _back = PagePaperBack.of(context).compose(
+      sheet,
+      _texture.image,
+      MediaQuery.devicePixelRatioOf(context),
+    );
+  }
+
+  /// Где должен быть лист, когда палец прошёл [travel]. Вперёд палец держит
+  /// край листа, назад — ведёт сгиб, который выходит из-за корешка.
+  double _progressAt(double travel) {
+    final size = context.size ?? Size.zero;
+    if (size.isEmpty) return _forward ? 0 : 1;
+    if (!_forward) return 1 - (travel / (size.width * 0.95)).clamp(0.0, 1.0);
+    final held = size.width - travel * 0.62 - 40;
+    final grip = Curves.easeOut.transform(
+      (travel / (size.width * 0.25)).clamp(0.0, 1.0),
+    );
+    return PageSheetGeometry.progressAt(
+      size,
+      ui.lerpDouble(PageSheetGeometry.startOf(size), held, grip)!,
+    );
+  }
+
+  /// Доводит лист до конца или кладёт обратно.
+  Future<bool> _settle({required bool turned}) async {
+    final target = turned == _forward ? 1.0 : 0.0;
+    final rest = (target - _turned.value).abs();
+    try {
+      await _turned
+          .animateTo(
+            target,
+            // Обратно лист ложится молча, и ждать звука ему незачем.
+            duration: turned
+                ? paperRustle
+                : Duration(
+                    milliseconds:
+                        120 + (paperRustle.inMilliseconds * rest * 0.7).round(),
+                  ),
+            curve: rest > 0.99 ? Curves.easeInOutCubic : Curves.easeOutCubic,
+          )
+          .orCancel;
+    } on TickerCanceled {
+      return false;
+    }
+    if (!mounted) return false;
+    if (!turned) _revert?.call();
+    _finish();
+    return turned;
+  }
+
+  /// Кладёт лист сразу: со страницы уже уходят.
+  void _cut() {
+    _turned.stop();
+    _finish();
+  }
+
+  void _finish() {
+    _isTurning = false;
+    _revert = null;
+    _lifted = null;
+    _travel = 0;
+    _releaseCoordinator();
+    if (mounted) setState(_disposeImages);
+  }
+
+  void _releaseCoordinator() {
+    _coordinator?.release(this);
+    _coordinator = null;
+  }
+
+  void _disposeImages() {
+    for (final image in [_front, _back, _under]) {
+      image?.dispose();
+    }
+    _front = _back = _under = null;
+  }
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: _duration);
+    _turned = AnimationController(vsync: this, duration: paperRustle);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final asset = PagePaperStyle.of(context).textureAsset;
-    if (!_paperTexture.changeAsset(asset)) return;
-    if (asset != null) unawaited(_paperTexture.load(context, asset));
+    unawaited(_texture.load(context, PagePaperBack.textureAsset));
   }
 
   @override
   void dispose() {
+    _turned.dispose();
     _releaseCoordinator();
-    _controller.dispose();
-    _sourceSnapshot?.dispose();
-    _targetSnapshot?.dispose();
-    _paperTexture.dispose();
+    _disposeImages();
+    _texture.dispose();
     super.dispose();
   }
 
-  /// Runs [switchContent] after the current page is safely frozen above it.
-  /// Returns false when another turn is already in progress.
-  Future<bool> beginTurn({
-    required PageTurnDirection direction,
-    required VoidCallback switchContent,
-  }) async {
-    if (_isTurning) return false;
-    final coordinator =
-        widget.coordinator ?? PageTurnCoordinatorScope.maybeOf(context);
-    if (coordinator != null && !coordinator.tryAcquire(this)) return false;
-    _activeCoordinator = coordinator;
-    _isTurning = true;
-
-    if (MediaQuery.disableAnimationsOf(context)) {
-      switchContent();
-      _isTurning = false;
-      _releaseCoordinator();
-      return true;
-    }
-
-    final source = await _capturePage();
-    if (!mounted) {
-      source?.dispose();
-      _isTurning = false;
-      _releaseCoordinator();
-      return false;
-    }
-    if (source == null) {
-      _isTurning = false;
-      switchContent();
-      _releaseCoordinator();
-      return true;
-    }
-
-    final paperStyle = PagePaperStyle.of(context);
-    unawaited(_paperTexture.load(context, paperStyle.textureAsset));
-    _disposeTurnSnapshots();
-    setState(() {
-      _sourceSnapshot = source;
-      _direction = direction;
-      _paperStyle = paperStyle;
-      _preparingBackward = direction == PageTurnDirection.backward;
-    });
-
-    // Freeze the source above the live child before changing navigation.
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) {
-      _releaseCoordinator();
-      return false;
-    }
-    switchContent();
-
-    if (direction == PageTurnDirection.backward) {
-      // The previous route is now live below the frozen source. Capture it so
-      // that the returning leaf can unfold over the still-visible source.
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) {
-        _releaseCoordinator();
-        return false;
-      }
-      final target = await _capturePage();
-      if (!mounted) {
-        target?.dispose();
-        _releaseCoordinator();
-        return false;
-      }
-      if (target == null) {
-        _finishTurn();
-        return true;
-      }
-      setState(() {
-        _targetSnapshot = target;
-        _preparingBackward = false;
-      });
-    }
-
-    try {
-      await _controller.forward(from: 0).orCancel;
-    } on TickerCanceled {
-      _releaseCoordinator();
-      return false;
-    }
-    if (!mounted) {
-      _releaseCoordinator();
-      return false;
-    }
-    _finishTurn();
-    return true;
-  }
-
-  Future<ui.Image?> _capturePage() async {
-    final renderObject = _boundaryKey.currentContext?.findRenderObject();
-    if (renderObject is! RenderRepaintBoundary) return null;
-    if (kDebugMode && renderObject.debugNeedsPaint) return null;
-    try {
-      // Снимок ложится поверх живой страницы, поэтому пиксель в пиксель: снятый
-      // мельче экрана, он растягивался, буквы съезжали и мылились, и страница
-      // дёргалась ещё до начала переворота.
-      return await renderObject.toImage(
-        pixelRatio: MediaQuery.devicePixelRatioOf(context),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  void _finishTurn() {
-    if (!mounted) {
-      _releaseCoordinator();
-      return;
-    }
-    _controller.value = 0;
-    _disposeTurnSnapshots();
-    setState(() {
-      _paperStyle = null;
-      _preparingBackward = false;
-      _isTurning = false;
-    });
-    _releaseCoordinator();
-  }
-
-  void _releaseCoordinator() {
-    _activeCoordinator?.release(this);
-    _activeCoordinator = null;
-  }
-
-  void _disposeTurnSnapshots() {
-    _sourceSnapshot?.dispose();
-    _targetSnapshot?.dispose();
-    _sourceSnapshot = null;
-    _targetSnapshot = null;
-  }
-
   @override
-  Widget build(BuildContext context) {
-    Widget livePage = RepaintBoundary(
-      key: _boundaryKey,
-      child: widget.child,
-    );
-    if (widget.provideNavigation) {
-      livePage = PageTurnNavigationScope(
-        frameState: this,
-        child: livePage,
-      );
-    }
-
-    return Stack(
-      fit: StackFit.expand,
-      clipBehavior: Clip.hardEdge,
-      children: [
-        livePage,
-        if (_sourceSnapshot != null)
-          Positioned.fill(
-            child: RepaintBoundary(
-              key: const ValueKey('app_page_turn_composited_layer'),
-              child: IgnorePointer(
-                child: _buildOverlay(),
+  Widget build(BuildContext context) => ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(key: _page, child: widget.child),
+            if (_under case final under?)
+              IgnorePointer(child: RawImage(image: under, fit: BoxFit.fill)),
+            if ((_front, _back) case (final front?, final back?))
+              IgnorePointer(
+                child: RepaintBoundary(
+                  key: const ValueKey('page_turn_sheet'),
+                  child: CustomPaint(
+                    painter: PageTurnPainter(
+                      progress: _turned,
+                      front: front,
+                      back: back,
+                      shadow: Colors.black.withValues(
+                        alpha: Theme.of(context).brightness == Brightness.dark
+                            ? 0.6
+                            : 0.36,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildOverlay() {
-    final source = _sourceSnapshot!;
-    final style = _paperStyle!;
-
-    if (_direction == PageTurnDirection.backward) {
-      final target = _targetSnapshot;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          OpaqueSnapshot(image: source, fallback: style.frontFallback),
-          if (!_preparingBackward && target != null)
-            CustomPaint(
-              key: const ValueKey('app_page_turn_overlay'),
-              painter: PageTurnPainter(
-                image: target,
-                paperTexture: _paperTexture.image,
-                animation: _controller,
-                reverseProgress: true,
-                paperStyle: style,
-              ),
-            ),
-        ],
+          ],
+        ),
       );
-    }
-
-    return CustomPaint(
-      key: const ValueKey('app_page_turn_overlay'),
-      painter: PageTurnPainter(
-        image: source,
-        paperTexture: _paperTexture.image,
-        animation: _controller,
-        paperStyle: style,
-      ),
-    );
-  }
-}
-
-/// Доступ к рамке перелистывания для тех, кто под ней.
-class PageTurnNavigationScope extends InheritedWidget {
-  const PageTurnNavigationScope({
-    required this.frameState,
-    required super.child,
-    super.key,
-  });
-
-  final PageTurnFrameState frameState;
-
-  static PageTurnFrameState? maybeOf(BuildContext context) {
-    return context
-        .dependOnInheritedWidgetOfExactType<PageTurnNavigationScope>()
-        ?.frameState;
-  }
-
-  @override
-  bool updateShouldNotify(PageTurnNavigationScope oldWidget) =>
-      oldWidget.frameState != frameState;
 }

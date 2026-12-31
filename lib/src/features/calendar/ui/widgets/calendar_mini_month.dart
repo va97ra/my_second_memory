@@ -68,7 +68,7 @@ class CalendarMiniMonth extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Expanded(child: _days()),
+              Expanded(child: _days(isCurrent)),
             ],
           ),
         ),
@@ -76,26 +76,28 @@ class CalendarMiniMonth extends StatelessWidget {
     );
   }
 
-  Widget _days() {
+  Widget _days(bool isCurrent) {
     return RepaintBoundary(
-      child: Builder(
-        builder: (context) {
+      child: ShaderBuilder(
+        asset: isCurrent ? LensGlass.asset : null,
+        builder: (context, shader) {
           final theme = Theme.of(context);
           return CustomPaint(
             size: Size.infinite,
             painter: CalendarMiniMonthPainter(
+              lens: shader,
               month: month,
               data: data,
               productionDays: productionDays,
               highlight: highlight,
               today: today,
               colors: theme.colorScheme,
-              palette: AppSurfacePalette.of(context),
               themeColors: AppThemeColors.of(context),
               numberStyle: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ) ??
                   const TextStyle(fontWeight: FontWeight.w800),
+              density: MediaQuery.devicePixelRatioOf(context),
             ),
           );
         },

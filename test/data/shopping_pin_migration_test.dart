@@ -51,10 +51,7 @@ void main() {
     addTearDown(cipher.destroy);
     final service = SecurityDataMigrationService(storage);
 
-    await service.encryptPlainData(
-      cipher: cipher,
-      snapshot: const SecurityDataMigrationSnapshot(),
-    );
+    await service.encryptPlainData(cipher: cipher);
 
     expect(await const LocalShoppingListRepository().loadLists(), isEmpty);
     expect(await const LocalAccountRepository().loadAccounts(), isEmpty);

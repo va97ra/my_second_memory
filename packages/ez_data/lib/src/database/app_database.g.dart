@@ -204,6 +204,12 @@ class $MemoryItemsTable extends MemoryItems
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("is_undated" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _timeDetailsJsonMeta =
+      const VerificationMeta('timeDetailsJson');
+  @override
+  late final GeneratedColumn<String> timeDetailsJson = GeneratedColumn<String>(
+      'time_details_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -235,7 +241,8 @@ class $MemoryItemsTable extends MemoryItems
         paymentCategory,
         birthYear,
         isGeneratedOccurrence,
-        isUndated
+        isUndated,
+        timeDetailsJson
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -406,6 +413,12 @@ class $MemoryItemsTable extends MemoryItems
       context.handle(_isUndatedMeta,
           isUndated.isAcceptableOrUnknown(data['is_undated']!, _isUndatedMeta));
     }
+    if (data.containsKey('time_details_json')) {
+      context.handle(
+          _timeDetailsJsonMeta,
+          timeDetailsJson.isAcceptableOrUnknown(
+              data['time_details_json']!, _timeDetailsJsonMeta));
+    }
     return context;
   }
 
@@ -476,6 +489,8 @@ class $MemoryItemsTable extends MemoryItems
           data['${effectivePrefix}is_generated_occurrence'])!,
       isUndated: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_undated'])!,
+      timeDetailsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}time_details_json']),
     );
   }
 
@@ -520,6 +535,7 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
   final int? birthYear;
   final bool isGeneratedOccurrence;
   final bool isUndated;
+  final String? timeDetailsJson;
   const MemoryItemRow(
       {required this.id,
       required this.type,
@@ -550,7 +566,8 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
       this.paymentCategory,
       this.birthYear,
       required this.isGeneratedOccurrence,
-      required this.isUndated});
+      required this.isUndated,
+      this.timeDetailsJson});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -616,6 +633,9 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
     }
     map['is_generated_occurrence'] = Variable<bool>(isGeneratedOccurrence);
     map['is_undated'] = Variable<bool>(isUndated);
+    if (!nullToAbsent || timeDetailsJson != null) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson);
+    }
     return map;
   }
 
@@ -683,6 +703,9 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
           : Value(birthYear),
       isGeneratedOccurrence: Value(isGeneratedOccurrence),
       isUndated: Value(isUndated),
+      timeDetailsJson: timeDetailsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeDetailsJson),
     );
   }
 
@@ -723,6 +746,7 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
       isGeneratedOccurrence:
           serializer.fromJson<bool>(json['isGeneratedOccurrence']),
       isUndated: serializer.fromJson<bool>(json['isUndated']),
+      timeDetailsJson: serializer.fromJson<String?>(json['timeDetailsJson']),
     );
   }
   @override
@@ -759,6 +783,7 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
       'birthYear': serializer.toJson<int?>(birthYear),
       'isGeneratedOccurrence': serializer.toJson<bool>(isGeneratedOccurrence),
       'isUndated': serializer.toJson<bool>(isUndated),
+      'timeDetailsJson': serializer.toJson<String?>(timeDetailsJson),
     };
   }
 
@@ -792,7 +817,8 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
           Value<String?> paymentCategory = const Value.absent(),
           Value<int?> birthYear = const Value.absent(),
           bool? isGeneratedOccurrence,
-          bool? isUndated}) =>
+          bool? isUndated,
+          Value<String?> timeDetailsJson = const Value.absent()}) =>
       MemoryItemRow(
         id: id ?? this.id,
         type: type ?? this.type,
@@ -834,6 +860,9 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
         isGeneratedOccurrence:
             isGeneratedOccurrence ?? this.isGeneratedOccurrence,
         isUndated: isUndated ?? this.isUndated,
+        timeDetailsJson: timeDetailsJson.present
+            ? timeDetailsJson.value
+            : this.timeDetailsJson,
       );
   MemoryItemRow copyWithCompanion(MemoryItemsCompanion data) {
     return MemoryItemRow(
@@ -889,6 +918,9 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
           ? data.isGeneratedOccurrence.value
           : this.isGeneratedOccurrence,
       isUndated: data.isUndated.present ? data.isUndated.value : this.isUndated,
+      timeDetailsJson: data.timeDetailsJson.present
+          ? data.timeDetailsJson.value
+          : this.timeDetailsJson,
     );
   }
 
@@ -924,7 +956,8 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
           ..write('paymentCategory: $paymentCategory, ')
           ..write('birthYear: $birthYear, ')
           ..write('isGeneratedOccurrence: $isGeneratedOccurrence, ')
-          ..write('isUndated: $isUndated')
+          ..write('isUndated: $isUndated, ')
+          ..write('timeDetailsJson: $timeDetailsJson')
           ..write(')'))
         .toString();
   }
@@ -960,7 +993,8 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
         paymentCategory,
         birthYear,
         isGeneratedOccurrence,
-        isUndated
+        isUndated,
+        timeDetailsJson
       ]);
   @override
   bool operator ==(Object other) =>
@@ -995,7 +1029,8 @@ class MemoryItemRow extends DataClass implements Insertable<MemoryItemRow> {
           other.paymentCategory == this.paymentCategory &&
           other.birthYear == this.birthYear &&
           other.isGeneratedOccurrence == this.isGeneratedOccurrence &&
-          other.isUndated == this.isUndated);
+          other.isUndated == this.isUndated &&
+          other.timeDetailsJson == this.timeDetailsJson);
 }
 
 class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
@@ -1029,6 +1064,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
   final Value<int?> birthYear;
   final Value<bool> isGeneratedOccurrence;
   final Value<bool> isUndated;
+  final Value<String?> timeDetailsJson;
   final Value<int> rowid;
   const MemoryItemsCompanion({
     this.id = const Value.absent(),
@@ -1061,6 +1097,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
     this.birthYear = const Value.absent(),
     this.isGeneratedOccurrence = const Value.absent(),
     this.isUndated = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MemoryItemsCompanion.insert({
@@ -1094,6 +1131,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
     this.birthYear = const Value.absent(),
     this.isGeneratedOccurrence = const Value.absent(),
     this.isUndated = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         type = Value(type),
@@ -1132,6 +1170,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
     Expression<int>? birthYear,
     Expression<bool>? isGeneratedOccurrence,
     Expression<bool>? isUndated,
+    Expression<String>? timeDetailsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1167,6 +1206,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
       if (isGeneratedOccurrence != null)
         'is_generated_occurrence': isGeneratedOccurrence,
       if (isUndated != null) 'is_undated': isUndated,
+      if (timeDetailsJson != null) 'time_details_json': timeDetailsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1202,6 +1242,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
       Value<int?>? birthYear,
       Value<bool>? isGeneratedOccurrence,
       Value<bool>? isUndated,
+      Value<String?>? timeDetailsJson,
       Value<int>? rowid}) {
     return MemoryItemsCompanion(
       id: id ?? this.id,
@@ -1235,6 +1276,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
       isGeneratedOccurrence:
           isGeneratedOccurrence ?? this.isGeneratedOccurrence,
       isUndated: isUndated ?? this.isUndated,
+      timeDetailsJson: timeDetailsJson ?? this.timeDetailsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1333,6 +1375,9 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
     if (isUndated.present) {
       map['is_undated'] = Variable<bool>(isUndated.value);
     }
+    if (timeDetailsJson.present) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1372,6 +1417,7 @@ class MemoryItemsCompanion extends UpdateCompanion<MemoryItemRow> {
           ..write('birthYear: $birthYear, ')
           ..write('isGeneratedOccurrence: $isGeneratedOccurrence, ')
           ..write('isUndated: $isUndated, ')
+          ..write('timeDetailsJson: $timeDetailsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1459,6 +1505,12 @@ class $RecurrenceSeriesRowsTable extends RecurrenceSeriesRows
   late final GeneratedColumn<DateTime> historyThrough =
       GeneratedColumn<DateTime>('history_through', aliasedName, true,
           type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _timeDetailsJsonMeta =
+      const VerificationMeta('timeDetailsJson');
+  @override
+  late final GeneratedColumn<String> timeDetailsJson = GeneratedColumn<String>(
+      'time_details_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1472,7 +1524,8 @@ class $RecurrenceSeriesRowsTable extends RecurrenceSeriesRows
         generatedThrough,
         endDate,
         subscriptionEndDate,
-        historyThrough
+        historyThrough,
+        timeDetailsJson
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1556,6 +1609,12 @@ class $RecurrenceSeriesRowsTable extends RecurrenceSeriesRows
           historyThrough.isAcceptableOrUnknown(
               data['history_through']!, _historyThroughMeta));
     }
+    if (data.containsKey('time_details_json')) {
+      context.handle(
+          _timeDetailsJsonMeta,
+          timeDetailsJson.isAcceptableOrUnknown(
+              data['time_details_json']!, _timeDetailsJsonMeta));
+    }
     return context;
   }
 
@@ -1590,6 +1649,8 @@ class $RecurrenceSeriesRowsTable extends RecurrenceSeriesRows
           data['${effectivePrefix}subscription_end_date']),
       historyThrough: attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime, data['${effectivePrefix}history_through']),
+      timeDetailsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}time_details_json']),
     );
   }
 
@@ -1616,6 +1677,7 @@ class RecurrenceSeriesRow extends DataClass
   final DateTime? endDate;
   final DateTime? subscriptionEndDate;
   final DateTime? historyThrough;
+  final String? timeDetailsJson;
   const RecurrenceSeriesRow(
       {required this.id,
       required this.frequency,
@@ -1628,7 +1690,8 @@ class RecurrenceSeriesRow extends DataClass
       this.generatedThrough,
       this.endDate,
       this.subscriptionEndDate,
-      this.historyThrough});
+      this.historyThrough,
+      this.timeDetailsJson});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1651,6 +1714,9 @@ class RecurrenceSeriesRow extends DataClass
     }
     if (!nullToAbsent || historyThrough != null) {
       map['history_through'] = Variable<DateTime>(historyThrough);
+    }
+    if (!nullToAbsent || timeDetailsJson != null) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson);
     }
     return map;
   }
@@ -1677,6 +1743,9 @@ class RecurrenceSeriesRow extends DataClass
       historyThrough: historyThrough == null && nullToAbsent
           ? const Value.absent()
           : Value(historyThrough),
+      timeDetailsJson: timeDetailsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeDetailsJson),
     );
   }
 
@@ -1698,6 +1767,7 @@ class RecurrenceSeriesRow extends DataClass
       subscriptionEndDate:
           serializer.fromJson<DateTime?>(json['subscriptionEndDate']),
       historyThrough: serializer.fromJson<DateTime?>(json['historyThrough']),
+      timeDetailsJson: serializer.fromJson<String?>(json['timeDetailsJson']),
     );
   }
   @override
@@ -1716,6 +1786,7 @@ class RecurrenceSeriesRow extends DataClass
       'endDate': serializer.toJson<DateTime?>(endDate),
       'subscriptionEndDate': serializer.toJson<DateTime?>(subscriptionEndDate),
       'historyThrough': serializer.toJson<DateTime?>(historyThrough),
+      'timeDetailsJson': serializer.toJson<String?>(timeDetailsJson),
     };
   }
 
@@ -1731,7 +1802,8 @@ class RecurrenceSeriesRow extends DataClass
           Value<DateTime?> generatedThrough = const Value.absent(),
           Value<DateTime?> endDate = const Value.absent(),
           Value<DateTime?> subscriptionEndDate = const Value.absent(),
-          Value<DateTime?> historyThrough = const Value.absent()}) =>
+          Value<DateTime?> historyThrough = const Value.absent(),
+          Value<String?> timeDetailsJson = const Value.absent()}) =>
       RecurrenceSeriesRow(
         id: id ?? this.id,
         frequency: frequency ?? this.frequency,
@@ -1750,6 +1822,9 @@ class RecurrenceSeriesRow extends DataClass
             : this.subscriptionEndDate,
         historyThrough:
             historyThrough.present ? historyThrough.value : this.historyThrough,
+        timeDetailsJson: timeDetailsJson.present
+            ? timeDetailsJson.value
+            : this.timeDetailsJson,
       );
   RecurrenceSeriesRow copyWithCompanion(RecurrenceSeriesRowsCompanion data) {
     return RecurrenceSeriesRow(
@@ -1775,6 +1850,9 @@ class RecurrenceSeriesRow extends DataClass
       historyThrough: data.historyThrough.present
           ? data.historyThrough.value
           : this.historyThrough,
+      timeDetailsJson: data.timeDetailsJson.present
+          ? data.timeDetailsJson.value
+          : this.timeDetailsJson,
     );
   }
 
@@ -1792,7 +1870,8 @@ class RecurrenceSeriesRow extends DataClass
           ..write('generatedThrough: $generatedThrough, ')
           ..write('endDate: $endDate, ')
           ..write('subscriptionEndDate: $subscriptionEndDate, ')
-          ..write('historyThrough: $historyThrough')
+          ..write('historyThrough: $historyThrough, ')
+          ..write('timeDetailsJson: $timeDetailsJson')
           ..write(')'))
         .toString();
   }
@@ -1810,7 +1889,8 @@ class RecurrenceSeriesRow extends DataClass
       generatedThrough,
       endDate,
       subscriptionEndDate,
-      historyThrough);
+      historyThrough,
+      timeDetailsJson);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1826,7 +1906,8 @@ class RecurrenceSeriesRow extends DataClass
           other.generatedThrough == this.generatedThrough &&
           other.endDate == this.endDate &&
           other.subscriptionEndDate == this.subscriptionEndDate &&
-          other.historyThrough == this.historyThrough);
+          other.historyThrough == this.historyThrough &&
+          other.timeDetailsJson == this.timeDetailsJson);
 }
 
 class RecurrenceSeriesRowsCompanion
@@ -1843,6 +1924,7 @@ class RecurrenceSeriesRowsCompanion
   final Value<DateTime?> endDate;
   final Value<DateTime?> subscriptionEndDate;
   final Value<DateTime?> historyThrough;
+  final Value<String?> timeDetailsJson;
   final Value<int> rowid;
   const RecurrenceSeriesRowsCompanion({
     this.id = const Value.absent(),
@@ -1857,6 +1939,7 @@ class RecurrenceSeriesRowsCompanion
     this.endDate = const Value.absent(),
     this.subscriptionEndDate = const Value.absent(),
     this.historyThrough = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecurrenceSeriesRowsCompanion.insert({
@@ -1872,6 +1955,7 @@ class RecurrenceSeriesRowsCompanion
     this.endDate = const Value.absent(),
     this.subscriptionEndDate = const Value.absent(),
     this.historyThrough = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         frequency = Value(frequency),
@@ -1893,6 +1977,7 @@ class RecurrenceSeriesRowsCompanion
     Expression<DateTime>? endDate,
     Expression<DateTime>? subscriptionEndDate,
     Expression<DateTime>? historyThrough,
+    Expression<String>? timeDetailsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1909,6 +1994,7 @@ class RecurrenceSeriesRowsCompanion
       if (subscriptionEndDate != null)
         'subscription_end_date': subscriptionEndDate,
       if (historyThrough != null) 'history_through': historyThrough,
+      if (timeDetailsJson != null) 'time_details_json': timeDetailsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1926,6 +2012,7 @@ class RecurrenceSeriesRowsCompanion
       Value<DateTime?>? endDate,
       Value<DateTime?>? subscriptionEndDate,
       Value<DateTime?>? historyThrough,
+      Value<String?>? timeDetailsJson,
       Value<int>? rowid}) {
     return RecurrenceSeriesRowsCompanion(
       id: id ?? this.id,
@@ -1940,6 +2027,7 @@ class RecurrenceSeriesRowsCompanion
       endDate: endDate ?? this.endDate,
       subscriptionEndDate: subscriptionEndDate ?? this.subscriptionEndDate,
       historyThrough: historyThrough ?? this.historyThrough,
+      timeDetailsJson: timeDetailsJson ?? this.timeDetailsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1984,6 +2072,9 @@ class RecurrenceSeriesRowsCompanion
     if (historyThrough.present) {
       map['history_through'] = Variable<DateTime>(historyThrough.value);
     }
+    if (timeDetailsJson.present) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2005,6 +2096,7 @@ class RecurrenceSeriesRowsCompanion
           ..write('endDate: $endDate, ')
           ..write('subscriptionEndDate: $subscriptionEndDate, ')
           ..write('historyThrough: $historyThrough, ')
+          ..write('timeDetailsJson: $timeDetailsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2048,6 +2140,12 @@ class $RecurrenceOccurrenceExceptionRowsTable
   late final GeneratedColumn<String> itemJson = GeneratedColumn<String>(
       'item_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _timeDetailsJsonMeta =
+      const VerificationMeta('timeDetailsJson');
+  @override
+  late final GeneratedColumn<String> timeDetailsJson = GeneratedColumn<String>(
+      'time_details_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -2061,8 +2159,16 @@ class $RecurrenceOccurrenceExceptionRowsTable
       'updated_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, seriesId, occurrenceDate, kind, itemJson, createdAt, updatedAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        seriesId,
+        occurrenceDate,
+        kind,
+        itemJson,
+        timeDetailsJson,
+        createdAt,
+        updatedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2103,6 +2209,12 @@ class $RecurrenceOccurrenceExceptionRowsTable
       context.handle(_itemJsonMeta,
           itemJson.isAcceptableOrUnknown(data['item_json']!, _itemJsonMeta));
     }
+    if (data.containsKey('time_details_json')) {
+      context.handle(
+          _timeDetailsJsonMeta,
+          timeDetailsJson.isAcceptableOrUnknown(
+              data['time_details_json']!, _timeDetailsJsonMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -2135,6 +2247,8 @@ class $RecurrenceOccurrenceExceptionRowsTable
           .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
       itemJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}item_json']),
+      timeDetailsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}time_details_json']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -2155,6 +2269,7 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
   final DateTime occurrenceDate;
   final String kind;
   final String? itemJson;
+  final String? timeDetailsJson;
   final DateTime createdAt;
   final DateTime updatedAt;
   const RecurrenceOccurrenceExceptionRow(
@@ -2163,6 +2278,7 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
       required this.occurrenceDate,
       required this.kind,
       this.itemJson,
+      this.timeDetailsJson,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -2174,6 +2290,9 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
     map['kind'] = Variable<String>(kind);
     if (!nullToAbsent || itemJson != null) {
       map['item_json'] = Variable<String>(itemJson);
+    }
+    if (!nullToAbsent || timeDetailsJson != null) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2189,6 +2308,9 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
       itemJson: itemJson == null && nullToAbsent
           ? const Value.absent()
           : Value(itemJson),
+      timeDetailsJson: timeDetailsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeDetailsJson),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -2203,6 +2325,7 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
       occurrenceDate: serializer.fromJson<DateTime>(json['occurrenceDate']),
       kind: serializer.fromJson<String>(json['kind']),
       itemJson: serializer.fromJson<String?>(json['itemJson']),
+      timeDetailsJson: serializer.fromJson<String?>(json['timeDetailsJson']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -2216,6 +2339,7 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
       'occurrenceDate': serializer.toJson<DateTime>(occurrenceDate),
       'kind': serializer.toJson<String>(kind),
       'itemJson': serializer.toJson<String?>(itemJson),
+      'timeDetailsJson': serializer.toJson<String?>(timeDetailsJson),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -2227,6 +2351,7 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
           DateTime? occurrenceDate,
           String? kind,
           Value<String?> itemJson = const Value.absent(),
+          Value<String?> timeDetailsJson = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       RecurrenceOccurrenceExceptionRow(
@@ -2235,6 +2360,9 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
         occurrenceDate: occurrenceDate ?? this.occurrenceDate,
         kind: kind ?? this.kind,
         itemJson: itemJson.present ? itemJson.value : this.itemJson,
+        timeDetailsJson: timeDetailsJson.present
+            ? timeDetailsJson.value
+            : this.timeDetailsJson,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -2248,6 +2376,9 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
           : this.occurrenceDate,
       kind: data.kind.present ? data.kind.value : this.kind,
       itemJson: data.itemJson.present ? data.itemJson.value : this.itemJson,
+      timeDetailsJson: data.timeDetailsJson.present
+          ? data.timeDetailsJson.value
+          : this.timeDetailsJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2261,6 +2392,7 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
           ..write('occurrenceDate: $occurrenceDate, ')
           ..write('kind: $kind, ')
           ..write('itemJson: $itemJson, ')
+          ..write('timeDetailsJson: $timeDetailsJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2268,8 +2400,8 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, seriesId, occurrenceDate, kind, itemJson, createdAt, updatedAt);
+  int get hashCode => Object.hash(id, seriesId, occurrenceDate, kind, itemJson,
+      timeDetailsJson, createdAt, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2279,6 +2411,7 @@ class RecurrenceOccurrenceExceptionRow extends DataClass
           other.occurrenceDate == this.occurrenceDate &&
           other.kind == this.kind &&
           other.itemJson == this.itemJson &&
+          other.timeDetailsJson == this.timeDetailsJson &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -2290,6 +2423,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
   final Value<DateTime> occurrenceDate;
   final Value<String> kind;
   final Value<String?> itemJson;
+  final Value<String?> timeDetailsJson;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -2299,6 +2433,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
     this.occurrenceDate = const Value.absent(),
     this.kind = const Value.absent(),
     this.itemJson = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2309,6 +2444,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
     required DateTime occurrenceDate,
     required String kind,
     this.itemJson = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -2324,6 +2460,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
     Expression<DateTime>? occurrenceDate,
     Expression<String>? kind,
     Expression<String>? itemJson,
+    Expression<String>? timeDetailsJson,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -2334,6 +2471,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
       if (occurrenceDate != null) 'occurrence_date': occurrenceDate,
       if (kind != null) 'kind': kind,
       if (itemJson != null) 'item_json': itemJson,
+      if (timeDetailsJson != null) 'time_details_json': timeDetailsJson,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -2346,6 +2484,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
       Value<DateTime>? occurrenceDate,
       Value<String>? kind,
       Value<String?>? itemJson,
+      Value<String?>? timeDetailsJson,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<int>? rowid}) {
@@ -2355,6 +2494,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
       occurrenceDate: occurrenceDate ?? this.occurrenceDate,
       kind: kind ?? this.kind,
       itemJson: itemJson ?? this.itemJson,
+      timeDetailsJson: timeDetailsJson ?? this.timeDetailsJson,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -2379,6 +2519,9 @@ class RecurrenceOccurrenceExceptionRowsCompanion
     if (itemJson.present) {
       map['item_json'] = Variable<String>(itemJson.value);
     }
+    if (timeDetailsJson.present) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -2399,6 +2542,7 @@ class RecurrenceOccurrenceExceptionRowsCompanion
           ..write('occurrenceDate: $occurrenceDate, ')
           ..write('kind: $kind, ')
           ..write('itemJson: $itemJson, ')
+          ..write('timeDetailsJson: $timeDetailsJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -2746,6 +2890,18 @@ class $FinanceEntriesTable extends FinanceEntries
   late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
       'updated_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _budgetIdMeta =
+      const VerificationMeta('budgetId');
+  @override
+  late final GeneratedColumn<String> budgetId = GeneratedColumn<String>(
+      'budget_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _timeDetailsJsonMeta =
+      const VerificationMeta('timeDetailsJson');
+  @override
+  late final GeneratedColumn<String> timeDetailsJson = GeneratedColumn<String>(
+      'time_details_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -2756,7 +2912,9 @@ class $FinanceEntriesTable extends FinanceEntries
         description,
         occurredOn,
         createdAt,
-        updatedAt
+        updatedAt,
+        budgetId,
+        timeDetailsJson
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2825,6 +2983,16 @@ class $FinanceEntriesTable extends FinanceEntries
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('budget_id')) {
+      context.handle(_budgetIdMeta,
+          budgetId.isAcceptableOrUnknown(data['budget_id']!, _budgetIdMeta));
+    }
+    if (data.containsKey('time_details_json')) {
+      context.handle(
+          _timeDetailsJsonMeta,
+          timeDetailsJson.isAcceptableOrUnknown(
+              data['time_details_json']!, _timeDetailsJsonMeta));
+    }
     return context;
   }
 
@@ -2852,6 +3020,10 @@ class $FinanceEntriesTable extends FinanceEntries
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      budgetId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}budget_id']),
+      timeDetailsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}time_details_json']),
     );
   }
 
@@ -2871,6 +3043,10 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
   final DateTime occurredOn;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Лимит, в счёт которого идёт операция.
+  final String? budgetId;
+  final String? timeDetailsJson;
   const FinanceEntryRow(
       {required this.id,
       required this.kind,
@@ -2880,7 +3056,9 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
       required this.description,
       required this.occurredOn,
       required this.createdAt,
-      required this.updatedAt});
+      required this.updatedAt,
+      this.budgetId,
+      this.timeDetailsJson});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2893,6 +3071,12 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
     map['occurred_on'] = Variable<DateTime>(occurredOn);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || budgetId != null) {
+      map['budget_id'] = Variable<String>(budgetId);
+    }
+    if (!nullToAbsent || timeDetailsJson != null) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson);
+    }
     return map;
   }
 
@@ -2907,6 +3091,12 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
       occurredOn: Value(occurredOn),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      budgetId: budgetId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(budgetId),
+      timeDetailsJson: timeDetailsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeDetailsJson),
     );
   }
 
@@ -2923,6 +3113,8 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
       occurredOn: serializer.fromJson<DateTime>(json['occurredOn']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      budgetId: serializer.fromJson<String?>(json['budgetId']),
+      timeDetailsJson: serializer.fromJson<String?>(json['timeDetailsJson']),
     );
   }
   @override
@@ -2938,6 +3130,8 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
       'occurredOn': serializer.toJson<DateTime>(occurredOn),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'budgetId': serializer.toJson<String?>(budgetId),
+      'timeDetailsJson': serializer.toJson<String?>(timeDetailsJson),
     };
   }
 
@@ -2950,7 +3144,9 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
           String? description,
           DateTime? occurredOn,
           DateTime? createdAt,
-          DateTime? updatedAt}) =>
+          DateTime? updatedAt,
+          Value<String?> budgetId = const Value.absent(),
+          Value<String?> timeDetailsJson = const Value.absent()}) =>
       FinanceEntryRow(
         id: id ?? this.id,
         kind: kind ?? this.kind,
@@ -2961,6 +3157,10 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
         occurredOn: occurredOn ?? this.occurredOn,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        budgetId: budgetId.present ? budgetId.value : this.budgetId,
+        timeDetailsJson: timeDetailsJson.present
+            ? timeDetailsJson.value
+            : this.timeDetailsJson,
       );
   FinanceEntryRow copyWithCompanion(FinanceEntriesCompanion data) {
     return FinanceEntryRow(
@@ -2977,6 +3177,10 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
           data.occurredOn.present ? data.occurredOn.value : this.occurredOn,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      budgetId: data.budgetId.present ? data.budgetId.value : this.budgetId,
+      timeDetailsJson: data.timeDetailsJson.present
+          ? data.timeDetailsJson.value
+          : this.timeDetailsJson,
     );
   }
 
@@ -2991,14 +3195,16 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
           ..write('description: $description, ')
           ..write('occurredOn: $occurredOn, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('budgetId: $budgetId, ')
+          ..write('timeDetailsJson: $timeDetailsJson')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, kind, amount, currencyCode, category,
-      description, occurredOn, createdAt, updatedAt);
+      description, occurredOn, createdAt, updatedAt, budgetId, timeDetailsJson);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3011,7 +3217,9 @@ class FinanceEntryRow extends DataClass implements Insertable<FinanceEntryRow> {
           other.description == this.description &&
           other.occurredOn == this.occurredOn &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.budgetId == this.budgetId &&
+          other.timeDetailsJson == this.timeDetailsJson);
 }
 
 class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
@@ -3024,6 +3232,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
   final Value<DateTime> occurredOn;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String?> budgetId;
+  final Value<String?> timeDetailsJson;
   final Value<int> rowid;
   const FinanceEntriesCompanion({
     this.id = const Value.absent(),
@@ -3035,6 +3245,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
     this.occurredOn = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.budgetId = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   FinanceEntriesCompanion.insert({
@@ -3047,6 +3259,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
     required DateTime occurredOn,
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.budgetId = const Value.absent(),
+    this.timeDetailsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         kind = Value(kind),
@@ -3066,6 +3280,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
     Expression<DateTime>? occurredOn,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? budgetId,
+    Expression<String>? timeDetailsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3078,6 +3294,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
       if (occurredOn != null) 'occurred_on': occurredOn,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (budgetId != null) 'budget_id': budgetId,
+      if (timeDetailsJson != null) 'time_details_json': timeDetailsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3092,6 +3310,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
       Value<DateTime>? occurredOn,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
+      Value<String?>? budgetId,
+      Value<String?>? timeDetailsJson,
       Value<int>? rowid}) {
     return FinanceEntriesCompanion(
       id: id ?? this.id,
@@ -3103,6 +3323,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
       occurredOn: occurredOn ?? this.occurredOn,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      budgetId: budgetId ?? this.budgetId,
+      timeDetailsJson: timeDetailsJson ?? this.timeDetailsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3137,6 +3359,12 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (budgetId.present) {
+      map['budget_id'] = Variable<String>(budgetId.value);
+    }
+    if (timeDetailsJson.present) {
+      map['time_details_json'] = Variable<String>(timeDetailsJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3155,6 +3383,8 @@ class FinanceEntriesCompanion extends UpdateCompanion<FinanceEntryRow> {
           ..write('occurredOn: $occurredOn, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('budgetId: $budgetId, ')
+          ..write('timeDetailsJson: $timeDetailsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3492,6 +3722,7 @@ typedef $$MemoryItemsTableCreateCompanionBuilder = MemoryItemsCompanion
   Value<int?> birthYear,
   Value<bool> isGeneratedOccurrence,
   Value<bool> isUndated,
+  Value<String?> timeDetailsJson,
   Value<int> rowid,
 });
 typedef $$MemoryItemsTableUpdateCompanionBuilder = MemoryItemsCompanion
@@ -3526,6 +3757,7 @@ typedef $$MemoryItemsTableUpdateCompanionBuilder = MemoryItemsCompanion
   Value<int?> birthYear,
   Value<bool> isGeneratedOccurrence,
   Value<bool> isUndated,
+  Value<String?> timeDetailsJson,
   Value<int> rowid,
 });
 
@@ -3634,6 +3866,10 @@ class $$MemoryItemsTableFilterComposer
 
   ColumnFilters<bool> get isUndated => $composableBuilder(
       column: $table.isUndated, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$MemoryItemsTableOrderingComposer
@@ -3742,6 +3978,10 @@ class $$MemoryItemsTableOrderingComposer
 
   ColumnOrderings<bool> get isUndated => $composableBuilder(
       column: $table.isUndated, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$MemoryItemsTableAnnotationComposer
@@ -3842,6 +4082,9 @@ class $$MemoryItemsTableAnnotationComposer
 
   GeneratedColumn<bool> get isUndated =>
       $composableBuilder(column: $table.isUndated, builder: (column) => column);
+
+  GeneratedColumn<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson, builder: (column) => column);
 }
 
 class $$MemoryItemsTableTableManager extends RootTableManager<
@@ -3900,6 +4143,7 @@ class $$MemoryItemsTableTableManager extends RootTableManager<
             Value<int?> birthYear = const Value.absent(),
             Value<bool> isGeneratedOccurrence = const Value.absent(),
             Value<bool> isUndated = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MemoryItemsCompanion(
@@ -3933,6 +4177,7 @@ class $$MemoryItemsTableTableManager extends RootTableManager<
             birthYear: birthYear,
             isGeneratedOccurrence: isGeneratedOccurrence,
             isUndated: isUndated,
+            timeDetailsJson: timeDetailsJson,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3966,6 +4211,7 @@ class $$MemoryItemsTableTableManager extends RootTableManager<
             Value<int?> birthYear = const Value.absent(),
             Value<bool> isGeneratedOccurrence = const Value.absent(),
             Value<bool> isUndated = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MemoryItemsCompanion.insert(
@@ -3999,10 +4245,15 @@ class $$MemoryItemsTableTableManager extends RootTableManager<
             birthYear: birthYear,
             isGeneratedOccurrence: isGeneratedOccurrence,
             isUndated: isUndated,
+            timeDetailsJson: timeDetailsJson,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$MemoryItemsTable, MemoryItemRow>(table),
+                    BaseReferences<_$AppDatabase, $MemoryItemsTable,
+                        MemoryItemRow>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -4037,6 +4288,7 @@ typedef $$RecurrenceSeriesRowsTableCreateCompanionBuilder
   Value<DateTime?> endDate,
   Value<DateTime?> subscriptionEndDate,
   Value<DateTime?> historyThrough,
+  Value<String?> timeDetailsJson,
   Value<int> rowid,
 });
 typedef $$RecurrenceSeriesRowsTableUpdateCompanionBuilder
@@ -4053,6 +4305,7 @@ typedef $$RecurrenceSeriesRowsTableUpdateCompanionBuilder
   Value<DateTime?> endDate,
   Value<DateTime?> subscriptionEndDate,
   Value<DateTime?> historyThrough,
+  Value<String?> timeDetailsJson,
   Value<int> rowid,
 });
 
@@ -4102,6 +4355,10 @@ class $$RecurrenceSeriesRowsTableFilterComposer
 
   ColumnFilters<DateTime> get historyThrough => $composableBuilder(
       column: $table.historyThrough,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
       builder: (column) => ColumnFilters(column));
 }
 
@@ -4154,6 +4411,10 @@ class $$RecurrenceSeriesRowsTableOrderingComposer
   ColumnOrderings<DateTime> get historyThrough => $composableBuilder(
       column: $table.historyThrough,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$RecurrenceSeriesRowsTableAnnotationComposer
@@ -4200,6 +4461,9 @@ class $$RecurrenceSeriesRowsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get historyThrough => $composableBuilder(
       column: $table.historyThrough, builder: (column) => column);
+
+  GeneratedColumn<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson, builder: (column) => column);
 }
 
 class $$RecurrenceSeriesRowsTableTableManager extends RootTableManager<
@@ -4244,6 +4508,7 @@ class $$RecurrenceSeriesRowsTableTableManager extends RootTableManager<
             Value<DateTime?> endDate = const Value.absent(),
             Value<DateTime?> subscriptionEndDate = const Value.absent(),
             Value<DateTime?> historyThrough = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               RecurrenceSeriesRowsCompanion(
@@ -4259,6 +4524,7 @@ class $$RecurrenceSeriesRowsTableTableManager extends RootTableManager<
             endDate: endDate,
             subscriptionEndDate: subscriptionEndDate,
             historyThrough: historyThrough,
+            timeDetailsJson: timeDetailsJson,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -4274,6 +4540,7 @@ class $$RecurrenceSeriesRowsTableTableManager extends RootTableManager<
             Value<DateTime?> endDate = const Value.absent(),
             Value<DateTime?> subscriptionEndDate = const Value.absent(),
             Value<DateTime?> historyThrough = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               RecurrenceSeriesRowsCompanion.insert(
@@ -4289,10 +4556,16 @@ class $$RecurrenceSeriesRowsTableTableManager extends RootTableManager<
             endDate: endDate,
             subscriptionEndDate: subscriptionEndDate,
             historyThrough: historyThrough,
+            timeDetailsJson: timeDetailsJson,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$RecurrenceSeriesRowsTable,
+                        RecurrenceSeriesRow>(table),
+                    BaseReferences<_$AppDatabase, $RecurrenceSeriesRowsTable,
+                        RecurrenceSeriesRow>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -4322,6 +4595,7 @@ typedef $$RecurrenceOccurrenceExceptionRowsTableCreateCompanionBuilder
   required DateTime occurrenceDate,
   required String kind,
   Value<String?> itemJson,
+  Value<String?> timeDetailsJson,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<int> rowid,
@@ -4333,6 +4607,7 @@ typedef $$RecurrenceOccurrenceExceptionRowsTableUpdateCompanionBuilder
   Value<DateTime> occurrenceDate,
   Value<String> kind,
   Value<String?> itemJson,
+  Value<String?> timeDetailsJson,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -4362,6 +4637,10 @@ class $$RecurrenceOccurrenceExceptionRowsTableFilterComposer
 
   ColumnFilters<String> get itemJson => $composableBuilder(
       column: $table.itemJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -4395,6 +4674,10 @@ class $$RecurrenceOccurrenceExceptionRowsTableOrderingComposer
   ColumnOrderings<String> get itemJson => $composableBuilder(
       column: $table.itemJson, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -4425,6 +4708,9 @@ class $$RecurrenceOccurrenceExceptionRowsTableAnnotationComposer
 
   GeneratedColumn<String> get itemJson =>
       $composableBuilder(column: $table.itemJson, builder: (column) => column);
+
+  GeneratedColumn<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -4470,6 +4756,7 @@ class $$RecurrenceOccurrenceExceptionRowsTableTableManager
             Value<DateTime> occurrenceDate = const Value.absent(),
             Value<String> kind = const Value.absent(),
             Value<String?> itemJson = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -4480,6 +4767,7 @@ class $$RecurrenceOccurrenceExceptionRowsTableTableManager
             occurrenceDate: occurrenceDate,
             kind: kind,
             itemJson: itemJson,
+            timeDetailsJson: timeDetailsJson,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,
@@ -4490,6 +4778,7 @@ class $$RecurrenceOccurrenceExceptionRowsTableTableManager
             required DateTime occurrenceDate,
             required String kind,
             Value<String?> itemJson = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
             Value<int> rowid = const Value.absent(),
@@ -4500,12 +4789,20 @@ class $$RecurrenceOccurrenceExceptionRowsTableTableManager
             occurrenceDate: occurrenceDate,
             kind: kind,
             itemJson: itemJson,
+            timeDetailsJson: timeDetailsJson,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$RecurrenceOccurrenceExceptionRowsTable,
+                        RecurrenceOccurrenceExceptionRow>(table),
+                    BaseReferences<
+                        _$AppDatabase,
+                        $RecurrenceOccurrenceExceptionRowsTable,
+                        RecurrenceOccurrenceExceptionRow>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -4668,7 +4965,11 @@ class $$SecureEntitiesTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$SecureEntitiesTable, SecureEntityRow>(table),
+                    BaseReferences<_$AppDatabase, $SecureEntitiesTable,
+                        SecureEntityRow>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -4700,6 +5001,8 @@ typedef $$FinanceEntriesTableCreateCompanionBuilder = FinanceEntriesCompanion
   required DateTime occurredOn,
   required DateTime createdAt,
   required DateTime updatedAt,
+  Value<String?> budgetId,
+  Value<String?> timeDetailsJson,
   Value<int> rowid,
 });
 typedef $$FinanceEntriesTableUpdateCompanionBuilder = FinanceEntriesCompanion
@@ -4713,6 +5016,8 @@ typedef $$FinanceEntriesTableUpdateCompanionBuilder = FinanceEntriesCompanion
   Value<DateTime> occurredOn,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<String?> budgetId,
+  Value<String?> timeDetailsJson,
   Value<int> rowid,
 });
 
@@ -4751,6 +5056,13 @@ class $$FinanceEntriesTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get budgetId => $composableBuilder(
+      column: $table.budgetId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$FinanceEntriesTableOrderingComposer
@@ -4789,6 +5101,13 @@ class $$FinanceEntriesTableOrderingComposer
 
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get budgetId => $composableBuilder(
+      column: $table.budgetId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$FinanceEntriesTableAnnotationComposer
@@ -4826,6 +5145,12 @@ class $$FinanceEntriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get budgetId =>
+      $composableBuilder(column: $table.budgetId, builder: (column) => column);
+
+  GeneratedColumn<String> get timeDetailsJson => $composableBuilder(
+      column: $table.timeDetailsJson, builder: (column) => column);
 }
 
 class $$FinanceEntriesTableTableManager extends RootTableManager<
@@ -4864,6 +5189,8 @@ class $$FinanceEntriesTableTableManager extends RootTableManager<
             Value<DateTime> occurredOn = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
+            Value<String?> budgetId = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               FinanceEntriesCompanion(
@@ -4876,6 +5203,8 @@ class $$FinanceEntriesTableTableManager extends RootTableManager<
             occurredOn: occurredOn,
             createdAt: createdAt,
             updatedAt: updatedAt,
+            budgetId: budgetId,
+            timeDetailsJson: timeDetailsJson,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -4888,6 +5217,8 @@ class $$FinanceEntriesTableTableManager extends RootTableManager<
             required DateTime occurredOn,
             required DateTime createdAt,
             required DateTime updatedAt,
+            Value<String?> budgetId = const Value.absent(),
+            Value<String?> timeDetailsJson = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               FinanceEntriesCompanion.insert(
@@ -4900,10 +5231,16 @@ class $$FinanceEntriesTableTableManager extends RootTableManager<
             occurredOn: occurredOn,
             createdAt: createdAt,
             updatedAt: updatedAt,
+            budgetId: budgetId,
+            timeDetailsJson: timeDetailsJson,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$FinanceEntriesTable, FinanceEntryRow>(table),
+                    BaseReferences<_$AppDatabase, $FinanceEntriesTable,
+                        FinanceEntryRow>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));
@@ -5061,7 +5398,11 @@ class $$ToolDataRowsTableTableManager extends RootTableManager<
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map((e) => (
+                    e.readTable<$ToolDataRowsTable, ToolDataRow>(table),
+                    BaseReferences<_$AppDatabase, $ToolDataRowsTable,
+                        ToolDataRow>(db, table, e)
+                  ))
               .toList(),
           prefetchHooksCallback: null,
         ));

@@ -3,48 +3,56 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_diary_operations.dart';
+import '../../../app/settings_task.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import 'backup_actions.dart';
 import 'widgets/backup_action_button.dart';
 
 /// Резервная копия: снять архив или восстановить данные из него.
-class BackupScreen extends ConsumerStatefulWidget {
+class BackupScreen extends ConsumerWidget {
   const BackupScreen({super.key});
 
   @override
-  ConsumerState<BackupScreen> createState() => _BackupScreenState();
-}
-
-class _BackupScreenState extends ConsumerState<BackupScreen> {
-  bool _isBusy = false;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppStrings.of(context);
+    final busy = ref.watch(settingsTaskProvider);
 
-    return Scaffold(
-      appBar: AppPageAppBar(
-        fallbackLocation: '/settings',
-        hint: strings.backupPageHint,
-        title: Text(strings.backup),
-      ),
-      body: WarmGradientBackground(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: _card(context, strings),
+    // Диалоги пароля и подтверждения ждут человека. При работе с самим
+    // дневником общий индикатор уже показывается поверх всех страниц.
+    final showProgress = busy &&
+        ModalRoute.isCurrentOf(context) == true &&
+        !ref.watch(localDiaryOperationsProvider);
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        appBar: AppPageAppBar(
+          fallbackLocation: '/settings',
+          hint: strings.backupPageHint,
+          title: Text(strings.backup),
+        ),
+        body: WarmGradientBackground(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: _card(context, ref, strings, busy, showProgress),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _card(BuildContext context, AppStrings strings) {
+  Widget _card(BuildContext context, WidgetRef ref, AppStrings strings,
+      bool busy, bool showProgress) {
+    final actions = BackupActions(context: context, ref: ref);
+    VoidCallback? handle(Future<void> Function() run) =>
+        busy ? null : () => ref.read(settingsTaskProvider.notifier).run(run);
     final colors = Theme.of(context).colorScheme;
 
     return DecoratedBox(
@@ -59,43 +67,28 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             BackupActionButton(
-              icon: Icons.cloud_upload_rounded,
+              icon: AppIcons.backup,
               color: colors.primary,
               title: strings.exportBackup,
-              onPressed: _isBusy ? null : _export,
+              onPressed: handle(actions.export),
             ),
-            const SizedBox(height: 10),
+            SizedBox(
+              height: 10,
+              child: showProgress
+                  ? Center(
+                      child: LinearProgressIndicator(
+                          semanticsLabel: strings.saving))
+                  : null,
+            ),
             BackupActionButton(
               icon: Icons.restore_page_rounded,
               color: AppPalette.success,
               title: strings.importBackup,
-              onPressed: _isBusy ? null : _import,
+              onPressed: handle(actions.import),
             ),
           ],
         ),
       ),
     );
-  }
-
-  Future<void> _export() => _busy((actions) => actions.export());
-
-  Future<void> _import() {
-    return _busy((actions) async {
-      if (await actions.confirmImport()) {
-        await actions.import();
-      }
-    });
-  }
-
-  /// Пока идёт работа с архивом, обе кнопки заперты: вторая копия поверх
-  /// первой ничего хорошего не даст.
-  Future<void> _busy(Future<void> Function(BackupActions actions) run) async {
-    if (_isBusy) return;
-    setState(() => _isBusy = true);
-    try {
-      await run(BackupActions(context: context, ref: ref));
-    } finally {
-      if (mounted) setState(() => _isBusy = false);
-    }
   }
 }

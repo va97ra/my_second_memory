@@ -32,8 +32,8 @@ class EnableBiometricsCard extends StatelessWidget {
         const SizedBox(height: 18),
         SecurityPrimaryButton(
           busy: busy,
-          icon: Icons.fingerprint_rounded,
-          label: strings.biometrics,
+          icon: Icons.check_rounded,
+          label: strings.enableBiometrics,
           onPressed: onEnable,
         ),
         const SizedBox(height: 8),

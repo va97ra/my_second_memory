@@ -18,7 +18,7 @@ class FeedDayDropTarget extends ConsumerWidget {
         if (item != null) moveMemoryToDay(ref, item, day);
       },
       builder: (context, candidates, _) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: const Duration(milliseconds: 90),
         color: candidates.isEmpty
             ? Colors.transparent
             : Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),

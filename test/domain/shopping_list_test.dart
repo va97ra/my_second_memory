@@ -113,6 +113,24 @@ void main() {
     expect(list.items.map((item) => item.id), ['второе', 'первое', 'старое']);
   });
 
+  test('a good that is still waiting is topped up, not repeated', () {
+    final list = _list([
+      _item('Хлеб'),
+      _item('Молоко', quantity: '2'),
+      _item('Сыр', bought: true),
+      _item('Рис', quantity: '1 кг'),
+    ]).withItemsAdded([
+      _item('молоко', quantity: '1'),
+      _item('Сыр', quantity: '1'),
+      _item('Рис', quantity: '2'),
+    ]);
+
+    expect(
+      [for (final item in list.items) '${item.name} ${item.quantity}'.trim()],
+      ['Рис 2', 'Сыр 1', 'Молоко 3', 'Хлеб', 'Сыр', 'Рис 1 кг'],
+    );
+  });
+
   test('json keeps the day without a time zone shift', () {
     final list = _list([_item('молоко', price: '89', bought: true)]);
     final json = list.toJson();
@@ -164,6 +182,10 @@ void main() {
     expect(
       catalog.suggest('мол', starter: ['Молоко', 'Мука']),
       ['Молоко 3,2%', 'Молоко'],
+    );
+    expect(
+      catalog.suggest('молоко', starter: ['Молоко', 'Мука']),
+      ['Молоко', 'Молоко 3,2%'],
     );
     expect(
       catalog.frequent(

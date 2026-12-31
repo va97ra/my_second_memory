@@ -1,5 +1,5 @@
 import 'package:ez_core/ez_core.dart';
-import 'package:flutter/material.dart';
+import 'package:ez_design/ez_design.dart';
 
 import 'app_destination.dart';
 
@@ -11,35 +11,40 @@ import 'app_destination.dart';
 List<AppDestination> appDestinations(AppStrings strings) => [
       AppDestination.branch(
         id: 'calendar',
-        icon: Icons.calendar_month_rounded,
+        icon: AppIcons.calendar,
+        selectedIcon: AppIcons.calendarSelected,
         label: strings.calendar,
         location: '/calendar',
         branchIndex: 0,
       ),
       AppDestination.branch(
         id: 'feed',
-        icon: Icons.view_agenda_rounded,
+        icon: AppIcons.feed,
+        selectedIcon: AppIcons.feedSelected,
         label: strings.feed,
         location: '/',
         branchIndex: 1,
       ),
       AppDestination.branch(
         id: 'notes',
-        icon: Icons.edit_note_rounded,
+        icon: AppIcons.notes,
+        selectedIcon: AppIcons.notesSelected,
         label: strings.notes,
         location: '/notes',
         branchIndex: 2,
       ),
       AppDestination.branch(
         id: 'shopping',
-        icon: Icons.shopping_cart_rounded,
+        icon: AppIcons.shopping,
+        selectedIcon: AppIcons.shoppingSelected,
         label: strings.shopping,
         location: '/shopping',
         branchIndex: 3,
       ),
       AppDestination.branch(
         id: 'settings',
-        icon: Icons.tune_rounded,
+        icon: AppIcons.settings,
+        selectedIcon: AppIcons.settingsSelected,
         label: strings.settings,
         location: '/settings',
         branchIndex: 4,

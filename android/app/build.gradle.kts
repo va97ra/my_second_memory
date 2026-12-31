@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -12,6 +13,14 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
+// Flutter передаёт --dart-define в Base64. У Kotlin и Dart один флаг.
+// При false R8 удаляет недостижимый канал диагностики вместе с его кодом.
+val diaryDiagnostics = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(',')
+    .filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    .lastOrNull { it.startsWith("DIARY_DIAGNOSTICS=") } == "DIARY_DIAGNOSTICS=true"
+
 android {
     namespace = "com.va97ra.ezhednevnikv2"
     // flutter_local_notifications 23 собирается под Android 17 (API 37) и
@@ -22,6 +31,7 @@ android {
 
     buildFeatures {
         resValues = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -38,6 +48,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "DIARY_DIAGNOSTICS", diaryDiagnostics.toString())
         resValue("string", "app_name", "Ежедневник V2")
     }
 

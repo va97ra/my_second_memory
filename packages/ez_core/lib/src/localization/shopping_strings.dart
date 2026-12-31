@@ -5,14 +5,12 @@ import 'russian_plural.dart';
 extension ShoppingStrings on AppStrings {
   String get shopping => isRu ? 'Покупки' : 'Shopping';
   String get shoppingPageHint => isRu
-      ? 'Закупки живут только здесь. У закупки есть день и примерное время: '
-          'с ними она видна в календаре. Цену вписывают, когда купили, а '
-          '«Подтвердить покупку» записывает сумму в расходы. Чек из меню «⋯» '
-          'подтверждает покупку на сумму чека.'
-      : 'Shopping trips live only here. A trip with a day and an approximate '
-          'time shows in the calendar. Fill in prices once bought; '
-          '“Confirm purchase” records the total as an expense. A receipt '
-          'added from the “⋯” menu confirms it for the receipt total.';
+      ? 'Выберите дату закупки без времени или с ним, и в календаре появится зелёная точка. '
+          'Чтобы записать расход, укажите цены и нажмите «Подтвердить покупку» '
+          'или добавьте чек через «⋯».'
+      : 'Choose a date, with or without a time, to mark the shopping trip with '
+          'a green dot on the calendar. To record the expense, enter prices and '
+          'tap “Confirm purchase” or add a receipt from the “⋯” menu.';
   String get addShopping => isRu ? 'Новая закупка' : 'New shopping trip';
   String get shoppingDraftTitle =>
       isRu ? 'Предварительная закупка' : 'Planned purchases';
@@ -23,14 +21,27 @@ extension ShoppingStrings on AppStrings {
       isRu ? 'Закупок пока нет' : 'No shopping trips yet';
   String get shoppingItemName => isRu ? 'Что купить' : 'What to buy';
   String get shoppingQuantity => isRu ? 'Количество' : 'Quantity';
-  String get shoppingQuantityHint => isRu ? 'кол-во' : 'qty';
   String get shoppingQuantityInvalid =>
       isRu ? 'Укажите число больше нуля' : 'Enter a number above zero';
   String get shoppingTitleHint =>
       isRu ? 'Название, если нужно' : 'Name, if needed';
-  String get shoppingAddHint => isRu ? 'Добавить…' : 'Add…';
   String get shoppingAddItems => isRu ? 'Добавить' : 'Add';
-  String get shoppingManualHint => isRu ? 'Вписать своё…' : 'Type your own…';
+  String shoppingPickGoods(int picked) =>
+      _counted(isRu ? 'Выбрать товары' : 'Choose items', picked);
+  String get shoppingFindGood => isRu ? 'Найти товар' : 'Find an item';
+  String get shoppingNewGood => isRu ? 'Новый товар' : 'New item';
+  String get shoppingShelfSection => isRu ? 'Отдел' : 'Section';
+  String get shoppingNewSection => isRu ? 'Новый отдел' : 'New section';
+  String get shoppingSectionTitle => isRu ? 'Название отдела' : 'Section name';
+  String get shoppingSectionExample => isRu ? 'Сантехника' : 'Plumbing';
+  String get shoppingMore => isRu ? 'Больше' : 'More';
+  String get shoppingLess => isRu ? 'Меньше' : 'Less';
+  String shoppingInBasket(String quantity) =>
+      isRu ? 'в корзине $quantity' : '$quantity in the basket';
+  String shoppingPutInBasket(int picked) =>
+      _counted(isRu ? 'Положить в корзину' : 'Put in the basket', picked);
+  static String _counted(String text, int count) =>
+      count == 0 ? text : '$text · $count';
   String shoppingAddNamed(String name) =>
       isRu ? 'Добавить «$name»' : 'Add “$name”';
   String get shoppingUnitPrice => isRu ? 'Цена за единицу' : 'Unit price';
@@ -38,7 +49,6 @@ extension ShoppingStrings on AppStrings {
       isRu ? 'Укажите цену больше нуля' : 'Enter a price above zero';
   String get shoppingClearReceiptAmount =>
       isRu ? 'Убрать сумму по чеку' : 'Clear receipt amount';
-  String get shoppingNoDate => isRu ? 'Без даты' : 'No date';
   String get shoppingDateLabel => isRu ? 'Дата закупки' : 'Shopping date';
   String get shoppingTomorrow => isRu ? 'Завтра' : 'Tomorrow';
   String get shoppingPickDate => isRu ? 'Выбрать дату…' : 'Pick a date…';
@@ -62,8 +72,17 @@ extension ShoppingStrings on AppStrings {
   String get shoppingReceiptElsewhere => isRu
       ? 'Этот чек уже приложен к другой закупке'
       : 'This receipt is already attached to another shopping trip';
-  String shoppingBoughtOf(int bought, int total) =>
-      isRu ? 'куплено $bought из $total' : '$bought of $total bought';
+  String shoppingProgress(int bought, int total) =>
+      isRu ? '$bought из $total' : '$bought of $total';
+  String shoppingLeft(int count) => isRu ? 'осталось $count' : '$count left';
+  String get shoppingAllBought => isRu ? 'всё куплено' : 'all bought';
+
+  /// Живая строка вкладки: ближайшая закупка и сколько в ней ещё не куплено.
+  String shoppingNext(String day, int count) =>
+      '$day: ${shoppingToBuy(count, start: false)}';
+  String shoppingToBuy(int count, {bool start = true}) => isRu
+      ? '${start ? 'Купить' : 'купить'} ещё ${shoppingItemCount(count)}'
+      : '${shoppingItemCount(count)} ${start ? 'left to buy' : 'to buy'}';
   String shoppingItemCount(int count) => isRu
       ? '$count ${russianPlural(count, 'позиция', 'позиции', 'позиций')}'
       : '$count ${count == 1 ? 'item' : 'items'}';

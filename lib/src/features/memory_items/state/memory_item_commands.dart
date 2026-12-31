@@ -10,34 +10,33 @@ import 'memory_items_controller.dart';
 /// Вхождение повтора не лежит в хранилище отдельной строкой: его правка идёт в
 /// серию как переопределение. Поэтому каждое действие сначала спрашивает, что
 /// перед ним, и только потом выбирает, кому его передать.
-void toggleMemoryDone(WidgetRef ref, MemoryItem item) {
+Future<void> toggleMemoryDone(WidgetRef ref, MemoryItem item) {
   if (item.isGeneratedOccurrence) {
-    ref
+    return ref
         .read(recurrenceSeriesControllerProvider.notifier)
         .toggleOccurrenceDone(item);
-    return;
   }
-  ref.read(memoryItemsControllerProvider.notifier).toggleDone(item.id);
+  return ref.read(memoryItemsControllerProvider.notifier).toggleDone(item.id);
 }
 
-void archiveMemory(WidgetRef ref, MemoryItem item) {
+Future<void> archiveMemory(WidgetRef ref, MemoryItem item) {
   if (item.isGeneratedOccurrence) {
-    ref
+    return ref
         .read(recurrenceSeriesControllerProvider.notifier)
         .archiveOccurrence(item);
-    return;
   }
-  ref.read(memoryItemsControllerProvider.notifier).archive(item.id);
+  return ref.read(memoryItemsControllerProvider.notifier).archive(item.id);
 }
 
-void restoreMemory(WidgetRef ref, MemoryItem item) {
-  if (item.isGeneratedOccurrence) {
-    ref
+/// Возвращаем и старые материализованные вхождения через серию, иначе
+/// останется вторая запись с тем же идентификатором.
+Future<void> restoreMemory(WidgetRef ref, MemoryItem item) {
+  if (item.seriesId != null) {
+    return ref
         .read(recurrenceSeriesControllerProvider.notifier)
         .restoreOccurrence(item);
-    return;
   }
-  ref.read(memoryItemsControllerProvider.notifier).restore(item.id);
+  return ref.read(memoryItemsControllerProvider.notifier).restore(item.id);
 }
 
 /// Что удалять у записи серии: её одну, её и дальше или всю серию.
@@ -77,7 +76,8 @@ Future<void> saveMemoryEdit(
 }
 
 /// Переносит запись на другой день вместе с напоминанием.
-Future<void> moveMemoryToDay(WidgetRef ref, MemoryItem item, DateTime day) async {
+Future<void> moveMemoryToDay(
+    WidgetRef ref, MemoryItem item, DateTime day) async {
   final date = DateTime(day.year, day.month, day.day);
   if (isSameDay(item.memoryDate, date)) return;
   final remindAt = reminderAfterMove(item.remindAt, item.timeMinutes, date);

@@ -3,7 +3,7 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../../../navigation/page_turn_navigation.dart';
+import '../../../../navigation/page_navigation.dart';
 import '../../state/production_period_provider.dart';
 import '../../state/production_preferences.dart';
 import 'production_calendar_details.dart';
@@ -18,7 +18,7 @@ class ProductionCalendarDialog extends ConsumerStatefulWidget {
         context: context,
         builder: (_) => ProductionCalendarDialog(month: month));
     if (settings == true && context.mounted) {
-      await context.pageTurnPush('/calendar/preferences');
+      await context.openPage('/calendar/preferences');
     }
   }
 
@@ -31,8 +31,7 @@ class _ProductionCalendarDialogState
     extends ConsumerState<ProductionCalendarDialog> {
   ProductionPeriod period = ProductionPeriod.month;
   @override
-  Widget build(BuildContext context) =>
-      Builder(builder: _content);
+  Widget build(BuildContext context) => Builder(builder: _content);
 
   Widget _content(BuildContext context) {
     final strings = AppStrings.of(context);
@@ -75,19 +74,15 @@ class _ProductionCalendarDialogState
                             icon: const Icon(Icons.close_rounded))
                       ]),
                       const SizedBox(height: 8),
-                      Wrap(spacing: 8, runSpacing: 4, children: [
-                        for (final p in ProductionPeriod.values)
-                          ChoiceChip(
-                              key: ValueKey('production_period_${p.name}'),
-                              label: Text(switch (p) {
-                                ProductionPeriod.week => strings.productionWeek,
-                                ProductionPeriod.month =>
-                                  strings.productionMonth,
-                                ProductionPeriod.year => strings.productionYear
-                              }),
-                              selected: period == p,
-                              onSelected: (_) => setState(() => period = p)),
-                      ]),
+                      KeycapChoice(
+                        options: {
+                          ProductionPeriod.week: strings.productionWeek,
+                          ProductionPeriod.month: strings.productionMonth,
+                          ProductionPeriod.year: strings.productionYear,
+                        },
+                        selected: period,
+                        onSelected: (value) => setState(() => period = value),
+                      ),
                       const SizedBox(height: 16),
                       Text(range, style: text.titleSmall),
                       const SizedBox(height: 4),

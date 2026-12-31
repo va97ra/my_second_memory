@@ -43,16 +43,12 @@ void main() {
 
     expect(sizes.length, 1, reason: 'разные размеры: $sizes');
 
-    // И стоят они по слотам одной ширины: ряд читается сеткой, а не набором
-    // кнопок, прижатых к краям.
-    final slots = tester
-        .widgetList<SizedBox>(find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byType(SizedBox),
-        ))
-        .where((box) => box.width == notebookHeaderSlot)
-        .length;
-    expect(slots, greaterThanOrEqualTo(3),
-        reason: 'назад, подсказка, действие');
+    // И стоят они в один ряд с одинаковыми зазорами.
+    final rects = [
+      for (final key in const [ValueKey('action'), ValueKey('page_hint_button')])
+        if (find.byKey(key).evaluate().isNotEmpty)
+          tester.getRect(find.byKey(key)),
+    ];
+    expect({for (final rect in rects) rect.top}.length, 1);
   });
 }

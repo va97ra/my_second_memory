@@ -2,29 +2,29 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/checked_preferences.dart';
+
 import 'package:ez_domain/ez_domain.dart';
+import 'legacy_memory.dart';
 import 'memory_repository.dart';
 
 class LocalMemoryRepository implements MemoryRepository {
   const LocalMemoryRepository();
 
-  static const _storageKey = 'memory_items_v1';
+  static const storageKey = LegacyMemory.key;
 
   @override
   Future<List<MemoryItem>> loadAll() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_storageKey);
+    final raw = prefs.getString(storageKey);
     if (raw == null || raw.isEmpty) {
       return const [];
     }
 
-    final decoded = jsonDecode(raw) as List<dynamic>;
-    final items = decoded.map((entry) {
-      return MemoryItem.fromJson(Map<String, Object?>.from(entry as Map));
-    }).toList();
+    final items = LegacyMemory.decode(raw);
     final userItems = [
       for (final item in items)
-        if (!_isStarterItem(item)) item,
+        if (!LegacyMemory.starterIds.contains(item.id)) item,
     ];
 
     if (userItems.length != items.length) {
@@ -71,15 +71,9 @@ class LocalMemoryRepository implements MemoryRepository {
   Future<void> replaceAll(List<MemoryItem> items) async {
     final prefs = await SharedPreferences.getInstance();
     final encoded = jsonEncode(items.map((item) => item.toJson()).toList());
-    await prefs.setString(_storageKey, encoded);
+    await prefs.saveDiaryString(storageKey, encoded);
   }
 
   @override
   Future<void> close() async {}
-
-  bool _isStarterItem(MemoryItem item) {
-    return item.id == 'starter-event' ||
-        item.id == 'starter-project' ||
-        item.id == 'starter-person';
-  }
 }

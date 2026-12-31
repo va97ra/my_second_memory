@@ -1,14 +1,15 @@
 import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/ui/device_key.dart';
 import '../state/calculator_controller.dart';
 import 'calculator_input_handler.dart';
 import 'calculator_key_layouts.dart';
 import 'widgets/calculator_display.dart';
-import 'widgets/calculator_key.dart';
-import 'widgets/calculator_key_grid.dart';
+import 'widgets/calculator_keyboard.dart';
 import 'widgets/calculator_mode_bar.dart';
 
 class CalculatorScreen extends ConsumerStatefulWidget {
@@ -65,7 +66,7 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
           final width = constraints.maxWidth.clamp(
             0.0,
             wideScientific
-                ? 760.0
+                ? PageColumn.maxWidth
                 : state.scientific
                     ? 560.0
                     : 480.0,
@@ -77,10 +78,10 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
               height: constraints.maxHeight,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  calculatorKeyGap,
+                  deviceKeyGap,
                   2,
-                  calculatorKeyGap,
-                  calculatorKeyGap,
+                  deviceKeyGap,
+                  deviceKeyGap,
                 ),
                 child: Column(
                   children: [
@@ -93,25 +94,25 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
                           .read(calculatorControllerProvider.notifier)
                           .setScientific,
                     ),
-                    const SizedBox(height: calculatorKeyGap),
-                    SizedBox(
-                      height: 100,
-                      child: CalculatorDisplay(
-                        controller: _textController,
-                        evaluation: state.evaluation,
-                        onChanged: ref
-                            .read(calculatorControllerProvider.notifier)
-                            .updateExpression,
-                        onSubmitted: (_) => ref
-                            .read(calculatorControllerProvider.notifier)
-                            .commit(),
-                      ),
+                    const SizedBox(height: deviceKeyGap),
+                    CalculatorDisplay(
+                      controller: _textController,
+                      evaluation: state.evaluation,
+                      onChanged: ref
+                          .read(calculatorControllerProvider.notifier)
+                          .updateExpression,
+                      onSubmitted: (_) => ref
+                          .read(calculatorControllerProvider.notifier)
+                          .commit(),
                     ),
-                    const SizedBox(height: calculatorKeyGap),
-                    SizedBox(height: 44, child: _memoryRow()),
-                    const SizedBox(height: calculatorKeyGap),
+                    const SizedBox(height: deviceKeyGap),
+                    SizedBox(
+                      height: 44,
+                      child: _memoryRow(state, strings),
+                    ),
+                    const SizedBox(height: deviceKeyGap),
                     Expanded(
-                      child: CalculatorKeyGrid(
+                      child: CalculatorKeyboard(
                         layout: state.scientific
                             ? scientificCalculatorLayout(
                                 state,
@@ -133,23 +134,38 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
     );
   }
 
-  /// Память: те же клавиши, что и остальные, а не подписи без кнопок.
+  /// Копирование ответа и память: те же клавиши, а не подписи без кнопок.
   /// Голый текст не читался нажимаемым — было непонятно, что по нему вообще
-  /// можно ударить пальцем. Своя краска отделяет ряд от цифр.
-  Widget _memoryRow() => Row(
+  /// можно ударить пальцем. Своя краска отделяет ряд от цифр. Команда, которой
+  /// не с чем работать, погашена: нажатие впустую выглядело поломкой.
+  Widget _memoryRow(CalculatorState state, AppStrings strings) => Row(
+        spacing: deviceKeyGap,
         children: [
-          for (final command in const ['MC', 'MR', 'M+', 'M-', 'MS']) ...[
-            if (command != 'MC') const SizedBox(width: calculatorKeyGap),
+          Expanded(
+            child: DeviceKey(
+              label: strings.calculatorCopyResult,
+              icon: Icons.copy_rounded,
+              role: DeviceKeyRole.memory,
+              onPressed: switch (state.evaluation.value) {
+                final value? => () => Clipboard.setData(
+                      ClipboardData(text: calculatorDisplayValue(value)),
+                    ),
+                null => null,
+              },
+            ),
+          ),
+          for (final command in const ['MC', 'MR', 'M+', 'M-', 'MS'])
             Expanded(
-              child: CalculatorKey(
+              child: DeviceKey(
                 label: command,
-                role: CalculatorKeyRole.memory,
-                onPressed: () => ref
-                    .read(calculatorControllerProvider.notifier)
-                    .memoryCommand(command),
+                role: DeviceKeyRole.memory,
+                onPressed: state.canRunMemory(command)
+                    ? () => ref
+                        .read(calculatorControllerProvider.notifier)
+                        .memoryCommand(command)
+                    : null,
               ),
             ),
-          ],
         ],
       );
 }
@@ -158,9 +174,9 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
 /// и зазоры между ними вместе с полями колонки.
 const double _chromeHeight = 2 +
     calculatorModeBarHeight +
-    calculatorKeyGap +
-    100 +
-    calculatorKeyGap +
+    deviceKeyGap +
+    calculatorDisplayHeight +
+    deviceKeyGap +
     44 +
-    calculatorKeyGap +
-    calculatorKeyGap;
+    deviceKeyGap +
+    deviceKeyGap;

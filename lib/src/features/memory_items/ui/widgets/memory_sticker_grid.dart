@@ -31,18 +31,27 @@ class MemoryStickerGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: StickerPaper.gridEdge,
-        vertical: 4,
+      padding: const EdgeInsets.fromLTRB(
+        StickerPaper.gridEdge,
+        StickerPaper.headroom,
+        StickerPaper.gridEdge,
+        4,
       ),
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
-          mainAxisSpacing: StickerPaper.gridGap,
+          mainAxisSpacing: StickerPaper.rowGap,
           crossAxisSpacing: StickerPaper.gridGap,
         ),
         itemCount: itemIds.length,
+        // Соседняя запись ушла к выполненным, и места сдвинулись: печать,
+        // которая ещё летит, должна сесть на свой листок.
+        findChildIndexCallback: (key) {
+          final index = itemIds.indexOf((key as ValueKey<String>).value);
+          return index < 0 ? null : index;
+        },
         itemBuilder: (context, index) => MemorySticker(
+          key: ValueKey(itemIds[index]),
           itemId: itemIds[index],
           stamp: stamp,
           openQuery: openQuery,
@@ -71,9 +80,11 @@ class MemoryStickerWrap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: StickerPaper.gridEdge,
-        vertical: 4,
+      padding: const EdgeInsets.fromLTRB(
+        StickerPaper.gridEdge,
+        StickerPaper.headroom,
+        StickerPaper.gridEdge,
+        4,
       ),
       child: EvenWrap(
         columns: (_) => columns,

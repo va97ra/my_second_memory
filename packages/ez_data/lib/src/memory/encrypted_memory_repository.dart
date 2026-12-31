@@ -1,4 +1,7 @@
+import '../security/encrypted_entity_list_store.dart';
 import '../security/encrypted_json_store.dart';
+import '../storage/entity_list_format.dart';
+import 'legacy_memory.dart';
 import '../security/secure_entity_backend.dart';
 import '../security/secure_entity_codec.dart';
 import 'package:ez_domain/ez_domain.dart';
@@ -20,38 +23,32 @@ class EncryptedMemoryRepository implements MemoryRepository {
 
   SecureEntityCodec get _codec => SecureEntityCodec(store.cipher);
 
+  static final _format = EntityListFormat<MemoryItem>(
+    plainKey: LegacyMemory.key,
+    encryptedKey: storageKey,
+    entityKind: entityKind,
+    idOf: (value) => value.id,
+    toJson: (value) => value.toJson(),
+    fromJson: MemoryItem.fromJson,
+  );
+
+  EncryptedEntityListStore<MemoryItem> get _list => EncryptedEntityListStore(
+        format: _format,
+        store: store,
+        backend: backend,
+        loadPlain: plainRepository.loadAll,
+        savePlain: plainRepository.replaceAll,
+      );
+
   @override
   Future<List<MemoryItem>> loadAll() async {
-    final backend = this.backend;
-    if (backend != null) {
-      var rows = await backend.loadSecureEntities(entityKind);
-      if (rows.isEmpty) {
-        final legacyItems = await _loadLegacyOrPlain();
-        await _replaceSecureRows(legacyItems);
-        rows = await backend.loadSecureEntities(entityKind);
-        final verified = await _decodeRows(rows);
-        if (verified.length != legacyItems.length) {
-          throw StateError('Encrypted memory migration verification failed');
-        }
-        await store.remove(storageKey);
-        await plainRepository.replaceAll(const []);
-        return verified;
-      }
-      return _decodeRows(rows);
-    }
-
-    if (await store.contains(storageKey)) {
-      final decoded = await store.readList(storageKey);
-      return decoded.map((entry) {
-        return MemoryItem.fromJson(Map<String, Object?>.from(entry as Map));
-      }).toList();
-    }
-
-    final items = await plainRepository.loadAll();
-    await replaceAll(items);
-    await plainRepository.replaceAll(const []);
+    final items = await _list.loadAll();
+    if (backend != null) await LegacyMemory.protectRemainder(store, items);
     return items;
   }
+
+  @override
+  Future<void> replaceAll(List<MemoryItem> items) => _list.saveAll(items);
 
   @override
   Future<void> upsert(MemoryItem item) async {
@@ -122,46 +119,5 @@ class EncryptedMemoryRepository implements MemoryRepository {
   }
 
   @override
-  Future<void> replaceAll(List<MemoryItem> items) async {
-    if (backend != null) {
-      await _replaceSecureRows(items);
-      return;
-    }
-    await store.writeList(
-      storageKey,
-      items.map((item) => item.toJson()).toList(),
-    );
-  }
-
-  @override
   Future<void> close() async {}
-
-  Future<List<MemoryItem>> _loadLegacyOrPlain() async {
-    if (await store.contains(storageKey)) {
-      final decoded = await store.readList(storageKey);
-      return decoded.map((entry) {
-        return MemoryItem.fromJson(Map<String, Object?>.from(entry as Map));
-      }).toList();
-    }
-    return plainRepository.loadAll();
-  }
-
-  Future<List<MemoryItem>> _decodeRows(
-    List<SecureEntityRecord> rows,
-  ) async {
-    final items = <MemoryItem>[];
-    for (final row in rows) {
-      items.add(MemoryItem.fromJson(await _codec.decode(row)));
-    }
-    return items;
-  }
-
-  Future<void> _replaceSecureRows(List<MemoryItem> items) async {
-    final backend = this.backend!;
-    final records = <SecureEntityRecord>[];
-    for (final item in items) {
-      records.add(await _codec.encode(item.id, item.toJson()));
-    }
-    await backend.replaceSecureEntities(entityKind, records);
-  }
 }

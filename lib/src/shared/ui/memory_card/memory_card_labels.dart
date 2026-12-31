@@ -3,9 +3,6 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
-/// Подписи карточки записи. Собраны здесь, потому что плотная и обычная
-/// карточки показывают одно и то же и расходиться им нельзя.
-
 /// Как называется вид записи на карточке: запись без даты — записка.
 String memoryKindLabel(BuildContext context, MemoryItem item) => item.isUndated
     ? AppStrings.of(context).noteCard
@@ -35,17 +32,13 @@ String memoryDayAndTimeLabel(MemoryItem item) {
   return time == null ? day : '$day ${formatMinutesOfDay(time)}';
 }
 
-/// Сумма платежа в рублях, без копеек.
-String memoryAmountLabel(int amountMinor) {
-  final roubles = NumberFormat.decimalPattern('ru').format(amountMinor ~/ 100);
-  return '$roubles ₽';
-}
-
 /// Возраст в день рождения, посчитанный на год этой записи.
 String memoryAgeLabel(BuildContext context, MemoryItem item) {
   final years = item.memoryDate.year - item.birthYear!;
-  return Localizations.localeOf(context).languageCode == 'ru'
-      ? '$years лет'
-      : '$years years';
+  final unit = AppStrings.of(context).isRu
+      ? russianPlural(years, 'год', 'года', 'лет')
+      : years == 1
+          ? 'year'
+          : 'years';
+  return '$years $unit';
 }
-

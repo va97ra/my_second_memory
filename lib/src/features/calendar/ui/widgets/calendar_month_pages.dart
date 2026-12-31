@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'calendar_page_transition.dart';
 import 'calendar_panel.dart';
 import 'calendar_year_grid.dart';
+import 'calendar_year_slide.dart';
 
 /// Страницы календаря: та, что на экране, и та, что уезжает с неё. На годовом
 /// виде страница — год, и листаются годы.
@@ -16,7 +16,6 @@ class CalendarMonthPages extends StatelessWidget {
     required this.visibleMonth,
     required this.outgoingMonth,
     required this.animation,
-    required this.axis,
     required this.direction,
     required this.onSelectDate,
     required this.onOpenMonth,
@@ -27,7 +26,6 @@ class CalendarMonthPages extends StatelessWidget {
   final DateTime visibleMonth;
   final DateTime? outgoingMonth;
   final Animation<double> animation;
-  final Axis axis;
   final int direction;
   final ValueChanged<DateTime> onSelectDate;
   final bool showsYear;
@@ -37,9 +35,8 @@ class CalendarMonthPages extends StatelessWidget {
   Widget build(BuildContext context) {
     final outgoing = outgoingMonth;
 
-    return CalendarPageTransition(
+    return CalendarYearSlide(
       animation: animation,
-      axis: axis,
       direction: direction,
       incoming: RepaintBoundary(
         key: const ValueKey('calendar_incoming_panel'),

@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:ez_data/ez_data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'optional_preference.dart';
 
 /// Переключатель настройки, который помнит себя между запусками.
 ///
@@ -13,19 +17,25 @@ class BoolSettingController extends Notifier<bool> {
 
   @override
   bool build() {
-    _load();
+    unawaited(ref.read(optionalSettingsProvider).run((prefs) async {
+      if (ref.mounted) {
+        state = prefs.optionalSetting<bool>(storageKey) ?? initial;
+      }
+    }));
     return initial;
   }
 
-  Future<void> _load() async {
-    final preferences = await SharedPreferences.getInstance();
-    if (ref.mounted) state = preferences.getBool(storageKey) ?? initial;
-  }
+  Future<void> toggle() => _write(null);
 
-  Future<void> setEnabled(bool enabled) async {
-    state = enabled;
-    await (await SharedPreferences.getInstance()).setBool(storageKey, enabled);
-  }
+  Future<void> setEnabled(bool enabled) => _write(enabled);
+
+  Future<void> _write(bool? enabled) =>
+      ref.read(optionalSettingsProvider).run((prefs) async {
+        final value =
+            enabled ?? !(prefs.optionalSetting<bool>(storageKey) ?? initial);
+        await prefs.saveDiaryFlag(storageKey, value);
+        if (ref.mounted) state = value;
+      });
 }
 
 /// Провайдер настройки-переключателя: ключ хранения и значение по умолчанию.

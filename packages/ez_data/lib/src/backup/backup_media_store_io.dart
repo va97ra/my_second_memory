@@ -1,56 +1,82 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:path/path.dart' as p;
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../media/media_storage_io.dart';
+import '../security/app_cipher.dart';
 import 'backup_media_file.dart';
 
-/// Вложения для JSON-копии.
-///
-/// [references] — все ссылки данных, см. `mediaReferencesOf`. Ссылка — имя
-/// файла, а не путь: где файл лежит и в каком он виде, знает хранилище. Имя и
-/// есть то, что связывает копию с записью, поэтому при восстановлении ссылки
-/// не переписываются.
-Future<List<Map<String, Object?>>> collectBackupMedia(
+/// И в JSON, и в потоковую копию кладём одни и те же байты.
+/// Шифрование копии выполняется паролем архива, независимо от PIN.
+Stream<BackupMediaFile> portableMedia(
   Iterable<String> references,
-) async {
-  final media = <Map<String, Object?>>[];
+  AppCipher? cipher,
+) async* {
   final storage = MediaStorage();
   for (final name in MediaStorage.storedNames(references)) {
-    final file = await storage.storedFile(name);
-    if (file == null) continue;
+    // Файл с другого устройства мог пока не загрузиться. Саму ссылку
+    // сохраним в записи как раньше. Ошибку чтения не скрываем.
+    if (!await storage.exists(name)) continue;
+    yield BackupMediaFile(name, await storage.readPlainBytes(name, cipher));
+  }
+}
+
+Future<List<Map<String, Object?>>> collectBackupMedia(
+  Iterable<String> references, {
+  AppCipher? cipher,
+}) async {
+  final media = <Map<String, Object?>>[];
+  await for (final file in portableMedia(references, cipher)) {
     media.add({
-      // Имя сохраняется тем, какое на диске: с хвостом `.ezm`, если файл
-      // лежит зашифрованным, — тогда копия восстановится в том же виде.
-      'fileName': p.basename(file.path),
-      'bytesBase64': base64Encode(await file.readAsBytes()),
+      'fileName': file.fileName,
+      'bytesBase64': base64Encode(file.bytes),
     });
   }
   return media;
 }
 
-/// Кладёт вложения копии на диск и возвращает пути тех, которых здесь не
-/// было: только их и можно убрать, если восстановление откатится. Файл,
-/// лежавший раньше, принадлежит прежним данным, и откат его не трогает.
-///
-/// Если запись сорвалась на середине, уже положенные новые файлы убираются
-/// здесь же: вызвавший получит ошибку, а не список.
-Future<List<String>> writeBackupMedia(List<BackupMediaFile> files) async {
+Future<Uint8List> _plainBytes(BackupMediaFile file, AppCipher? cipher) async {
+  if (!file.fileName.endsWith(MediaStorage.encryptedExtension)) {
+    return Uint8List.fromList(file.bytes);
+  }
+  if (cipher == null) throw const BackupMediaKeyException();
+  try {
+    return await cipher.decryptBytes(file.bytes);
+  } on SecretBoxAuthenticationError {
+    throw const BackupMediaKeyException();
+  }
+}
+
+/// Файлы уже существующего дневника нельзя перезаписывать даже временно.
+/// Совпавшее имя допустимо при повторном импорте тех же байтов.
+Future<List<String>> writeBackupMedia(
+  List<BackupMediaFile> files, {
+  AppCipher? cipher,
+}) async {
   if (files.isEmpty) return const [];
   await MediaStorage.initialize();
+  final storage = MediaStorage();
   final added = <String>[];
   try {
     for (final media in files) {
-      final file = File(
-        MediaStorage.resolve(
-          media.fileName,
-          encrypted: media.fileName.endsWith(MediaStorage.encryptedExtension),
-        ),
-      );
-      final existed = await file.exists();
-      await file.writeAsBytes(media.bytes, flush: true);
-      if (!existed) added.add(file.path);
+      final name = MediaStorage.referenceFor(media.fileName);
+      final bytes = await _plainBytes(media, cipher);
+      if (await storage.exists(name)) {
+        if (!listEquals(await storage.readPlainBytes(name, cipher), bytes)) {
+          throw const BackupMediaConflictException();
+        }
+        continue;
+      }
+      final file = File(MediaStorage.resolve(name, encrypted: cipher != null));
+      await file.create(exclusive: true);
+      added.add(file.path);
+      await storage.writePlainBytes(name, bytes, cipher);
+      if (!listEquals(await storage.readPlainBytes(name, cipher), bytes)) {
+        throw StateError('Attachment verification failed');
+      }
     }
   } on Object {
     await removeBackupMedia(added);
@@ -59,7 +85,6 @@ Future<List<String>> writeBackupMedia(List<BackupMediaFile> files) async {
   return added;
 }
 
-/// Убирает файлы, положенные восстановлением, которое откатилось.
 Future<void> removeBackupMedia(List<String> paths) async {
   for (final path in paths) {
     final file = File(path);

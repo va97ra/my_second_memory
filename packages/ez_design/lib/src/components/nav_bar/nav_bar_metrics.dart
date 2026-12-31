@@ -1,12 +1,10 @@
 import 'package:flutter/widgets.dart';
 
-/// Размеры нижней панели. Только числа: ни цветов, ни поведения.
+/// Размеры панелей. Только числа: ни цветов, ни поведения.
 abstract final class NavBarMetrics {
-  /// Панель — не страница, она не листается и не тянется: высота постоянна.
-  static const double height = 64;
-
-  /// Инструменты заменяют одну полосу шапки календаря.
-  static const double toolHeight = 48;
+  /// Ряд клавиш: верхний и нижний одинаковы. Панель — не страница, она не
+  /// листается и не тянется, поэтому высота постоянна.
+  static const double height = 56;
 
   /// Поля вокруг ряда кнопок. Снизу больше, чем сверху: под ним ещё идёт
   /// системная безопасная зона.
@@ -24,6 +22,14 @@ abstract final class NavBarMetrics {
   static const double _paddingTop = 2;
   static const double _paddingBottom = 4;
 
+  /// Щель вокруг каждой клавиши: сквозь неё видна кожа панели.
+  static const EdgeInsets keyGap =
+      EdgeInsets.symmetric(horizontal: _keyGapSide, vertical: 3);
+  static const double _keyGapSide = 2;
+
+  /// Сколько ширины ячейки не достаётся подписи: щели, гнездо и кромка крышки.
+  static const double labelInset = _keyGapSide * 2 + 10;
+
   /// Ниже этого касание перестаёт быть надёжным.
   static const double minimumTouchTarget = 48;
 
@@ -35,4 +41,7 @@ abstract final class NavBarMetrics {
   /// Толщина линии, отделяющей панель от страницы.
   static const double topBorderWidth = 1;
   static const double topBorderOpacity = 0.78;
+
+  /// Светящаяся черта над выбранным разделом.
+  static const Size mark = Size(34, 3);
 }

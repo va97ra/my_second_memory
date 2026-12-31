@@ -1,10 +1,11 @@
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ez_core/ez_core.dart';
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
 import 'day_number.dart';
 
-/// Верх ячейки дня: число, будильник и отметка архива.
+/// Верх ячейки дня. Числу и меткам оставляем место даже на узком экране.
 class CalendarDayHeaderRow extends StatelessWidget {
   const CalendarDayHeaderRow({
     super.key,
@@ -13,7 +14,7 @@ class CalendarDayHeaderRow extends StatelessWidget {
     required this.isInVisibleMonth,
     required this.isToday,
     required this.hasAlarm,
-    required this.items,
+    required this.hasShopping,
     required this.todayColor,
     this.productionDay,
   });
@@ -24,7 +25,7 @@ class CalendarDayHeaderRow extends StatelessWidget {
   final bool isInVisibleMonth;
   final bool isToday;
   final bool hasAlarm;
-  final List<MemoryItem> items;
+  final bool hasShopping;
 
   /// Цвет кружка под сегодняшним числом.
   final Color todayColor;
@@ -32,8 +33,9 @@ class CalendarDayHeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
             child: FittedBox(
@@ -53,24 +55,31 @@ class CalendarDayHeaderRow extends StatelessWidget {
               ),
             ),
           ),
-          const Spacer(),
-          // Будильник и архив жмутся к правому углу: слева место числа.
-          if (hasAlarm) ...[
-            Icon(
-              Icons.alarm_rounded,
-              size: 12.5,
-              color: foreground,
-            ),
-            const SizedBox(width: 2),
-          ],
-          if (items.any((item) => item.isArchived))
-            SizedBox(
-              width: 9,
-              height: 9,
+          if ((hasShopping && isInVisibleMonth) || hasAlarm)
+            Flexible(
               child: FittedBox(
-                child: Icon(
-                  Icons.archive_rounded,
-                  color: foreground.withValues(alpha: 0.8),
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 1.5,
+                  children: [
+                    if (hasShopping && isInVisibleMonth)
+                      Semantics(
+                        key: const ValueKey('calendar_shopping'),
+                        label: AppStrings.of(context).shopping,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppPalette.success,
+                            border: Border.all(color: Colors.white, width: 1),
+                          ),
+                        ),
+                      ),
+                    if (hasAlarm)
+                      Icon(Icons.alarm_rounded, size: 12.5, color: foreground),
+                  ],
                 ),
               ),
             ),

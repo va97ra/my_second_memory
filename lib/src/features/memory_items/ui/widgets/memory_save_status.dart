@@ -1,16 +1,40 @@
 import 'package:ez_core/ez_core.dart';
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
-/// Подпись о ходе автосохранения под заголовком редактора.
-///
-/// Значка рядом с ней нет: цвет самой подписи и говорит, сохранено уже или
-/// ещё нет, а два указателя на одно и то же — лишний.
-String memorySaveStatusLabel(
-  BuildContext context, {
-  required bool isSaving,
-  required bool hasError,
-}) {
-  final strings = AppStrings.of(context);
-  if (hasError) return strings.saveFailed;
-  return isSaving ? strings.saving : strings.saved;
+/// До первой записи показываем выбранный день. У записки даты нет.
+class MemorySaveStatus extends StatelessWidget {
+  const MemorySaveStatus({
+    super.key,
+    required this.draftLabel,
+    required this.isSaving,
+    required this.hasError,
+  });
+
+  final String? draftLabel;
+  final bool isSaving;
+  final bool hasError;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final (label, ink) = switch ((hasError, isSaving, draftLabel)) {
+      (true, _, _) => (strings.saveFailed, colors.error),
+      (_, true, _) => (strings.saving, colors.onSurface),
+      (_, _, final String draft) => (draft, colors.onSurface),
+      _ => (
+          strings.saved,
+          legibleOn(
+            AppPalette.success,
+            AppSurfacePalette.of(context).navigationSurface,
+          ),
+        ),
+    };
+    return Text(
+      label,
+      key: const ValueKey('memory_save_status'),
+      style: TextStyle(color: ink),
+    );
+  }
 }

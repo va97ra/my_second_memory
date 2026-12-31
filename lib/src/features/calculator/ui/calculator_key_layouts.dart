@@ -1,8 +1,8 @@
 import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
 
+import '../../../shared/ui/device_key.dart';
 import '../state/calculator_controller.dart';
-import 'widgets/calculator_key.dart';
 
 /// Раскладка клавиатуры: сами клавиши и на сколько столбцов их разложить.
 ///
@@ -155,10 +155,13 @@ CalculatorKeyLayout scientificCalculatorLayout(
 
 /// Чем клавиша занята. Знание одно на обе раскладки: столбец действий узнают
 /// по знаку, а не по месту в списке.
-CalculatorKeyRole calculatorKeyRole(String key) => switch (key) {
-      '=' => CalculatorKeyRole.result,
-      '÷' || '×' || '−' || '+' => CalculatorKeyRole.operation,
-      _ => CalculatorKeyRole.plain,
+DeviceKeyRole calculatorKeyRole(String key) => switch (key) {
+      '=' => DeviceKeyRole.result,
+      '÷' || '×' || '−' || '+' => DeviceKeyRole.operation,
+      'C' => DeviceKeyRole.clear,
+      ',' => DeviceKeyRole.digit,
+      _ =>
+        int.tryParse(key) == null ? DeviceKeyRole.service : DeviceKeyRole.digit,
     };
 
 String _functionLabel(String name, CalculatorState state) {

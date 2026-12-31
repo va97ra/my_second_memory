@@ -1,8 +1,12 @@
 import 'package:ez_data/ez_data.dart';
+import 'test_restore_journal.dart';
 import 'package:ez_data/ez_data_io.dart';
 
 /// Местное хранилище на базе в памяти: настоящие SQLite-репозитории без файла.
 class TestLocalStorage implements LocalStorageScope {
+  @override
+  final RestoreJournal restoreJournal = TestRestoreJournal();
+
   TestLocalStorage(this.database) {
     memoryRepository = SqliteMemoryRepository(
       database: database,

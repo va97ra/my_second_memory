@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../calendar/calendar.dart' show calendarTodayColor;
@@ -74,7 +74,7 @@ class _FeedDayRailState extends ConsumerState<FeedDayRail>
     );
     final index = scale.indexAt(_y);
     if (over && index != _index && !_edge.isRunning) {
-      HapticFeedback.selectionClick();
+      PressFeedbackScope.of(context)?.press(PressFeel.tick);
     }
     _index = index;
     if (repaint) {

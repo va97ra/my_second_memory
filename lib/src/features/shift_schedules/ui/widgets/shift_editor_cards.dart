@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../shared/ui/memory_card/sticker_paper.dart';
-import '../../../settings/settings.dart';
+import '../../../../shared/ui/settings_rows.dart';
 import '../../state/shift_editor_draft.dart';
 import 'shift_alarms_editor.dart';
 import 'shift_editor_sheet.dart';
@@ -30,7 +30,6 @@ class ShiftEditorCards extends StatelessWidget {
     final id = scheduleId;
     // Цвет графика выбирают в карточке темы, а здесь он только виден.
     final accent = id == null ? own : AppThemeColors.of(context).shift(id, own);
-    const chevron = SettingsChevron();
 
     void open(String title, WidgetBuilder editor) => showShiftEditorSheet(
           context,
@@ -46,52 +45,47 @@ class ShiftEditorCards extends StatelessWidget {
         const SizedBox(height: StickerPaper.gridGap),
         SettingsSection(
           children: [
-            SettingsTile(
+            SettingsRow(
               key: const ValueKey('shift_tile_date'),
-              icon: Icons.today_rounded,
+              icon: AppIcons.today,
               color: AppPalette.cyan,
               title: strings.startDate,
-              subtitle: DateFormat.yMMMd(locale).format(form.startDate),
-              trailing: chevron,
+              value: DateFormat.yMMMd(locale).format(form.startDate),
               onTap: () => _pickStartDate(context),
             ),
-            SettingsTile(
+            SettingsRow(
               key: const ValueKey('shift_tile_pattern'),
-              icon: Icons.work_history_rounded,
+              icon: AppIcons.shifts,
               color: AppPalette.indigo,
               title: strings.scheduleSettings,
-              subtitle: draft.patternLabel(locale),
-              trailing: chevron,
+              value: draft.patternLabel(locale),
               onTap: () => open(strings.scheduleSettings, _patternEditor),
             ),
-            SettingsTile(
+            SettingsRow(
               key: const ValueKey('shift_tile_enabled'),
               icon: Icons.power_settings_new_rounded,
               color: AppPalette.turquoise,
               title: strings.enabled,
               lit: form.isEnabled,
               toggled: form.isEnabled,
-              trailing: SettingsToggle(value: form.isEnabled),
               onTap: () => draft.form = form.withEnabled(!form.isEnabled),
             ),
-            SettingsTile(
+            SettingsRow(
               key: const ValueKey('shift_tile_vacations'),
               icon: Icons.beach_access_rounded,
               color: AppPalette.vacationCloth,
               title: strings.vacations,
-              subtitle: draft.vacationsLabel(strings, locale),
+              value: draft.vacationsLabel(strings, locale),
               lit: form.vacations.isNotEmpty,
-              trailing: chevron,
               onTap: () => open(strings.vacations, _vacationsEditor),
             ),
-            SettingsTile(
+            SettingsRow(
               key: const ValueKey('shift_tile_alarms'),
               icon: Icons.alarm_rounded,
               color: Theme.of(context).colorScheme.primary,
               title: strings.shiftAlarm,
-              subtitle: draft.alarmsLabel(strings),
+              value: draft.alarmsLabel(strings),
               lit: draft.enabledAlarms.isNotEmpty,
-              trailing: chevron,
               onTap: () => open(strings.shiftAlarm, _alarmsEditor),
             ),
           ],

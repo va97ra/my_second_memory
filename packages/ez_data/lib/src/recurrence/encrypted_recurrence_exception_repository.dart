@@ -3,6 +3,9 @@ import '../security/secure_entity_backend.dart';
 import '../security/secure_entity_codec.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'recurrence_exception_repository.dart';
+import 'local_recurrence_exception_repository.dart';
+import '../security/encrypted_entity_list_store.dart';
+import '../storage/entity_list_format.dart';
 
 class EncryptedRecurrenceExceptionRepository
     implements RecurrenceExceptionRepository {
@@ -21,36 +24,26 @@ class EncryptedRecurrenceExceptionRepository
 
   SecureEntityCodec get _codec => SecureEntityCodec(store.cipher);
 
+  static final _format = EntityListFormat<RecurrenceOccurrenceException>(
+    plainKey: LocalRecurrenceExceptionRepository.storageKey,
+    encryptedKey: storageKey,
+    entityKind: entityKind,
+    idOf: (value) => value.id,
+    toJson: (value) => value.toJson(),
+    fromJson: RecurrenceOccurrenceException.fromJson,
+  );
+
+  EncryptedEntityListStore<RecurrenceOccurrenceException> get _list =>
+      EncryptedEntityListStore(
+        format: _format,
+        store: store,
+        loadPlain: plainRepository.loadAll,
+        savePlain: plainRepository.replaceAll,
+        backend: backend,
+      );
+
   @override
-  Future<List<RecurrenceOccurrenceException>> loadAll() async {
-    final secureBackend = backend;
-    if (secureBackend != null) {
-      var rows = await secureBackend.loadSecureEntities(entityKind);
-      if (rows.isEmpty) {
-        final plain = await plainRepository.loadAll();
-        if (plain.isNotEmpty) {
-          await replaceAll(plain);
-          await plainRepository.replaceAll(const []);
-          rows = await secureBackend.loadSecureEntities(entityKind);
-        }
-      }
-      return [
-        for (final row in rows)
-          RecurrenceOccurrenceException.fromJson(await _codec.decode(row)),
-      ];
-    }
-    if (await store.contains(storageKey)) {
-      return (await store.readList(storageKey)).map((entry) {
-        return RecurrenceOccurrenceException.fromJson(
-          Map<String, Object?>.from(entry as Map),
-        );
-      }).toList();
-    }
-    final plain = await plainRepository.loadAll();
-    await replaceAll(plain);
-    await plainRepository.replaceAll(const []);
-    return plain;
-  }
+  Future<List<RecurrenceOccurrenceException>> loadAll() => _list.loadAll();
 
   @override
   Future<void> upsert(RecurrenceOccurrenceException exception) async {
@@ -140,22 +133,8 @@ class EncryptedRecurrenceExceptionRepository
   }
 
   @override
-  Future<void> replaceAll(
-    List<RecurrenceOccurrenceException> exceptions,
-  ) async {
-    final secureBackend = backend;
-    if (secureBackend != null) {
-      final records = await Future.wait([
-        for (final item in exceptions) _codec.encode(item.id, item.toJson()),
-      ]);
-      await secureBackend.replaceSecureEntities(entityKind, records);
-      return;
-    }
-    await store.writeList(
-      storageKey,
-      exceptions.map((item) => item.toJson()).toList(),
-    );
-  }
+  Future<void> replaceAll(List<RecurrenceOccurrenceException> items) =>
+      _list.saveAll(items);
 
   @override
   Future<void> close() async {}

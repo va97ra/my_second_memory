@@ -5,6 +5,7 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
 import '../styled_text_span.dart';
+import 'record_page_text.dart';
 
 /// Текст записи на столько строк, сколько есть места: в маленькой карточке
 /// начало с многоточием, в большой — весь.
@@ -19,12 +20,11 @@ class MemoryFittedText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typography = AppContentTypography.of(context);
-    final body = StyledText.parse(item.body.trim());
-    final title = item.title.trim();
-    // Название — обычно начало самого текста, и показывать его дважды незачем.
-    // Но бывает и своё: у дня рождения это имя, а текста может не быть вовсе.
-    final showsTitle = title.isNotEmpty &&
-        !body.plain.startsWith(title.replaceFirst(RegExp(r'\.\.\.$'), ''));
+    final (:title, :body) = recordWords(item);
+    final line = typography.measuredLineHeight(
+      style,
+      scaler: MediaQuery.textScalerOf(context),
+    );
 
     return LayoutBuilder(
       // Сколько строк влезает, столько и показываем: многоточие лучше,
@@ -32,10 +32,9 @@ class MemoryFittedText extends StatelessWidget {
       builder: (context, constraints) {
         final lines = math.max(
           1,
-          (constraints.maxHeight / typography.measuredLineHeight(style))
-              .floor(),
+          (constraints.maxHeight / line).floor(),
         );
-        final titleLines = showsTitle ? math.min(2, lines) : 0;
+        final titleLines = title.isEmpty ? 0 : math.min(2, lines);
         return ClipRect(
           child: OverflowBox(
             alignment: Alignment.topLeft,
@@ -44,7 +43,7 @@ class MemoryFittedText extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (showsTitle)
+                if (title.isNotEmpty)
                   Text(
                     title,
                     maxLines: titleLines,

@@ -2,23 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../surface_palette.dart';
 import '../surface_textures.dart';
-import 'notebook_leather_surface.dart';
+import 'leather_light.dart';
+import 'notebook_assets.dart';
 import 'notebook_visuals.dart';
+import 'page_ground.dart';
 
 const double notebookPageLineTop = 34;
 const double notebookPageLineHeight = 28;
 
-DecorationImage _pageTexture(NotebookVisuals notebook) {
-  final scale = notebook.paperGrainScale;
-  return DecorationImage(
-    image: AssetImage(notebook.paperAsset),
-    fit: scale == null ? BoxFit.cover : BoxFit.none,
-    repeat: scale == null ? ImageRepeat.noRepeat : ImageRepeat.repeat,
-    scale: scale ?? 1,
-    opacity: 0.62,
-    filterQuality: FilterQuality.low,
-  );
-}
+DecorationImage _pageTexture(NotebookVisuals notebook) => DecorationImage(
+      image: AssetImage(notebook.paperAsset),
+      fit: BoxFit.none,
+      repeat: ImageRepeat.repeat,
+      scale: NotebookAssets.grain,
+      filterQuality: FilterQuality.medium,
+    );
 
 /// Бумага страницы без разлиновки: цвет, текстура, и больше ничего.
 ///
@@ -61,117 +59,53 @@ class NotebookPaperFill extends StatelessWidget {
   }
 }
 
-class AppBackground extends StatelessWidget {
+/// Задник всех страниц: кожа и свет раздела на ней. Страницы движутся поверх,
+/// а он стоит.
+class AppBackground extends StatefulWidget {
   const AppBackground({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final notebook = NotebookVisuals.maybeOf(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        RepaintBoundary(
-          child: NotebookPaperFill(
-            child: notebook == null
-                ? const SizedBox.expand()
-                : CustomPaint(
-                    painter: NotebookPaperLinesPainter(
-                      color: notebook.line,
-                      top: notebookPageLineTop,
-                      lineHeight: notebookPageLineHeight,
-                    ),
-                  ),
-          ),
-        ),
-        RepaintBoundary(child: child),
-      ],
-    );
-  }
+  State<AppBackground> createState() => _AppBackgroundState();
 }
 
-class NotebookPageSurface extends StatelessWidget {
-  const NotebookPageSurface({
-    required this.child,
-    this.showLines = false,
-    this.lineTop = notebookPageLineTop,
-    this.lineHeight = notebookPageLineHeight,
-    this.padding,
-    super.key,
-  });
-
-  final Widget child;
-  final bool showLines;
-  final double lineTop;
-  final double lineHeight;
-  final EdgeInsetsGeometry? padding;
+class _AppBackgroundState extends State<AppBackground> {
+  final GlobalKey _ground = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     final notebook = NotebookVisuals.maybeOf(context);
-    final textures = AppSurfaceTextures.maybeOf(context);
-    if (notebook == null) {
-      if (textures == null) {
-        return Padding(padding: padding ?? EdgeInsets.zero, child: child);
-      }
-      final palette = AppSurfacePalette.of(context);
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: palette.surfaceGradient(),
-          image: DecorationImage(
-            image: AssetImage(textures.surfaceAsset),
-            fit: BoxFit.cover,
-            opacity: textures.surfaceOpacity,
-            filterQuality: FilterQuality.low,
+    return PageGround(
+      boundary: _ground,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            key: _ground,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(
+                  child: NotebookPaperFill(
+                    child: notebook == null
+                        ? const SizedBox.expand()
+                        : CustomPaint(
+                            painter: NotebookPaperLinesPainter(
+                              color: notebook.line,
+                              top: notebookPageLineTop,
+                              lineHeight: notebookPageLineHeight,
+                            ),
+                          ),
+                  ),
+                ),
+                if (notebook != null)
+                  const RepaintBoundary(child: LeatherLight()),
+              ],
+            ),
           ),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: palette.borderStart),
-          boxShadow: notebookSurfaceShadow(
-            context,
-            NotebookSurfaceDepth.panel,
-          ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: CustomPaint(
-            painter: showLines
-                ? NotebookPaperLinesPainter(
-                    color: textures.lineColor,
-                    top: lineTop,
-                    lineHeight: lineHeight,
-                  )
-                : null,
-            child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-          ),
-        ),
-      );
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: notebook.paper,
-        image: _pageTexture(notebook),
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x55000000),
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
+          RepaintBoundary(child: widget.child),
         ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: CustomPaint(
-          painter: showLines
-              ? NotebookPaperLinesPainter(
-                  color: notebook.line,
-                  top: lineTop,
-                  lineHeight: lineHeight,
-                )
-              : null,
-          child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-        ),
       ),
     );
   }
@@ -253,11 +187,8 @@ List<BoxShadow> notebookSurfaceShadow(
   ];
 }
 
-/// Карточка лежит на коже страницы и выделяется на ней дважды: кожа светлее
-/// (уровень «карточка» из темы) и поры мельче, чем на фоне.
-/// Во сколько раз поры карточки мельче снимка кожи.
-const double _cardGrainScale = 4;
-
+/// Ровная карточка на коже: гладкая, чтобы текст на ней читался без ряби, и
+/// самую малость прозрачная, чтобы свет страницы был виден и на ней.
 class NotebookCardSurface extends StatelessWidget {
   const NotebookCardSurface({
     required this.child,
@@ -319,34 +250,26 @@ class NotebookCardSurface extends StatelessWidget {
         ),
       );
     }
-    final surfaceColor = color ?? Theme.of(context).colorScheme.surface;
+    final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: surfaceColor,
+        color: (color ?? colors.surface).withValues(alpha: _cardOpacity),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: borderColor ?? Theme.of(context).colorScheme.outlineVariant,
-        ),
+        border: Border.all(color: borderColor ?? colors.outline),
         boxShadow: notebookSurfaceShadow(context, depth),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: NotebookLeatherSurface(
-          color: surfaceColor,
-          lightweight: true,
-          grainScale: _cardGrainScale,
-          child: CustomPaint(
-            painter: showLines
-                ? NotebookPaperLinesPainter(
-                    color: notebook.line,
-                    top: lineTop,
-                    lineHeight: lineHeight,
-                  )
-                : null,
-            child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-          ),
-        ),
+      child: CustomPaint(
+        painter: showLines
+            ? NotebookPaperLinesPainter(
+                color: notebook.line,
+                top: lineTop,
+                lineHeight: lineHeight,
+              )
+            : null,
+        child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
       ),
     );
   }
+
+  static const _cardOpacity = 0.95;
 }

@@ -1,46 +1,72 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="ru">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
-
-  <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
-
-  <!-- iOS meta tags & icons -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Календарь, заметки, покупки и финансы в одном ежедневнике. Находите записи по словам и тегам, следите за расходами и остатком бюджета.">
+  <meta name="theme-color" content="#DCDEE5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B0B0E" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Ежедневник V2">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>Ежедневник V2</title>
+  <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
+  <title>Ежедневник V2</title>
+  <style>
+    #diary-start {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 18px;
+      padding: 24px;
+      background: #dcdee5;
+      color: #16141a;
+      font: 600 1.25rem/1.4 system-ui, sans-serif;
+      text-align: center;
+    }
+    #diary-start img {
+      border-radius: 23%;
+      box-shadow: 0 8px 20px #05050622;
+    }
+    #diary-start button {
+      min-height: 44px;
+      padding: 8px 18px;
+      border: 1px solid currentColor;
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (prefers-color-scheme: dark) {
+      #diary-start { background: #0b0b0e; color: #f6f6fa; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+  <div id="diary-start" role="status">
+    <img alt="" width="80" height="80" src="icons/Icon-192.png">
+    <span>Ежедневник V2</span>
+    <noscript>Для запуска включите JavaScript в браузере.</noscript>
+  </div>
+  <script>
+    const cover = document.getElementById('diary-start');
+    const retry = () => {
+      if (!cover.isConnected || cover.querySelector('button')) return;
+      const button = document.createElement('button');
+      button.textContent = 'Загрузить заново';
+      button.onclick = () => location.reload();
+      cover.appendChild(button);
+    };
+    const slowStart = setTimeout(retry, 20000);
+    window.addEventListener('flutter-first-frame', () => {
+      clearTimeout(slowStart);
+      cover.remove();
+    }, {once: true});
+  </script>
+  <script src="flutter_bootstrap.js" async onerror="retry()"></script>
 </body>
 </html>

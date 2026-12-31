@@ -4,7 +4,6 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/features/shopping/shopping.dart';
 import 'package:ezhednevnik_v2/src/features/shopping/ui/widgets/shopping_item_row.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -149,40 +148,73 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the inline catalog follows the items while the total stays put',
+  testWidgets('goods from the shelf land in the purchase with one button',
       (tester) async {
     await _openEditor(tester);
-    final card = find.byKey(const ValueKey('shopping_items_card'));
-    final add = find.byKey(const ValueKey('shopping_add_strip'));
-    final catalog = find.byKey(const ValueKey('shopping_catalog_inline'));
     final footer = find.byKey(const ValueKey('shopping_confirm'));
     final footerBounds = tester.getRect(footer);
-    final focus = tester.widget<OutlinedButton>(add).focusNode!;
-    expect(find.descendant(of: card, matching: add), findsOneWidget);
-    expect(catalog, findsNothing);
+    final put = find.byKey(const ValueKey('shopping_put'));
 
-    focus.requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    Finder good(String name) => find.byKey(ValueKey('shopping_good_$name'));
+    Future<void> press(String name, String key) async {
+      final button = find.descendant(
+          of: good(name), matching: find.byKey(ValueKey('shopping_$key')));
+      await tester.scrollUntilVisible(
+        button,
+        60,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('shopping_shelf_dairy')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const ValueKey('shopping_open_shelf')));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: card, matching: catalog), findsOneWidget);
-    expect(tester.getTopLeft(catalog).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(add).dy));
-    final cheese = find.byKey(const ValueKey('shopping_chip_Сыр'));
-    await tester.ensureVisible(cheese);
+    expect(tester.widget<FilledButton>(put).onPressed, isNull);
+    // Частого пока мало, поэтому полка открыта на обычном отделе.
+    await tester.tap(find.byKey(const ValueKey('shopping_section_frequent')));
     await tester.pumpAndSettle();
-    await tester.tap(cheese);
+    expect(good('Молоко'), findsOneWidget);
+    expect(good('Сыр'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('shopping_section_dairy')));
     await tester.pumpAndSettle();
+
+    await press('Сыр', 'more');
+    await press('Сыр', 'more');
+    await press('Кефир', 'more');
+    await press('Кефир', 'less');
+    await press('Творог', 'more');
+    expect(find.descendant(of: good('Сыр'), matching: find.text('2')),
+        findsOneWidget);
+    expect(find.text('Положить в корзину · 2'), findsOneWidget);
+
+    // Закрытая полка выбранного не теряет.
+    Navigator.of(tester.element(put)).pop();
+    await tester.pumpAndSettle();
+    expect((await _repository.loadLists()).single.items, hasLength(1));
+    expect(find.text('Выбрать товары · 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('shopping_open_shelf')));
+    await tester.pumpAndSettle();
+    await tester.tap(put);
+    await tester.pumpAndSettle();
+
+    expect(put, findsNothing);
+    expect(find.text('Выбрать товары'), findsOneWidget);
     expect(find.widgetWithText(ShoppingItemRow, 'Сыр'), findsOneWidget);
-    expect((await _repository.loadLists()).single.items.first.name, 'Сыр');
+    expect(
+      [
+        for (final item in (await _repository.loadLists()).single.items)
+          '${item.name} ${item.quantity}'.trim(),
+      ],
+      ['Творог 1', 'Сыр 2', 'Молоко'],
+    );
     expect(tester.getRect(footer), footerBounds);
-
-    focus.requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(catalog, findsNothing);
-    expect(focus.hasFocus, isTrue);
 
     await tester.tap(find.byKey(const ValueKey('shopping_total')));
     await tester.pumpAndSettle();
@@ -191,4 +223,38 @@ void main() {
     expect(find.byKey(const ValueKey('shopping_confirm')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (width, scale) in [(320.0, 2.0), (360.0, 1.3), (840.0, 1.0)]) {
+    testWidgets('the shelf fits ${width.toInt()} at scale $scale',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _openEditor(tester, width: width);
+      await tester.tap(find.byKey(const ValueKey('shopping_open_shelf')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shopping_more')).first);
+      await tester.pumpAndSettle();
+      for (final key in ['more', 'less']) {
+        final size =
+            tester.getSize(find.byKey(ValueKey('shopping_$key')).first);
+        expect(size.width, greaterThanOrEqualTo(44));
+        expect(size.height, greaterThanOrEqualTo(44));
+      }
+      expect(
+          find.byKey(const ValueKey('shopping_put')).hitTestable(), findsOne);
+      expect(
+          find.byKey(const ValueKey('shopping_new')).hitTestable(), findsOne);
+
+      // С клавиатурой на экране остаются и поле, и кнопка.
+      tester.view.viewInsets =
+          FakeViewPadding(bottom: 260 * tester.view.devicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.enterText(
+          find.byKey(const ValueKey('shopping_search')), 'сы');
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('shopping_put')).hitTestable(), findsOne);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

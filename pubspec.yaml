@@ -5,7 +5,7 @@ publish_to: "none"
 # Опубликованная и готовящаяся версии описаны в 00_READ_THIS_FIRST.md.
 # Не поднимать, пока эта не выложена: до публикации меняется она сама, а не
 # номер за ней.
-version: 1.2.2+17
+version: 1.3.0+18
 
 # Модули приложения. Границы между слоями держит сборка:
 # чего нет в dependencies пакета, то он импортировать не может.
@@ -31,6 +31,8 @@ dependencies:
     path: packages/ez_domain
   flutter_localizations:
     sdk: flutter
+  # Значки системных элементов Flutter, в том числе при сборке Web.
+  cupertino_icons: ^1.0.8
   flutter_riverpod: ^3.5.0
   go_router: ^14.2.7
   intl: ^0.20.2
@@ -51,6 +53,7 @@ dependencies:
   file_selector: ^1.0.3
   cryptography: ^2.7.0
   supabase_flutter: ^2.16.0
+  url_launcher: ^6.3.2
   image_picker: ^1.2.3
   zxing_lib: ^1.1.4
   archive: ^4.0.9
@@ -61,6 +64,9 @@ dependencies:
   windows_single_instance: ^1.1.0
 
 dev_dependencies:
+  args: ^2.7.0
+  cli_util: ^0.4.2
+  local_auth_android: ^1.0.56
   http: ^1.2.2
   flutter_test:
     sdk: flutter
@@ -72,16 +78,45 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/leather_light.frag
+    - shaders/keycap.frag
+    - shaders/lens_glass.frag
+    - shaders/phone_body.frag
   assets:
-    - assets/textures/notebook_paper_grain.webp
+    - assets/textures/paper_grain.webp
+    - assets/textures/sheet_wide_1.webp
+    - assets/textures/sheet_wide_2.webp
+    - assets/textures/sheet_wide_3.webp
+    - assets/textures/sheet_square_1.webp
+    - assets/textures/sheet_square_2.webp
+    - assets/textures/sheet_square_3.webp
+    - assets/textures/shade_wide_1.webp
+    - assets/textures/shade_wide_2.webp
+    - assets/textures/shade_wide_3.webp
+    - assets/textures/shade_square_1.webp
+    - assets/textures/shade_square_2.webp
+    - assets/textures/shade_square_3.webp
+    - assets/textures/pin_red.webp
+    - assets/textures/pin_white.webp
+    - assets/textures/party_trim.webp
+    - assets/textures/seal.webp
+    - assets/textures/seal_shadow.webp
+    - assets/textures/seal_ink.webp
     - assets/textures/black_leather.webp
     - assets/textures/silver_leather.webp
+    - assets/textures/leather_relief.webp
     - assets/textures/light_wood.webp
     - assets/textures/light_paper.webp
     - assets/textures/light_leather.webp
     - assets/textures/vacation_ribbon.webp
+    - assets/sounds/
     - windows/runner/resources/app_icon.ico
   fonts:
+    # Свои значки: рисует и собирает tool/icons/build_icons.py.
+    - family: DiaryIcons
+      fonts:
+        - asset: assets/fonts/DiaryIcons.ttf
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope-VariableFont_wght.ttf

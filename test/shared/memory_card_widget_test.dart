@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ez_design/ez_design.dart';
-import 'package:ezhednevnik_v2/src/shared/ui/memory_card/memory_card_type_rail.dart';
-import 'package:ezhednevnik_v2/src/shared/ui/memory_card/memory_item_card.dart';
+import 'package:ezhednevnik_v2/src/features/memory_items/ui/widgets/memory_sticker_face.dart';
+import 'package:ezhednevnik_v2/src/features/memory_items/ui/widgets/memory_sticker_strip.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/memory_card/sticker_paper.dart';
 import 'package:ezhednevnik_v2/src/shared/ui/memory_card/memory_item_presentation.dart';
 import '../support/widget_test_harness.dart';
 
@@ -23,23 +24,29 @@ void main() {
       voiceNotes: const [
         VoiceNote(reference: 'voice.m4a', durationSeconds: 42),
       ],
-      imagePaths: const [pixelImageDataUrl],
+      imagePaths: const [pixelImageDataUrl, pixelImageDataUrl],
+      remindAt: now,
       memoryDate: DateTime(2026, 7, 10),
       createdAt: now,
       updatedAt: now,
     );
 
+    var opened = false;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       testProviderScope(
         child: MaterialApp(
           locale: const Locale('en'),
           home: Scaffold(
-            body: MemoryItemCard(
-              item: item,
-              showDate: false,
-              onOpen: () {},
-              onToggleDone: () {},
-              onArchive: () {},
+            body: SizedBox.square(
+              dimension: 93,
+              child: MemoryStickerFace(
+                item: item,
+                stamp: StickerStamp.dayAndTime,
+                onOpen: () => opened = true,
+                onAction: () {},
+              ),
             ),
           ),
         ),
@@ -47,12 +54,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('memory_card_type_media-card')),
-        findsOneWidget);
-    expect(find.byKey(const ValueKey('memory_card_content_media-card')),
-        findsOneWidget);
-    expect(find.byKey(const ValueKey('memory_card_actions_media-card')),
-        findsOneWidget);
+    expect(find.byIcon(Icons.image_rounded), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.image_rounded));
+    await tester.pumpAndSettle();
+    expect(opened, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -65,6 +73,7 @@ void main() {
           title: 'Замена счётчика $id',
           body: '',
           status: status,
+          remindAt: now,
           memoryDate: DateTime(2026, 10, 1),
           createdAt: now,
           updatedAt: now,
@@ -80,12 +89,15 @@ void main() {
                   task('done', MemoryStatus.done),
                   task('waiting', MemoryStatus.active),
                 ])
-                  MemoryItemCard(
-                    item: item,
-                    showDate: false,
-                    compact: true,
-                    onOpen: () {},
-                    onToggleDone: () {},
+                  SizedBox.square(
+                    dimension: 120,
+                    child: MemoryStickerFace(
+                      key: ValueKey(item.id),
+                      item: item,
+                      stamp: StickerStamp.time,
+                      onOpen: () {},
+                      onAction: () {},
+                    ),
                   ),
               ],
             ),
@@ -95,13 +107,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    Color railOf(String id) => tester
-        .widget<MemoryCardTypeRail>(
-            find.byKey(ValueKey('memory_card_type_$id')))
-        .color;
-    expect(railOf('done'), memoryDoneColor);
+    Color accentOf(String id) => tester
+        .widget<StickerPaper>(find.descendant(
+            of: find.byKey(ValueKey(id)), matching: find.byType(StickerPaper)))
+        .accent;
+    expect(accentOf('done'), memoryDoneColor);
+
+    Finder inside(String id, Finder matching) =>
+        find.descendant(of: find.byKey(ValueKey(id)), matching: matching);
+    Color paperOf(String id) =>
+        tester.widget<PinnedSheet>(inside(id, find.byType(PinnedSheet))).paper;
+    expect(paperOf('done'), isNot(paperOf('waiting')));
+    expect(HSLColor.fromColor(paperOf('done')).saturation, lessThan(0.15));
+    expect(inside('waiting', find.byIcon(Icons.check_rounded)), findsNothing);
+    final bell = find.byIcon(Icons.notifications_active_rounded);
+    expect(inside('done', bell), findsNothing);
+    expect(inside('waiting', bell), findsOneWidget);
+    final tick = tester.widget<Icon>(
+      inside('done', find.byIcon(Icons.check_rounded)),
+    );
+    expect(HSLColor.fromColor(tick.color!).hue, inInclusiveRange(120, 160));
     expect(
-      railOf('waiting'),
+      accentOf('waiting'),
       memoryTypeColor(const AppThemeColors(Brightness.light), MemoryType.task),
     );
     expect(tester.takeException(), isNull);

@@ -8,10 +8,13 @@ abstract interface class SyncMutationObserver {
   Future<void> accountDeleted(String id, DateTime deletedAt);
   void recurrenceSeriesChanged();
   Future<void> recurrenceSeriesDeleted(String id, DateTime deletedAt);
+  Future<Map<String, DateTime>> recurrenceSeriesDeletions();
   void recurrenceExceptionsChanged();
   Future<void> recurrenceExceptionDeleted(String id, DateTime deletedAt);
   void financeEntriesChanged();
   Future<void> financeEntryDeleted(String id, DateTime deletedAt);
+  void financeBudgetsChanged();
+  Future<void> financeBudgetDeleted(String id, DateTime deletedAt);
   void toolCalculationsChanged();
   Future<void> toolCalculationDeleted(String id, DateTime deletedAt);
   void shoppingListsChanged();
@@ -51,6 +54,9 @@ class NoopSyncMutationObserver implements SyncMutationObserver {
   Future<void> recurrenceSeriesDeleted(String id, DateTime deletedAt) async {}
 
   @override
+  Future<Map<String, DateTime>> recurrenceSeriesDeletions() async => const {};
+
+  @override
   void recurrenceExceptionsChanged() {}
 
   @override
@@ -64,6 +70,12 @@ class NoopSyncMutationObserver implements SyncMutationObserver {
 
   @override
   Future<void> financeEntryDeleted(String id, DateTime deletedAt) async {}
+
+  @override
+  void financeBudgetsChanged() {}
+
+  @override
+  Future<void> financeBudgetDeleted(String id, DateTime deletedAt) async {}
 
   @override
   void toolCalculationsChanged() {}

@@ -3,7 +3,7 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../navigation/page_turn_navigation.dart';
+import '../../../../navigation/page_navigation.dart';
 import '../../../../shared/ui/memory_card/memory_item_presentation.dart';
 import '../../../shopping/shopping.dart';
 
@@ -17,7 +17,6 @@ class DayShoppingStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppStrings.of(context);
-    final theme = Theme.of(context);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -27,24 +26,18 @@ class DayShoppingStrip extends ConsumerWidget {
         children: [
           for (final id in listIds)
             if (ref.watch(shoppingListByIdProvider(id)) case final list?)
-              ActionChip(
+              KeycapChip(
                 key: ValueKey('day_shopping_$id'),
-                avatar: Icon(
+                icon: Icon(
                   Icons.shopping_cart_rounded,
-                  size: 16,
+                  size: 18,
                   color: list.isConfirmed
                       ? memoryDoneColor
                       : AppThemeColors.of(context)[AppColorRole.purchase],
                 ),
-                label: Text(
-                  '${shoppingTitle(strings, list)} · '
-                  '${strings.shoppingItemCount(list.items.length)}',
-                  style: theme.textTheme.labelMedium,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                onPressed: () => context.pageTurnPush(
+                label: shoppingTitle(strings, list),
+                detail: strings.shoppingItemCount(list.items.length),
+                onTap: () => context.openPage(
                   '/shopping/item/${Uri.encodeComponent(id)}',
                 ),
               ),

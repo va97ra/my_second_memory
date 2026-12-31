@@ -2,6 +2,8 @@ import 'package:ez_core/ez_core.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../shared/ui/memory_card/record_page_text.dart';
+
 /// Само поле записи: текст по линейке блокнота.
 ///
 /// Линейку рисует тема; там, где её нет, поле остаётся обычным, залитым.
@@ -34,17 +36,11 @@ class _RecordEditorFieldState extends State<RecordEditorField> {
     final notebook = NotebookVisuals.maybeOf(context);
     final textures = AppSurfaceTextures.maybeOf(context);
     final plain = notebook == null && textures == null;
-    final typography = AppContentTypography.of(context);
-    final textStyle = typography.apply(
-      Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: colors.onSurface,
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            height: 1.5,
-          ),
-      manropeWeight: FontWeight.w600,
+    final textStyle = recordPageStyle(context);
+    final lineHeight = AppContentTypography.of(context).measuredLineHeight(
+      textStyle,
+      scaler: MediaQuery.textScalerOf(context),
     );
-    final lineHeight = typography.measuredLineHeight(textStyle);
 
     return CustomPaint(
       painter: plain

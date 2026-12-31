@@ -3,72 +3,101 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/feel/press_feel_settings.dart';
 import '../../../../app/locale/app_locale_controller.dart';
 import '../../../../app/theme/app_content_font_controller.dart';
 import '../../../../app/theme/app_theme_controller.dart';
+import '../../../../navigation/page_navigation.dart';
 import '../../../../platform/windows/windows_startup_controller.dart';
 import '../../../../shared/state/app_hints_provider.dart';
+import '../../../../shared/ui/memory_card/sticker_paper.dart';
+import '../../../../shared/ui/section_label.dart';
+import '../../../../shared/ui/settings_rows.dart';
 import 'content_font_picker_sheet.dart';
-import 'settings_chevron.dart';
-import 'settings_language_mark.dart';
-import 'settings_section.dart';
-import 'settings_switch_tile.dart';
 import 'settings_theme_tile.dart';
-import 'settings_tile.dart';
-import 'windows_startup_tile.dart';
+import 'windows_startup_row.dart';
 
-/// Как выглядит приложение: тема, шрифт записей, язык и подсказки.
+/// Как приложение выглядит и отвечает: тема, шрифт записей, язык, подсказки,
+/// звук и вибрация.
 class AppearanceSettingsSection extends ConsumerWidget {
   const AppearanceSettingsSection({super.key});
+
+  static const _color = AppPalette.violet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppStrings.of(context);
-    final locale = ref.watch(appLocaleControllerProvider);
-    final isRu = locale.languageCode == 'ru';
+    final isRu = strings.isRu;
     final current = ref.watch(appThemeControllerProvider);
     final contentFont = ref.watch(appContentFontControllerProvider);
-    final windowsPlatform = ref.watch(windowsDesktopPlatformProvider);
 
-    return SettingsSection(
-      title: strings.appearance,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final style in AppThemeStyle.available)
-          SettingsThemeTile(
-            style: style,
-            selected: style == current,
-            isRu: isRu,
-          ),
-        SettingsTile(
-          icon: Icons.font_download_rounded,
-          color: AppPalette.violet,
-          title: isRu ? 'Шрифт записей' : 'Record font',
-          subtitle: contentFont.label,
-          trailing: const SettingsChevron(),
-          onTap: () => _pickFont(context, ref, contentFont, isRu),
+        SectionLabel(strings.appearance),
+        Row(
+          spacing: StickerPaper.gridGap,
+          children: [
+            for (final style in AppThemeStyle.available)
+              Expanded(
+                child: SettingsThemeTile(
+                  style: style,
+                  selected: style == current,
+                  isRu: isRu,
+                ),
+              ),
+          ],
         ),
-        SettingsTile(
-          key: const ValueKey('settings_language'),
-          icon: Icons.language_rounded,
-          color: AppPalette.cyan,
-          title: strings.language,
-          subtitle: isRu ? 'Русский' : 'English',
-          trailing: SettingsLanguageMark(code: locale.languageCode),
-          onTap: () => _toggleLocale(ref, isRu),
+        const SizedBox(height: StickerPaper.gridGap),
+        SettingsSection(
+          children: [
+            SettingsRow(
+              icon: AppIcons.font,
+              color: _color,
+              title: strings.settingsRecordFont,
+              value: contentFont.label,
+              onTap: () => _pickFont(context, ref, contentFont, isRu),
+            ),
+            SettingsRow(
+              key: const ValueKey('settings_language'),
+              icon: AppIcons.language,
+              color: _color,
+              title: strings.language,
+              value: isRu ? 'Русский' : 'English',
+              onTap: () => _toggleLocale(ref, isRu),
+            ),
+            SettingsSwitchRow(
+              icon: AppIcons.hints,
+              color: _color,
+              title: strings.settingsHints,
+              setting: appHintsProvider,
+            ),
+            if (pressSoundSupported)
+              SettingsRow(
+                key: const ValueKey('settings_presses'),
+                icon: Icons.touch_app_outlined,
+                color: _color,
+                title: strings.presses,
+                value: _presses(ref, strings),
+                onTap: () => context.openPage('/settings/presses'),
+              ),
+            if (ref.watch(windowsDesktopPlatformProvider).isSupported)
+              WindowsStartupRow(
+                color: _color,
+                state: ref.watch(windowsStartupControllerProvider),
+              ),
+          ],
         ),
-        SettingsSwitchTile(
-          icon: Icons.tips_and_updates_rounded,
-          color: AppPalette.amber,
-          title: isRu ? 'Показывать подсказки' : 'Show hints',
-          subtitle: isRu ? 'Кнопка «?» в шапке' : 'The “?” header button',
-          setting: appHintsProvider,
-        ),
-        if (windowsPlatform.isSupported)
-          WindowsStartupTile(
-            state: ref.watch(windowsStartupControllerProvider),
-          ),
       ],
     );
+  }
+
+  String _presses(WidgetRef ref, AppStrings strings) {
+    final sound = ref.watch(pressSoundOnProvider);
+    final haptics = pressHapticsSupported && ref.watch(pressHapticsProvider);
+    if (sound && haptics) return strings.pressesSoundAndHaptics;
+    if (sound) return strings.pressSound;
+    return haptics ? strings.pressHaptics : strings.pressesOff;
   }
 
   void _toggleLocale(WidgetRef ref, bool isRu) {

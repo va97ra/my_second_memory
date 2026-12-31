@@ -3,6 +3,7 @@ import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
+import 'keycap_picker_sheet.dart';
 import 'memory_card/memory_item_presentation.dart';
 
 /// Фильтр записей. Такой же квадрат, как остальные кнопки страницы.
@@ -24,35 +25,27 @@ class MemoryFilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return PopupMenuButton<FeedFilter>(
+    final title = AppStrings.of(context).feedFilter;
+    return IconButton(
       key: const ValueKey('feed_filter'),
-      tooltip: AppStrings.of(context).feedFilter,
-      initialValue: selected,
-      onSelected: onSelected,
-      icon: const Icon(Icons.tune_rounded),
-      iconSize: 22,
-      style: notebookIconButtonStyle(),
-      itemBuilder: (context) => [
-        for (final filter in filters)
-          PopupMenuItem(
-            value: filter,
-            child: Row(
-              children: [
-                Icon(
-                  _iconFor(filter),
-                  size: 19,
-                  color: filter == selected
-                      ? colors.primary
-                      : colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 10),
-                Text(_labelFor(context, filter)),
-              ],
-            ),
-          ),
-      ],
+      tooltip: title,
+      icon: const Icon(AppIcons.filter),
+      onPressed: () async {
+        final picked = await showKeycapPicker(
+          context,
+          title: title,
+          selected: selected,
+          options: [
+            for (final filter in filters)
+              KeycapOption(
+                filter,
+                _labelFor(context, filter),
+                icon: _iconFor(filter),
+              ),
+          ],
+        );
+        if (picked != null) onSelected(picked);
+      },
     );
   }
 

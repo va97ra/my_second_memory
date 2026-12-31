@@ -1,6 +1,7 @@
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
+import 'payment_category_button.dart';
 import 'subscription_term_label.dart';
 
 /// Поля платежа: сумма, категория и срок подписки.
@@ -39,25 +40,10 @@ class PaymentFields extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<PaymentCategory>(
-                    value: category,
-                    isExpanded: true,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    items: [
-                      for (final value in PaymentCategory.values)
-                        DropdownMenuItem(
-                          value: value,
-                          child: Text(
-                            value.label(locale),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) onCategoryChanged(value);
-                    },
-                  ),
+                child: PaymentCategoryButton(
+                  category: category,
+                  locale: locale,
+                  onChanged: onCategoryChanged,
                 ),
               ),
               Container(

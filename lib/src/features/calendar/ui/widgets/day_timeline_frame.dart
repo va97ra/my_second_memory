@@ -21,6 +21,7 @@ class DayTimelineFrame extends StatelessWidget {
     required this.onDragStartEdge,
     required this.onDragEndEdge,
     required this.onRelease,
+    this.onCancel,
     required this.child,
     this.indent = 0,
   });
@@ -35,10 +36,27 @@ class DayTimelineFrame extends StatelessWidget {
   final void Function(int anchor, double travelled) onDragStartEdge;
   final void Function(int anchor, double travelled) onDragEndEdge;
   final VoidCallback onRelease;
+  final VoidCallback? onCancel;
   final Widget child;
 
   static const _flagInset = 14.0;
   static const _rangeHeight = 22.0;
+
+  /// Время пишут над рамкой. Когда её верх уехал за экран, подпись остаётся у
+  /// края: пока тянут низ, время должно быть перед глазами.
+  double _rangeTop(
+    BuildContext context, {
+    required double frame,
+    required double above,
+  }) {
+    final position = Scrollable.of(context).position;
+    final edge = position.hasPixels ? position.pixels - frame + 4 : 0.0;
+    final lowest = above + dayTimelineOffsetOf(end - start) - _rangeHeight;
+    return math.max(
+      math.max(0, above - _rangeHeight - 2),
+      math.min(edge, lowest),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,17 +79,24 @@ class DayTimelineFrame extends StatelessWidget {
           Positioned(
               top: above, bottom: below, left: 0, right: 0, child: child),
           if (showRange)
-            Positioned(
-              top: math.max(0, above - _rangeHeight - 2),
-              left: 4,
+            ListenableBuilder(
+              listenable: Scrollable.of(context).position,
+              builder: (context, label) => Positioned(
+                top: _rangeTop(context, frame: top - above, above: above),
+                left: 4,
+                child: label!,
+              ),
               child: IgnorePointer(
                 child: DayTimelineRangeLabel(
                   text: formatDayTimelineRange(start, end),
                 ),
               ),
             ),
+          // При первом движении над рамкой появляется подпись времени.
+          // Флажки сохраняют свои жесты независимо от её позиции в Stack.
           if (showFlags) ...[
             Positioned(
+              key: const ValueKey('timeline_start'),
               top: 0,
               right: _flagInset,
               child: DayTimelineHandle(
@@ -80,9 +105,11 @@ class DayTimelineFrame extends StatelessWidget {
                 minutes: start,
                 onDrag: onDragStartEdge,
                 onRelease: onRelease,
+                onCancel: onCancel,
               ),
             ),
             Positioned(
+              key: const ValueKey('timeline_end'),
               bottom: 0,
               right: _flagInset,
               child: DayTimelineHandle(
@@ -91,6 +118,7 @@ class DayTimelineFrame extends StatelessWidget {
                 minutes: end,
                 onDrag: onDragEndEdge,
                 onRelease: onRelease,
+                onCancel: onCancel,
               ),
             ),
           ],

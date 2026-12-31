@@ -50,7 +50,7 @@ void main() {
       final header = tester.getRect(
         find.byKey(const ValueKey('calendar_header_card')),
       );
-      expect(header.height % notebookPageLineHeight, closeTo(0, 0.01));
+      expect(header.height, greaterThanOrEqualTo(notebookHeaderHeight));
       expect(
         find.byKey(const ValueKey('calendar_shift_legend')),
         findsOneWidget,
@@ -58,7 +58,7 @@ void main() {
     });
   }
 
-  testWidgets('calendar header starts two pixels below the tool bar',
+  testWidgets('calendar header starts right below the tool bar',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -91,8 +91,8 @@ void main() {
       find.byKey(const ValueKey('calendar_header_card')),
     );
     final toolBar = tester.getRect(find.byType(AppToolBar));
-    expect(header.top - toolBar.bottom, closeTo(2, 0.01));
-    expect(header.height % notebookPageLineHeight, closeTo(0, 0.01));
+    expect(header.top, closeTo(toolBar.bottom, 0.01));
+    expect(header.height, notebookHeaderHeight);
 
     final headerFinder = find.byKey(const ValueKey('calendar_header_card'));
     expect(
@@ -105,8 +105,9 @@ void main() {
     final next = find.byKey(const ValueKey('calendar_next_month'));
     expect(month, findsOneWidget);
     expect(today, findsOneWidget);
-    expect(tester.getCenter(previous).dx, lessThan(tester.getCenter(month).dx));
-    expect(tester.getCenter(month).dx, lessThan(tester.getCenter(today).dx));
+    // Месяц слева, как название на любой странице, кнопки — справа.
+    expect(tester.getCenter(month).dx, lessThan(tester.getCenter(previous).dx));
+    expect(tester.getCenter(previous).dx, lessThan(tester.getCenter(today).dx));
     expect(tester.getCenter(today).dx, lessThan(tester.getCenter(next).dx));
     expect(
       find.byKey(const ValueKey('calendar_shift_legend')),
@@ -231,8 +232,8 @@ void main() {
     await tester.tap(todayCell);
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-    expect(find.text('План на сегодня'), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_back')), findsOneWidget);
+    expect(find.textContaining('План на сегодня'), findsOneWidget);
     // Архивная запись на экране дня не показывается: её место — архив, до
     // тех пор пока её не восстановят.
     expect(find.text('Архивная запись'), findsNothing);
@@ -274,7 +275,13 @@ void main() {
       find.byKey(const ValueKey('memory_save_status')),
     );
     expect(savedStatus.data, 'Сохранено');
-    expect(savedStatus.style?.color, AppPalette.success);
+    // Зелёная, но такая, чтобы читалась на коже своей темы.
+    final savedInk = savedStatus.style!.color!;
+    final leather = AppSurfacePalette.of(
+      tester.element(find.byKey(const ValueKey('memory_save_status'))),
+    ).navigationSurface;
+    expect(savedInk.g, greaterThan(savedInk.r));
+    expect(contrastBetween(savedInk, leather), greaterThanOrEqualTo(4.5));
     expect(
       repository.savedItems.any(
         (item) =>
@@ -314,9 +321,9 @@ void main() {
     await tester.tap(find.byKey(ValueKey('calendar_day_$todayKey')));
     await tester.pumpAndSettle();
     // Первое нажатие поднимает запись на шкале, второе открывает.
-    await tester.tap(find.text('План на сегодня'));
+    await tester.tap(find.textContaining('План на сегодня'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('План на сегодня'));
+    await tester.tap(find.textContaining('План на сегодня'));
     await tester.pumpAndSettle();
 
     expectEditorTitle(tester, 'Запись');

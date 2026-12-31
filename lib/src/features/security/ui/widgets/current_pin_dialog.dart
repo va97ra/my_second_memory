@@ -1,6 +1,8 @@
 import 'package:ez_core/ez_core.dart';
 import 'package:flutter/material.dart';
 
+import 'pin_field.dart';
+
 /// Спрашивает действующий PIN — им подтверждают отключение защиты.
 Future<String?> askCurrentPin(BuildContext context) {
   return showDialog<String>(
@@ -31,14 +33,12 @@ class _CurrentPinDialogState extends State<CurrentPinDialog> {
     final strings = AppStrings.of(context);
 
     return AlertDialog(
+      scrollable: true,
       title: Text(strings.currentPin),
-      content: TextField(
+      content: PinField(
         controller: _controller,
-        keyboardType: TextInputType.number,
-        obscureText: true,
         autofocus: true,
-        decoration: const InputDecoration(labelText: 'PIN'),
-        onSubmitted: (_) => _submit(),
+        onSubmitted: _submit,
       ),
       actions: [
         TextButton(

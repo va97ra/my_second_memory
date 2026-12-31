@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'shopping_field_line.dart';
 import 'shopping_item_field_label.dart';
 
 /// Поле, привязанное к значению закупки.
@@ -19,10 +20,6 @@ class ShoppingBoundField extends StatefulWidget {
     this.keyboardType,
     this.validate,
   });
-
-  static const contentPadding =
-      EdgeInsets.symmetric(horizontal: 8, vertical: 6);
-  static const borderRadius = BorderRadius.all(Radius.circular(8));
 
   final String label;
   final String value;
@@ -64,9 +61,6 @@ class _ShoppingBoundFieldState extends State<ShoppingBoundField> {
   @override
   Widget build(BuildContext context) {
     final validate = widget.validate;
-    final colors = Theme.of(context).colorScheme;
-    const border =
-        OutlineInputBorder(borderRadius: ShoppingBoundField.borderRadius);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -82,21 +76,9 @@ class _ShoppingBoundFieldState extends State<ShoppingBoundField> {
             onChanged: (text) {
               if (validate?.call(text) == null) widget.onChanged(text);
             },
-            decoration: InputDecoration(
-              isDense: true,
-              filled: false,
+            decoration: shoppingFieldLine(context).copyWith(
               hintText: widget.hintText,
               suffixText: widget.suffixText,
-              contentPadding: ShoppingBoundField.contentPadding,
-              border: border,
-              enabledBorder: border.copyWith(
-                borderSide: BorderSide(
-                  color: widget.value.isEmpty
-                      ? colors.outlineVariant
-                      : colors.primary,
-                ),
-              ),
-              errorMaxLines: 3,
             ),
             style: widget.style,
             keyboardType: widget.keyboardType,

@@ -7,8 +7,8 @@ import 'package:intl/intl.dart';
 
 import '../../../../shared/ui/memory_card/sticker_paper.dart';
 import '../../../../shared/ui/memory_card/sticker_strip.dart';
+import '../../../../shared/ui/settings_rows.dart';
 import '../../../../shared/ui/shift_schedule_color.dart';
-import '../../../settings/settings.dart';
 import '../../state/shift_schedules_controller.dart';
 import 'shift_schedule_menu.dart';
 import 'shift_schedule_tile_details.dart';
@@ -46,6 +46,7 @@ class ShiftScheduleTile extends ConsumerWidget {
 
     return PressPulse(
       child: StickerPaper(
+        id: ('shift', schedule.id),
         accent: accent,
         tint: schedule.isEnabled ? accent.withValues(alpha: 0.1) : null,
         strip: StickerStrip(

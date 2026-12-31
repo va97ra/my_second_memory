@@ -22,9 +22,16 @@ abstract final class AppPalette {
 
   /// Водяной знак на закрашенной плитке дня: темнее её заливки, но не спорит с числом.
   static const dayStamp = Color(0x33000000);
+
+  /// Чернила печати «Выполнено».
+  static const sealInk = Color(0xFFC4121A);
   static const success = Color(0xFF12A150);
   static const successTint = Color(0xFFBFE8C9);
   static const danger = Color(0xFFFF3B55);
+
+  /// Деньги: пришли и ушли. Кнопка, число и полоса одного цвета.
+  static const income = Color(0xFF22C06A);
+  static const expense = Color(0xFFFF4D63);
   static const dangerDeep = Color(0xFFB00F35);
   static const warning = amberDeep;
   static const done = Color(0xFF6B7280);
@@ -63,11 +70,8 @@ abstract final class AppPalette {
 
   // Уровни поверхности: фон ниже всех, на нём карточка, поверх неё диалог. Каждый
   // следующий светлее: перепад и показывает глазу, что лежит сверху.
-  // Карточка на чёрной коже видна сквозь неё: кожа тонируется её цветом
-  // наполовину, и #1E1E24 глазу выходил почти как сама страница. Значение
-  // берётся с поправкой на это — видимый тон около #212121.
-  static const blackCard = Color(0xFF32323A);
-  static const blackDialog = Color(0xFF2A2A32);
+  static const blackCard = Color(0xFF28282E);
+  static const blackDialog = Color(0xFF32323A);
   static const silverCard = Color(0xFFEDEFF3);
   static const silverDialog = Color(0xFFF7F8FA);
 

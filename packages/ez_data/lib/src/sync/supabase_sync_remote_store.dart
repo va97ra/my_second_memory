@@ -124,12 +124,20 @@ class SupabaseSyncRemoteStore implements SyncRemoteStore {
   @override
   Future<void> applyEntities(List<SyncRemoteEntity> entities) async {
     if (entities.isEmpty) return;
-    await _client.rpc(
-      'apply_sync_changes',
-      params: {
-        'p_changes': [for (final entity in entities) entity.toRpcJson()],
-      },
-    );
+    try {
+      await _client.rpc(
+        'apply_sync_changes',
+        params: {
+          'p_changes': [for (final entity in entities) entity.toRpcJson()],
+        },
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == '23514' &&
+          error.message.contains('"sync_entity_kind_supported"')) {
+        throw UnsupportedSyncKind();
+      }
+      rethrow;
+    }
   }
 
   @override

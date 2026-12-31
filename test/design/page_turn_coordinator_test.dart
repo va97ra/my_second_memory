@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('page turn coordinator allows only one physical sheet at a time', () {
-    final coordinator = PageTurnCoordinator();
+    final coordinator = PageMotionCoordinator();
     final outerPage = Object();
     final innerPage = Object();
 

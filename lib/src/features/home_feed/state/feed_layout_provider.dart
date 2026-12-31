@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ez_domain/ez_domain.dart';
 import '../../memory_items/memory_items.dart';
 import '../../recurrence/recurrence.dart';
+import '../../search/search.dart';
 import 'feed_providers.dart';
 
 // Что лежит на странице ленты: какой период открыт и какие записи в него
@@ -61,6 +62,9 @@ class FeedLayout {
   /// Выполненные записи: идут одним списком под полосой, ниже всех групп.
   final List<String> doneItemIds;
 
+  int get itemCount => groups.fold<int>(
+      doneItemIds.length, (count, group) => count + group.itemIds.length);
+
   List<String> get itemIds => [
         for (final group in groups) ...group.itemIds,
         ...doneItemIds,
@@ -88,14 +92,18 @@ final feedLayoutProvider = Provider<FeedLayout>((ref) {
   final state = ref.watch(feedViewProvider);
   final query = FeedPeriodQuery.fromState(state);
 
-  final search = MemorySearch(state.searchQuery);
+  final matches = state.hasQuery
+      ? ref.watch(
+          matchingRecordIdsProvider((SearchSection.feed, state.searchQuery)))
+      : null;
   final start = query.start;
   final end = query.end;
   final source = <MemoryItem>[];
   if (state.allDates) {
     source
       ..addAll(
-        ref.watch(memoryItemsIndexProvider.select((index) => index.byId.values)),
+        ref.watch(
+            memoryItemsIndexProvider.select((index) => index.byId.values)),
       )
       ..addAll(ref.watch(nextRecurrenceItemsProvider));
   } else {
@@ -110,19 +118,21 @@ final feedLayoutProvider = Provider<FeedLayout>((ref) {
     source.addAll(ref
         .watch(recurrenceItemsForRangeProvider(RecurrenceRange(start, end))));
   }
+  final sealing = ref.watch(sealingItemsProvider);
   final byId = <String, MemoryItem>{};
   for (final item in source) {
     if (item.isUndated || item.isArchived) continue;
     final date = _dateOnly(item.memoryDate);
     if (start != null && (date.isBefore(start) || date.isAfter(end!))) continue;
-    if (!matchesFeedFilter(item, state.filter)) continue;
-    if (!search.matches(item)) continue;
+    if (!matchesFeedFilter(item, state.filter, sealing: sealing)) continue;
+    if (matches != null && !matches.contains(item.id)) continue;
     byId[item.id] = item;
   }
 
   final items = splitDoneItems(
-    byId.values.toList()..sort(_compareDatedItems),
+    byId.values.toList()..sort(compareDatedItems),
     state.filter,
+    sealing: sealing,
   );
   final grouped = <DateTime, List<String>>{};
   for (final item in items.active) {
@@ -145,7 +155,7 @@ final feedLayoutProvider = Provider<FeedLayout>((ref) {
 
 /// Чем позже день, тем выше: будущее сверху. Внутри дня порядок обычный, утро
 /// выше вечера.
-int _compareDatedItems(MemoryItem left, MemoryItem right) {
+int compareDatedItems(MemoryItem left, MemoryItem right) {
   final byDate =
       _dateOnly(right.memoryDate).compareTo(_dateOnly(left.memoryDate));
   if (byDate != 0) return byDate;

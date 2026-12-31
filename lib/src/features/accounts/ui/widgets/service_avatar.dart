@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 class ServiceAvatar extends StatelessWidget {
   const ServiceAvatar({super.key, required this.name, required this.color});
 
-  static const _size = 24.0;
+  static const _size = 40.0;
 
   final String name;
   final Color color;
@@ -19,14 +19,16 @@ class ServiceAvatar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: SizedBox.square(
         dimension: _size,
         child: Center(
           child: Text(
+            // Буква — значок в плашке: с размером текста она не растёт.
+            textScaler: TextScaler.noScaling,
             letter,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: readableInkOn(color),
                   fontWeight: FontWeight.w900,
                 ),

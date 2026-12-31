@@ -64,7 +64,11 @@ DateTime _shiftMonths(DateTime anchor, int delta) =>
 
 void main() {
   final today = dateOnly(DateTime.now());
-  final start = _shiftMonths(today, -3);
+  // Серия, начатая 30-го, в месяце с 31-м на него не попадает: началу нужно то
+  // же число, что и сегодня.
+  final start = [
+    for (var back = 3; back <= 5; back++) _shiftMonths(today, -back),
+  ].firstWhere((date) => date.day == today.day);
 
   MemoryItem origin() => MemoryItem(
         id: _originId,

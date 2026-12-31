@@ -2,6 +2,7 @@ import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
 import 'theme_color_picker.dart';
+import 'theme_color_swatches.dart';
 import 'theme_color_target.dart';
 
 /// Палитра под образцами: что выбрано, полосы цвета и возврат к исходному.
@@ -57,6 +58,15 @@ class ThemeColorPanel extends StatelessWidget {
                 ),
               ],
             ),
+            if (target.swatches.isNotEmpty)
+              ThemeColorSwatches(
+                colors: target.swatches,
+                selected: target.picked(colors),
+                onSelected: (color) {
+                  onChanged(color);
+                  onChangeEnd();
+                },
+              ),
             ThemeColorPicker(
               // Своя палитра у каждого образца: ручки встают по его цвету.
               key: ValueKey('theme_color_picker_$target'),

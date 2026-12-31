@@ -4,8 +4,9 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../navigation/page_navigation.dart';
 import '../../../shared/ui/memory_card/sticker_paper.dart';
+import '../../../shared/ui/record_loading_view.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../state/shift_editor_draft.dart';
 import '../state/shift_schedules_controller.dart';
@@ -28,6 +29,8 @@ class ShiftScheduleEditorScreen extends ConsumerStatefulWidget {
 class _ShiftScheduleEditorScreenState
     extends ConsumerState<ShiftScheduleEditorScreen> {
   ShiftSchedule? _schedule;
+  bool _saving = false;
+  bool _failed = false;
   ShiftEditorDraft? _draft;
 
   @override
@@ -40,25 +43,17 @@ class _ShiftScheduleEditorScreenState
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
     final id = widget.scheduleId;
-    final loadState =
-        id == null ? null : ref.watch(shiftSchedulesLoadProvider);
-    if (loadState != null && loadState.isLoading) {
-      return const Scaffold(
-        body: WarmGradientBackground(
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      );
-    }
-    if (loadState != null && loadState.hasError) {
-      return Scaffold(
-        body: WarmGradientBackground(
-          child: Center(child: Text(strings.loadFailed)),
-        ),
-      );
-    }
+    final loadState = id == null ? null : ref.watch(shiftSchedulesLoadProvider);
+    final stored = id == null ? null : ref.watch(shiftScheduleByIdProvider(id));
     if (_draft == null) {
-      _schedule = id == null ? null : ref.read(shiftScheduleByIdProvider(id));
-      _draft = ShiftEditorDraft(_schedule);
+      final loading = recordLoadingView(
+        context,
+        load: loadState,
+        found: stored != null,
+      );
+      if (loading != null) return loading;
+      _schedule = stored;
+      _draft = ShiftEditorDraft(stored);
     }
     final draft = _draft!;
 
@@ -94,6 +89,13 @@ class _ShiftScheduleEditorScreenState
                 ),
               ),
             ),
+            if (_failed)
+              Semantics(
+                liveRegion: true,
+                child: Text(strings.saveFailed,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
             SafeArea(
               top: false,
               minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -101,7 +103,7 @@ class _ShiftScheduleEditorScreenState
                 width: double.infinity,
                 height: 48,
                 child: FilledButton.icon(
-                  onPressed: _save,
+                  onPressed: _saving ? null : _save,
                   icon: const Icon(Icons.save_rounded),
                   label: Text(strings.save),
                 ),
@@ -115,16 +117,29 @@ class _ShiftScheduleEditorScreenState
 
   Future<void> _save() async {
     final draft = _draft;
-    if (draft == null) return;
+    if (_saving || draft == null) return;
     final schedule = draft.toSchedule(_schedule?.id);
     if (schedule == null) return;
 
     final controller = ref.read(shiftSchedulesControllerProvider.notifier);
-    if (_schedule == null) {
-      await controller.add(schedule);
-    } else {
-      await controller.update(schedule);
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      if (_schedule == null) {
+        await controller.add(schedule);
+      } else {
+        await controller.update(schedule);
+      }
+    } catch (_) {
+      if (mounted) _failed = true;
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    if (mounted) await context.pageTurnPop();
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      await context.closePage();
+    }
   }
 }

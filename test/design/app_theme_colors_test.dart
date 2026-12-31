@@ -47,6 +47,20 @@ void main() {
     expect(green.withShiftColor('s1', null).shifts, isEmpty);
   });
 
+  test('перекрашенный день держит на себе и рамку, и выходные, и смены', () {
+    final own = dark.withColor(AppColorRole.day, AppPalette.paperDay);
+    expect(own.paperDay, AppPalette.paperDay);
+    final half = AppPalette.indigo.withValues(alpha: 0.5);
+    final onPaper = Color.alphaBlend(half, AppPalette.paperDay);
+    for (final role in [AppColorRole.weekend, AppColorRole.dayFrame]) {
+      expect(own.withColor(role, half)[role], onPaper);
+    }
+    expect(own.shift('s1', half), onPaper);
+    // Полупрозрачная бумага ложится на исходную, а не просвечивает кожей.
+    final faint = dark.withColor(AppColorRole.day, half);
+    expect(faint.paperDay, Color.alphaBlend(half, AppPalette.darkPaperDay));
+  });
+
   test('themes keep their colours apart', () {
     final blue = dark.withColor(AppColorRole.weekend, AppPalette.indigo);
     expect(blue, isNot(dark));
@@ -92,10 +106,6 @@ void main() {
     expect(
       darkTheme.extension<NotebookVisuals>()!.cardSurface,
       AppPalette.darkPaper,
-    );
-    expect(
-      darkTheme.extension<AppSurfacePalette>()!.calendarTile,
-      AppPalette.darkPaperDay,
     );
     expect(dark.paperDay, AppPalette.darkPaperDay);
     expect(

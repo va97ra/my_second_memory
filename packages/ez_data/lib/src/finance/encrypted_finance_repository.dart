@@ -1,6 +1,9 @@
 import 'package:ez_domain/ez_domain.dart';
 
+import '../security/encrypted_entity_list_store.dart';
 import '../security/encrypted_json_store.dart';
+import '../storage/entity_list_format.dart';
+import 'local_finance_repository.dart';
 import '../security/secure_entity_backend.dart';
 import '../security/secure_entity_codec.dart';
 import 'finance_journal_list.dart';
@@ -20,45 +23,28 @@ class EncryptedFinanceRepository implements FinanceRepository {
   final FinanceRepository? plainRepository;
   final SecureEntityBackend? backend;
 
-  @override
-  Future<List<FinanceEntry>> loadAll() async {
-    if (backend case final secureBackend?) {
-      var rows = await secureBackend.loadSecureEntities(entityKind);
-      if (rows.isEmpty) {
-        final entries = await _loadLegacyOrPlain();
-        await _replaceRows(entries);
-        rows = await secureBackend.loadSecureEntities(entityKind);
-        final verified = await _decodeRows(rows);
-        if (verified.length != entries.length) {
-          throw StateError('Encrypted finance migration verification failed');
-        }
-        await store.remove(storageKey);
-        await plainRepository?.replaceAll(const []);
-        return verified;
-      }
-      return _decodeRows(rows);
-    }
-    if (!await store.contains(storageKey)) {
-      final entries = await plainRepository?.loadAll() ?? const [];
-      await replaceAll(entries);
-      await plainRepository?.replaceAll(const []);
-      return entries;
-    }
-    final decoded = await store.readList(storageKey);
-    return [
-      for (final item in decoded)
-        FinanceEntry.fromJson(Map<String, Object?>.from(item as Map)),
-    ];
-  }
+  static final _format = EntityListFormat<FinanceEntry>(
+    plainKey: LocalFinanceRepository.storageKey,
+    encryptedKey: storageKey,
+    entityKind: entityKind,
+    idOf: (value) => value.id,
+    toJson: (value) => value.toJson(),
+    fromJson: FinanceEntry.fromJson,
+  );
+
+  EncryptedEntityListStore<FinanceEntry> get _list => EncryptedEntityListStore(
+        format: _format,
+        store: store,
+        backend: backend,
+        loadPlain: plainRepository?.loadAll,
+        savePlain: plainRepository?.replaceAll,
+      );
 
   @override
-  Future<void> replaceAll(List<FinanceEntry> entries) async {
-    if (backend != null) return _replaceRows(entries);
-    await store.writeList(
-      storageKey,
-      [for (final entry in entries) entry.toJson()],
-    );
-  }
+  Future<List<FinanceEntry>> loadAll() => _list.loadAll();
+
+  @override
+  Future<void> replaceAll(List<FinanceEntry> entries) => _list.saveAll(entries);
 
   @override
   Future<void> upsertAll(List<FinanceEntry> entries) async {
@@ -89,31 +75,4 @@ class EncryptedFinanceRepository implements FinanceRepository {
   }
 
   SecureEntityCodec get _codec => SecureEntityCodec(store.cipher);
-
-  Future<List<FinanceEntry>> _loadLegacyOrPlain() async {
-    if (await store.contains(storageKey)) {
-      final decoded = await store.readList(storageKey);
-      return [
-        for (final item in decoded)
-          FinanceEntry.fromJson(Map<String, Object?>.from(item as Map)),
-      ];
-    }
-    return plainRepository?.loadAll() ?? Future.value(const []);
-  }
-
-  Future<List<FinanceEntry>> _decodeRows(List<SecureEntityRecord> rows) async {
-    final entries = <FinanceEntry>[];
-    for (final row in rows) {
-      entries.add(FinanceEntry.fromJson(await _codec.decode(row)));
-    }
-    return entries;
-  }
-
-  Future<void> _replaceRows(List<FinanceEntry> entries) async {
-    final records = <SecureEntityRecord>[];
-    for (final entry in entries) {
-      records.add(await _codec.encode(entry.id, entry.toJson()));
-    }
-    await backend!.replaceSecureEntities(entityKind, records);
-  }
 }

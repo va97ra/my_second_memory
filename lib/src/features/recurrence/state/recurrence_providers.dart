@@ -60,6 +60,7 @@ final recurrenceSeriesControllerProvider =
 );
 
 final recurrenceLoadProvider = FutureProvider<void>((ref) {
+  ref.watch(recurrenceRepositoryProvider);
   return ref.watch(recurrenceSeriesControllerProvider.notifier).load();
 });
 
@@ -91,9 +92,15 @@ class RecurrenceRange {
 
 final recurrenceItemsForRangeProvider =
     Provider.family<List<MemoryItem>, RecurrenceRange>((ref, range) {
-  return ref
+  // Архивные правки доступны по ID, но не занимают день календаря
+  // и не вытесняют ближайшее активное вхождение в ленте.
+  final occurrences = ref
       .watch(recurrenceProjectionProvider)
       .itemsForRange(range.start, range.end);
+  return [
+    for (final item in occurrences)
+      if (!item.isArchived) item
+  ];
 });
 
 /// Ближайшее вхождение каждого повтора, по одному на серию. Вхождений у

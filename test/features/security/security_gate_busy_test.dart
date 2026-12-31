@@ -1,6 +1,7 @@
 import 'package:ez_data/ez_data.dart';
 import 'package:ezhednevnik_v2/src/features/security/state/security_gate_controller.dart';
 import 'package:ezhednevnik_v2/src/features/security/state/security_provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/provider_test_support.dart';
 
@@ -40,6 +41,7 @@ class _FailingSecurityService extends SecurityService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   late SecuritySessionController session;
   late SecurityGateController gate;
@@ -57,14 +59,16 @@ void main() {
   });
 
   test('a failed biometric unlock frees the lock and says why', () async {
-    await expectLater(gate.unlockWithBiometrics(), throwsStateError);
+    await gate.unlockWithBiometrics();
+    expect(session.state.isUnlocked, isFalse);
 
     expect(gate.biometricBusy, isFalse);
     expect(gate.problem, SecurityGateProblem.biometricsUnavailable);
   });
 
   test('a failed first PIN does not leave setup busy', () async {
-    await expectLater(gate.createInitialPin('1234'), throwsStateError);
+    await gate.createInitialPin('1234');
+    expect(gate.startupError, isNotNull);
 
     expect(gate.setupBusy, isFalse);
   });
@@ -72,7 +76,8 @@ void main() {
   test('failing to turn on biometrics does not leave the lock busy', () async {
     await session.unlockWithPin('1234');
 
-    await expectLater(gate.enableInitialBiometrics(), throwsStateError);
+    expect(await gate.enableInitialBiometrics(), isFalse);
+    expect(session.state.isUnlocked, isTrue);
 
     expect(gate.biometricBusy, isFalse);
   });

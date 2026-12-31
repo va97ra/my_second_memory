@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_diary_operations.dart';
+
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ez_data/ez_data.dart';
 import '../../sync/sync.dart';
@@ -15,7 +17,7 @@ class RecurrenceExceptionController
   List<RecurrenceOccurrenceException> build() {
     _repository = ref.watch(recurrenceExceptionRepositoryProvider);
     _sync = ref.watch(syncMutationObserverProvider);
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const [];
   }
 
@@ -24,14 +26,14 @@ class RecurrenceExceptionController
   /// Отметки, лежащие в хранилище прямо сейчас.
   List<RecurrenceOccurrenceException> get exceptions => state;
 
-  Future<void> _load() async {
+  Future<void> _load(Ref source) async {
     final exceptions = await _repository.loadAll();
-    if (ref.mounted) state = exceptions;
+    if (source.mounted) state = exceptions;
   }
 
   Future<void> upsert(RecurrenceOccurrenceException exception) async {
-    await _loadFuture;
-    await _repository.upsert(exception);
+    await ref.inSameDiary(_loadFuture);
+    await ref.writeDiary(() => _repository.upsert(exception));
     state = _replace(exception);
     _sync.recurrenceExceptionsChanged();
   }
@@ -40,8 +42,8 @@ class RecurrenceExceptionController
     List<RecurrenceOccurrenceException> exceptions,
   ) async {
     if (exceptions.isEmpty) return;
-    await _loadFuture;
-    await _repository.upsertAll(exceptions);
+    await ref.inSameDiary(_loadFuture);
+    await ref.writeDiary(() => _repository.upsertAll(exceptions));
     final replacements = {for (final item in exceptions) item.id: item};
     state = [
       for (final item in state) replacements.remove(item.id) ?? item,
@@ -51,20 +53,21 @@ class RecurrenceExceptionController
   }
 
   Future<void> skip(String seriesId, DateTime occurrenceDate) async {
-    await _loadFuture;
-    final exception = await _repository.skip(seriesId, occurrenceDate);
+    await ref.inSameDiary(_loadFuture);
+    final exception =
+        await ref.writeDiary(() => _repository.skip(seriesId, occurrenceDate));
     state = _replace(exception);
     _sync.recurrenceExceptionsChanged();
   }
 
   Future<void> delete(String seriesId, DateTime occurrenceDate) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final id = recurrenceExceptionId(seriesId, occurrenceDate);
     final deletedAt = DateTime.now();
     // Persist the cloud tombstone before the local delete so an interruption
     // cannot resurrect the exception on the next synchronization.
-    await _sync.recurrenceExceptionDeleted(id, deletedAt);
-    await _repository.delete(seriesId, occurrenceDate);
+    await ref.inSameDiary(_sync.recurrenceExceptionDeleted(id, deletedAt));
+    await ref.writeDiary(() => _repository.delete(seriesId, occurrenceDate));
     state = [
       for (final item in state)
         if (item.id != id) item
@@ -72,16 +75,16 @@ class RecurrenceExceptionController
   }
 
   Future<void> deleteSeries(String seriesId) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final deletedIds = [
       for (final item in state)
         if (item.seriesId == seriesId) item.id,
     ];
     final deletedAt = DateTime.now();
     for (final id in deletedIds) {
-      await _sync.recurrenceExceptionDeleted(id, deletedAt);
+      await ref.inSameDiary(_sync.recurrenceExceptionDeleted(id, deletedAt));
     }
-    await _repository.deleteSeries(seriesId);
+    await ref.writeDiary(() => _repository.deleteSeries(seriesId));
     state = [
       for (final item in state)
         if (item.seriesId != seriesId) item,
@@ -91,8 +94,8 @@ class RecurrenceExceptionController
   Future<void> replaceAll(
     List<RecurrenceOccurrenceException> exceptions,
   ) async {
-    await _loadFuture;
-    await _repository.replaceAll(exceptions);
+    await ref.inSameDiary(_loadFuture);
+    await ref.writeDiary(() => _repository.replaceAll(exceptions));
     state = exceptions;
   }
 
@@ -100,7 +103,7 @@ class RecurrenceExceptionController
     List<RecurrenceOccurrenceException> exceptions, {
     required List<RecurrenceOccurrenceException> baseline,
   }) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final merged = mergeSyncedEntities(
       incoming: exceptions,
       current: state,
@@ -108,7 +111,7 @@ class RecurrenceExceptionController
       idOf: (item) => item.id,
       updatedAtOf: (item) => item.updatedAt,
     );
-    await _repository.replaceAll(merged);
+    await ref.writeDiary(() => _repository.replaceAll(merged));
     state = merged;
   }
 

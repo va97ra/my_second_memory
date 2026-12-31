@@ -48,7 +48,7 @@ class ShoppingReceiptMenuEntry extends StatelessWidget {
       ],
       child: ShoppingMenuValueLabel(
         label: strings.shoppingReceipt,
-        value: formatMoneyWithMark(receipt.amount, FinanceReceipt.currencyCode),
+        value: strings.money(receipt.amount, FinanceReceipt.currencyCode),
         width: labelWidth,
       ),
     );

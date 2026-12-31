@@ -1,6 +1,4 @@
-import 'memory_item.dart';
 import 'memory_type.dart';
-import 'styled_text.dart';
 
 /// Название записи по её тексту.
 ///
@@ -12,29 +10,34 @@ String memoryTitleFromRecord(
   MemoryType type,
   String languageCode,
 ) {
-  final title = _titleOf(StyledText.unstyled(body)).plain;
+  final title = _titleOf(body);
   return title.isEmpty ? type.label(languageCode) : title;
 }
 
-/// Название для карточки — с оформлением текста, из которого оно взято:
-/// раскрашенное в редакторе остаётся раскрашенным в ленте и записках
-/// (отзыв владельца 11 октября 2026). Название, которое не совпадает с
-/// началом текста, показывается как есть.
-StyledText styledMemoryTitle(MemoryItem item) {
-  final title = item.title.trim();
-  final styled = _titleOf(StyledText.parse(item.body));
-  return styled.plain == title ? styled : StyledText.unstyled(title);
-}
+/// Текст хранится отдельно от заголовка. У старых записей он мог быть
+/// самостоятельным, у новых заголовок обрывается в том числе на середине тега.
+bool isDerivedMemoryTitle(String title, String plainBody) =>
+    plainBody.isNotEmpty &&
+    (title == plainBody || title == _titleOf(plainBody));
 
 const _titleLength = 48;
 
 /// Одна строка без лишних пробелов, не длиннее [_titleLength] знаков.
-StyledText _titleOf(StyledText body) {
-  final compact = body.collapsed();
-  if (compact.plain.length <= _titleLength) return compact;
-  final cut = compact.slice(0, _titleLength);
-  return StyledText('${cut.plain}...', [
-    ...cut.marksIn(0, _titleLength),
-    for (var i = 0; i < 3; i++) TextMark.plain,
-  ]);
+String _titleOf(String body) {
+  final line = StringBuffer();
+  var gap = false;
+  for (var i = 0; i < body.length; i++) {
+    final char = body[i];
+    if (char.trim().isEmpty) {
+      gap = true;
+      continue;
+    }
+    if (gap && line.isNotEmpty) line.write(' ');
+    gap = false;
+    line.write(char);
+    if (line.length > _titleLength) {
+      return '${line.toString().substring(0, _titleLength)}...';
+    }
+  }
+  return line.toString();
 }

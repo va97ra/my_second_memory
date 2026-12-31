@@ -9,18 +9,16 @@ class MemoryCardImageThumbnail extends StatelessWidget {
   const MemoryCardImageThumbnail({
     super.key,
     required this.paths,
-    required this.compact,
   });
 
   final List<String> paths;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final path = paths.first;
 
     return SizedBox(
-      width: compact ? 48 : 54,
+      width: 48,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Material(

@@ -48,6 +48,9 @@ class SyncDataSources {
       List<ShoppingHiddenTemplate>,
       List<ShoppingHiddenTemplate>,
     )? mergeShoppingHiddenTemplates,
+    Future<List<FinanceBudget>> Function()? readFinanceBudgets,
+    Future<void> Function(List<FinanceBudget>, List<FinanceBudget>)?
+        mergeFinanceBudgets,
   })  :
         // Слияние знает, с чем сравнивать, а замена — нет. Там, где слияния не
         // дали, приходящее просто заменяет то, что лежало.
@@ -84,7 +87,9 @@ class SyncDataSources {
         readShoppingHiddenTemplates =
             readShoppingHiddenTemplates ?? _noHiddenTemplates,
         mergeShoppingHiddenTemplates =
-            mergeShoppingHiddenTemplates ?? _ignoreHiddenTemplates;
+            mergeShoppingHiddenTemplates ?? _ignoreHiddenTemplates,
+        readFinanceBudgets = readFinanceBudgets ?? _noFinanceBudgets,
+        mergeFinanceBudgets = mergeFinanceBudgets ?? _ignoreFinanceBudgets;
 
   final Future<List<MemoryItem>> Function() readMemoryItems;
   final Future<void> Function(List<MemoryItem>, List<MemoryItem>)
@@ -121,6 +126,9 @@ class SyncDataSources {
     List<ShoppingHiddenTemplate>,
     List<ShoppingHiddenTemplate>,
   ) mergeShoppingHiddenTemplates;
+  final Future<List<FinanceBudget>> Function() readFinanceBudgets;
+  final Future<void> Function(List<FinanceBudget>, List<FinanceBudget>)
+      mergeFinanceBudgets;
 }
 
 Future<List<ShiftSchedule>> _noShiftSchedules() async => const [];
@@ -162,4 +170,11 @@ Future<List<ShoppingHiddenTemplate>> _noHiddenTemplates() async => const [];
 Future<void> _ignoreHiddenTemplates(
   List<ShoppingHiddenTemplate> _,
   List<ShoppingHiddenTemplate> __,
+) async {}
+
+Future<List<FinanceBudget>> _noFinanceBudgets() async => const [];
+
+Future<void> _ignoreFinanceBudgets(
+  List<FinanceBudget> _,
+  List<FinanceBudget> __,
 ) async {}

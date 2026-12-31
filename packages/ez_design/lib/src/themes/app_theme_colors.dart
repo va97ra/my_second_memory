@@ -9,6 +9,10 @@ import '../tokens/app_palette.dart';
 /// знает, и приложение сопоставляет вид с его цветом само.
 enum AppColorRole {
   accent,
+
+  /// Бумага обычного дня календаря и рамка вокруг любого дня.
+  day,
+  dayFrame,
   weekend,
   shortenedDay,
   today,
@@ -63,16 +67,23 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   /// Исходный цвет: решения владельца от 4 ноября 2026.
   Color original(AppColorRole role) => switch (role) {
         AppColorRole.accent || AppColorRole.weekend => AppPalette.magenta,
+        AppColorRole.day =>
+          _dark ? AppPalette.darkPaperDay : AppPalette.paperDay,
+        AppColorRole.dayFrame =>
+          _dark ? AppPalette.blackBorder : AppPalette.silverBorder,
         AppColorRole.shortenedDay => AppPalette.amber,
         // На серебре голубой теряется.
         AppColorRole.today => _dark ? AppPalette.cyan : AppPalette.indigo,
         AppColorRole.task => AppPalette.cyan,
         AppColorRole.note => AppPalette.amber,
-        AppColorRole.voiceNote || AppColorRole.purchase => AppPalette.magenta,
+        AppColorRole.voiceNote => AppPalette.magenta,
         AppColorRole.event => AppPalette.violet,
         AppColorRole.person ||
         AppColorRole.habit ||
-        AppColorRole.payment =>
+        AppColorRole.payment ||
+        // Розовым горят календарь и настройки, поэтому у покупок цвет свой
+        // (решение владельца 30 декабря 2026).
+        AppColorRole.purchase =>
           AppPalette.turquoise,
         AppColorRole.goal => AppPalette.orange,
         AppColorRole.project => AppPalette.indigo,
@@ -87,6 +98,9 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   Color ground(AppColorRole role) => switch (role) {
         AppColorRole.accent =>
           _dark ? AppPalette.blackCard : AppPalette.silverCard,
+        // Под бумагой дня только она сама, исходная: кожей она не просвечивает.
+        AppColorRole.day => original(role),
+        AppColorRole.dayFrame ||
         AppColorRole.weekend ||
         AppColorRole.shortenedDay ||
         AppColorRole.today =>
@@ -95,7 +109,7 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
       };
 
   /// Бумага дня календаря в этой теме: на ней лежат выходные и смены.
-  Color get paperDay => _dark ? AppPalette.darkPaperDay : AppPalette.paperDay;
+  Color get paperDay => this[AppColorRole.day];
 
   /// Выбранный цвет как есть, с прозрачностью.
   Color picked(AppColorRole role) => chosen[role] ?? original(role);

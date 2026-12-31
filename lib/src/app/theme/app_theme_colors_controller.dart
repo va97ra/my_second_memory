@@ -5,6 +5,8 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/state/optional_preference.dart';
+
 final appThemeColorsControllerProvider = NotifierProvider<
     AppThemeColorsController,
     Map<AppThemeStyle, AppThemeColors>>(AppThemeColorsController.new);
@@ -23,7 +25,7 @@ class AppThemeColorsController
   SharedPreferences? _preferences;
 
   static Map<AppThemeStyle, AppThemeColors> read(SharedPreferences? source) {
-    final stored = _decode(source?.getString(storageKey));
+    final stored = _decode(source?.optionalSetting<String>(storageKey));
     return {
       for (final style in AppThemeStyle.available)
         style: AppThemeColors(
@@ -69,11 +71,15 @@ class AppThemeColorsController
           },
       });
 
-  static Map<String, dynamic> _decode(String? raw) {
+  static Map<String, Map<String, dynamic>> _decode(String? raw) {
     if (raw == null) return const {};
     try {
       return switch (jsonDecode(raw)) {
-        final Map<String, dynamic> map => map,
+        final Map<String, dynamic> map => {
+            for (final entry in map.entries)
+              if (entry.value case final Map<String, dynamic> choices)
+                entry.key: choices,
+          },
         _ => const {},
       };
     } on FormatException {

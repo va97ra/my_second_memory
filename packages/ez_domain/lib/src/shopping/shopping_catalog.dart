@@ -1,4 +1,6 @@
+import 'shopping_input.dart';
 import 'shopping_list.dart';
+import 'shopping_section.dart';
 
 /// Товар, который уже попадал в закупки: с прошлым количеством и ценой.
 class ShoppingCatalogEntry {
@@ -22,10 +24,6 @@ class ShoppingCatalogEntry {
   /// Раздел, к которому товар относили в последний раз.
   final String? section;
 }
-
-/// Ключ товара: одно и то же название, набранное с другой буквы или с
-/// пробелом на конце, — тот же товар.
-String shoppingNameKey(String name) => name.trim().toLowerCase();
 
 /// Каталог товаров, выведенный из самих закупок.
 ///
@@ -67,6 +65,12 @@ class ShoppingCatalog {
           if (entry.section == section) entry.name,
       ]..sort((a, b) => shoppingNameKey(a).compareTo(shoppingNameKey(b)));
 
+  /// Отделы, которые человек завёл сам. Отдел живёт, пока в нём есть товар.
+  Set<String> get ownSections => {
+        for (final entry in _entries.values)
+          if (OwnShoppingSection.titleOf(entry.section) != null) entry.section!,
+      };
+
   /// Самое частое из купленного с [since], без того, что уже в списке.
   List<ShoppingCatalogEntry> frequent({
     required DateTime since,
@@ -86,9 +90,9 @@ class ShoppingCatalog {
     return candidates.take(limit).toList();
   }
 
-  /// Названия, подходящие к набранному: сначала уже покупавшиеся, потом из
-  /// стартового набора. Совпадение с начала слова идёт раньше совпадения в
-  /// середине.
+  /// Названия, подходящие к набранному: сначала точно такое, потом уже
+  /// покупавшиеся и из стартового набора. Совпадение с начала слова идёт
+  /// раньше совпадения в середине.
   List<String> suggest(
     String query, {
     Iterable<String> starter = const [],
@@ -98,19 +102,22 @@ class ShoppingCatalog {
     final needle = shoppingNameKey(query);
     if (needle.isEmpty) return const [];
     final seen = <String>{...excluding};
+    final exact = <String>[];
     final prefixed = <String>[];
     final contained = <String>[];
     final history = [..._entries.values]
       ..sort((a, b) => b.lastUsed.compareTo(a.lastUsed));
     for (final name in [for (final entry in history) entry.name, ...starter]) {
       final key = shoppingNameKey(name);
-      if (key == needle || !seen.add(key)) continue;
-      if (key.startsWith(needle) || key.contains(' $needle')) {
+      if (!seen.add(key)) continue;
+      if (key == needle) {
+        exact.add(name);
+      } else if (key.startsWith(needle) || key.contains(' $needle')) {
         prefixed.add(name);
       } else if (key.contains(needle)) {
         contained.add(name);
       }
     }
-    return [...prefixed, ...contained].take(limit).toList();
+    return [...exact, ...prefixed, ...contained].take(limit).toList();
   }
 }

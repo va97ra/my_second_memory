@@ -9,6 +9,10 @@ class DriftSecureEntityBackend implements SecureEntityBackend {
   final AppDatabase _database;
 
   @override
+  Future<void> transaction(Future<void> Function() operation) =>
+      _database.transaction(operation);
+
+  @override
   Future<List<SecureEntityRecord>> loadSecureEntities(String kind) async {
     final rows = await (_database.select(_database.secureEntities)
           ..where((row) => row.kind.equals(kind)))

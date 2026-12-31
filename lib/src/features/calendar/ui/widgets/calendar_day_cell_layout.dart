@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/foundation.dart';
 
+import 'calendar_day_overflow.dart';
 import 'calendar_event_bar.dart';
 import 'day_number.dart';
+import 'holiday_bar.dart';
 
 /// Что помещается в ячейку дня при её нынешней высоте.
 ///
@@ -28,12 +30,9 @@ class CalendarDayCellLayout {
   }) {
     // Крупный шрифт телефона растит и кружок сегодняшнего числа: шапка
     // забирает у строк столько, сколько занимает на самом деле.
-    final header = math.max(
-      _headerExtent,
-      DayNumber.todayFontSize * textScale +
-          DayNumber.todayCircleExtra +
-          _headerGaps,
-    );
+    final number =
+        DayNumber.todayFontSize * textScale + DayNumber.todayCircleExtra;
+    final header = math.max(_headerExtent, number + _headerGaps);
     // Строка растёт со шрифтом так же, как полоска записи в ней: иначе при
     // крупном шрифте строк насчитывалось больше, чем помещалось, и записи
     // вылезали за низ ячейки.
@@ -44,8 +43,20 @@ class CalendarDayCellLayout {
     final slots = ((height - header) / slot).floor();
     final maxEvents = slots.clamp(0, _maxEventRows);
     // Праздник забирает одну строку: он относится ко всему дню и важнее
-    // очередной записи в списке.
-    final holidaySlots = hasHoliday && maxEvents > 0 ? 1 : 0;
+    // очередной записи в списке. Но если строка одна, а под ленту и счётчик
+    // записей высоты не хватает, остаётся счётчик: о празднике знают и так,
+    // а о своей записи человек не узнал бы.
+    final fitsBoth = height >=
+        number +
+            _headerGaps -
+            _lastRowGap +
+            CalendarDayOverflow.extentFor(textScale) +
+            HolidayBar.extentFor(textScale);
+    final holidaySlots = hasHoliday &&
+            maxEvents > 0 &&
+            (maxEvents > 1 || items.isEmpty || fitsBoth)
+        ? 1
+        : 0;
     final itemSlots = maxEvents - holidaySlots;
 
     // Если записи не влезают, последняя строка уходит под счётчик остатка —
@@ -81,6 +92,7 @@ class CalendarDayCellLayout {
   /// Поля, которые не растут со шрифтом: 1,5 над числом, 3 под ним и 3 под
   /// последней строкой.
   static const _headerGaps = 7.5;
+  static const _lastRowGap = 3.0;
 
   /// Наименьшая высота строки содержимого.
   static const _eventSlotExtent = 12.0;

@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ez_data/ez_data.dart';
+import 'package:ezhednevnik_v2/src/app/local_diary_operations.dart';
 import 'package:ezhednevnik_v2/src/features/sync/state/sync_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -166,6 +167,53 @@ void main() {
       (await tombstones.read('google-user'))['deleted-during-startup'],
       DateTime.utc(2026, 8, 22, 12),
     );
+  });
+
+  test('import waits for an active sync and a queued sync respects lock',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final remote = _BlockingConnectedRemoteStore();
+    final harness = SyncHarness(
+      remote: remote,
+      keyStore: _ConnectedKeyStore(),
+      tombstones: SyncTombstoneStore(),
+      data: SyncDataSources(
+        readMemoryItems: () async => <MemoryItem>[],
+        replaceMemoryItems: (_) async {},
+      ),
+      localDataAvailable: false,
+    );
+    final controller = harness.controller;
+    addTearDown(() {
+      harness.dispose();
+      remote.dispose();
+    });
+    await controller.load();
+    harness.localDataAvailable = true;
+    final first = controller.syncNow();
+    await remote.firstFetchStarted.future.timeout(const Duration(seconds: 3));
+    final operations =
+        harness.container.read(localDiaryOperationsProvider.notifier);
+    final started = Completer<void>();
+    final finish = Completer<void>();
+    final restore = operations.exclusive(() async {
+      started.complete();
+      await finish.future;
+    });
+    await expectLater(operations.exclusive(() async {}), throwsStateError);
+    expect(started.isCompleted, isFalse);
+    remote.releaseFirstFetch.complete();
+    await first;
+    await started.future;
+    final queued = controller.syncNow();
+    harness.localDataAvailable = false;
+    finish.complete();
+    await Future.wait([restore, queued]);
+    expect(remote.fetchEntitiesCalls, 1);
+    expect(harness.container.read(localDiaryOperationsProvider), isFalse);
+    harness.localDataAvailable = true;
+    await controller.syncNow();
+    expect(remote.fetchEntitiesCalls, 2);
   });
 
   test('sync requested during an active run performs a second run', () async {

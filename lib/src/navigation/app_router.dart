@@ -17,7 +17,7 @@ import '../features/calculator/calculator.dart';
 import '../features/finance/finance.dart';
 import '../features/converter/converter.dart';
 import '../features/tool_slots/tool_slots.dart';
-import 'page_turn_transition.dart';
+import 'page_route.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -29,7 +29,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // своим, и страница, с которой ушли, рисовалась под ней всё это время.
         // «Назад» перехватывают страницы вкладок, оболочке перехватывать
         // нечего.
-        pageBuilder: (context, state, navigationShell) => pageTurnPage(
+        pageBuilder: (context, state, navigationShell) => appPage(
           context: context,
           state: state,
           interceptBack: false,
@@ -40,7 +40,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/calendar',
-                pageBuilder: (context, state) => pageTurnPage(
+                pageBuilder: (context, state) => appPage(
                   context: context,
                   state: state,
                   child: const CalendarScreen(),
@@ -52,7 +52,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/',
-                pageBuilder: (context, state) => pageTurnPage(
+                pageBuilder: (context, state) => appPage(
                   context: context,
                   state: state,
                   child: const HomeFeedScreen(),
@@ -64,7 +64,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/notes',
-                pageBuilder: (context, state) => pageTurnPage(
+                pageBuilder: (context, state) => appPage(
                   context: context,
                   state: state,
                   child: const NotesScreen(),
@@ -76,7 +76,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/shopping',
-                pageBuilder: (context, state) => pageTurnPage(
+                pageBuilder: (context, state) => appPage(
                   context: context,
                   state: state,
                   child: const ShoppingScreen(),
@@ -88,7 +88,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/settings',
-                pageBuilder: (context, state) => pageTurnPage(
+                pageBuilder: (context, state) => appPage(
                   context: context,
                   state: state,
                   child: const SettingsScreen(),
@@ -100,7 +100,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/calculator',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           animateRoute: false,
@@ -109,7 +109,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/finance',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           animateRoute: false,
@@ -117,8 +117,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/tools/finance/budget/:id',
+        pageBuilder: (context, state) => appPage(
+          context: context,
+          state: state,
+          backFallback: '/tools/finance',
+          child: FinanceBudgetScreen(budgetId: state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
         path: '/tools/converter',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           animateRoute: false,
@@ -127,7 +136,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/accounts',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           animateRoute: false,
@@ -136,7 +145,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/slot-one',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           animateRoute: false,
@@ -145,7 +154,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tools/slot-two',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           animateRoute: false,
@@ -154,7 +163,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/memory',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           backFallback: '/settings',
@@ -163,7 +172,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/memory/item/:id',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           interceptBack: false,
@@ -181,7 +190,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ? DateTime.now()
               : DateTime.tryParse(rawDate) ?? DateTime.now();
           final query = state.uri.queryParameters;
-          return pageTurnPage(
+          return appPage(
             context: context,
             state: state,
             interceptBack: false,
@@ -196,43 +205,39 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/shopping/new',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
-          interceptBack: false,
           child: const ShoppingEditorScreen(),
         ),
       ),
       GoRoute(
         path: '/shopping/item/:id',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
-          interceptBack: false,
           child: ShoppingEditorScreen(listId: state.pathParameters['id']),
         ),
       ),
       GoRoute(
-        path: '/accounts/new',
-        pageBuilder: (context, state) => pageTurnPage(
+        path: '/tools/accounts/new',
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
-          interceptBack: false,
           child: const AccountEditorScreen(),
         ),
       ),
       GoRoute(
-        path: '/accounts/item/:id',
-        pageBuilder: (context, state) => pageTurnPage(
+        path: '/tools/accounts/item/:id',
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
-          interceptBack: false,
           child: AccountEditorScreen(accountId: state.pathParameters['id']),
         ),
       ),
       GoRoute(
         path: '/memory/note/new',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           interceptBack: false,
@@ -241,7 +246,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/calendar/preferences',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           backFallback: '/settings',
@@ -255,11 +260,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final date = rawDate == null
               ? DateTime.now()
               : DateTime.tryParse(rawDate) ?? DateTime.now();
-          return pageTurnPage(
+          return appPage(
             context: context,
             state: state,
             backFallback: '/calendar',
-            child: CalendarDayScreen(
+            child: CalendarDayPages(
               date: DateTime(date.year, date.month, date.day),
             ),
           );
@@ -272,7 +277,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final date = rawDate == null
               ? DateTime.now()
               : DateTime.tryParse(rawDate) ?? DateTime.now();
-          return pageTurnPage(
+          return appPage(
             context: context,
             state: state,
             backFallback: _calendarDayLocation(date),
@@ -283,8 +288,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/settings/reminders',
+        pageBuilder: (context, state) => appPage(
+          context: context,
+          state: state,
+          backFallback: '/settings',
+          child: const ReminderSettingsScreen(),
+        ),
+      ),
+      GoRoute(
         path: '/settings/shifts',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           backFallback: '/settings',
@@ -293,19 +307,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/settings/shifts/new',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
-          interceptBack: false,
+          backFallback: '/settings/shifts',
           child: const ShiftScheduleEditorScreen(),
         ),
       ),
       GoRoute(
         path: '/settings/shifts/item/:id',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
-          interceptBack: false,
+          backFallback: '/settings/shifts',
           child: ShiftScheduleEditorScreen(
             scheduleId: state.pathParameters['id'],
           ),
@@ -313,7 +327,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/settings/theme/:style',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           backFallback: '/settings',
@@ -324,8 +338,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/settings/presses',
+        pageBuilder: (context, state) => appPage(
+          context: context,
+          state: state,
+          backFallback: '/settings',
+          child: const PressesScreen(),
+        ),
+      ),
+      GoRoute(
         path: '/settings/backup',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           backFallback: '/settings',
@@ -334,7 +357,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/settings/sync',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           backFallback: '/settings',
@@ -343,7 +366,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/security',
-        pageBuilder: (context, state) => pageTurnPage(
+        pageBuilder: (context, state) => appPage(
           context: context,
           state: state,
           backFallback: '/settings',

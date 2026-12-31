@@ -3,7 +3,7 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../navigation/page_turn_navigation.dart';
+import '../../../../navigation/page_navigation.dart';
 
 /// Праздники дня одной карточкой. По нажатию открывается их полный список.
 class HolidaySummaryCard extends StatelessWidget {
@@ -30,7 +30,7 @@ class HolidaySummaryCard extends StatelessWidget {
           color: colors.surface,
           borderRadius: BorderRadius.circular(8),
           child: NotebookPressable(
-            onTap: () => context.pageTurnPush(
+            onTap: () => context.openPage(
               '/calendar/holidays?date=${DateFormat('yyyy-MM-dd').format(date)}',
             ),
             child: Padding(

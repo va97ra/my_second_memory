@@ -13,10 +13,17 @@ class HourRulesPainter extends CustomPainter {
   /// с записями поверх них.
   HourRulesPainter(BuildContext context)
       : _line = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.42),
-        _text = Theme.of(context).colorScheme.onSurface;
+        // Крупнее и жирнее подписей внутри записей: это разметка шкалы, по ней
+        // ищут глазами час, а не читают её подряд.
+        _hour = Theme.of(context).textTheme.labelMedium!.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              height: 1,
+            );
 
   final Color _line;
-  final Color _text;
+  final TextStyle _hour;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -35,14 +42,7 @@ class HourRulesPainter extends CustomPainter {
       final label = TextPainter(
         text: TextSpan(
           text: formatDayTimelineHour(hour),
-          style: TextStyle(
-            color: _text,
-            // Крупнее и жирнее подписей внутри записей: это разметка шкалы,
-            // по ней ищут глазами час, а не читают её подряд.
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            height: 1,
-          ),
+          style: _hour,
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -52,5 +52,5 @@ class HourRulesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(HourRulesPainter oldDelegate) =>
-      oldDelegate._line != _line || oldDelegate._text != _text;
+      oldDelegate._line != _line || oldDelegate._hour != _hour;
 }

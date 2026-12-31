@@ -1,4 +1,6 @@
+import '../backup/restore_journal.dart';
 import '../memory/memory_repository.dart';
+import '../backup/restore_journal_io.dart';
 import '../memory/sqlite_memory_repository.dart';
 import '../recurrence/recurrence_exception_repository.dart';
 import '../recurrence/recurrence_repository.dart';
@@ -16,6 +18,9 @@ import '../tools/tool_data_repository.dart';
 LocalStorageScope createLocalStorageScope() => IoLocalStorageScope();
 
 class IoLocalStorageScope implements LocalStorageScope {
+  @override
+  final RestoreJournal restoreJournal = const FileRestoreJournal();
+
   IoLocalStorageScope({AppDatabase? database})
       : _database = database ?? AppDatabase() {
     memoryRepository = SqliteMemoryRepository(

@@ -24,7 +24,7 @@ class ShoppingItemRow extends StatelessWidget {
   final bool shaded;
   final String currencyCode;
   final ValueChanged<ShoppingItem Function(ShoppingItem)> onChanged;
-  final VoidCallback onRemove;
+  final Future<bool> Function() onRemove;
   final VoidCallback onEdit;
 
   /// Подпись корзины: «Убрать из списка».
@@ -44,7 +44,7 @@ class ShoppingItemRow extends StatelessWidget {
     return Dismissible(
       key: ValueKey('shopping_row_${item.id}'),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) => onRemove(),
+      confirmDismiss: (_) => onRemove(),
       background: Container(
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsetsDirectional.only(end: 16),
@@ -65,8 +65,13 @@ class ShoppingItemRow extends StatelessWidget {
                   Checkbox(
                     key: ValueKey('shopping_bought_${item.id}'),
                     value: item.bought,
-                    onChanged: (value) =>
-                        onChanged((current) => current.copyWith(bought: value)),
+                    onChanged: (value) {
+                      PressFeedbackScope.of(context)?.press(
+                        value ?? false ? PressFeel.done : PressFeel.soft,
+                      );
+                      onChanged((current) =>
+                          current.copyWith(bought: !current.bought));
+                    },
                   ),
                   Expanded(
                     child: GestureDetector(

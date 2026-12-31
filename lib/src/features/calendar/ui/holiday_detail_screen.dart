@@ -23,13 +23,7 @@ class HolidayDetailScreen extends ConsumerWidget {
         fallbackLocation:
             '/calendar/day?date=${DateFormat('yyyy-MM-dd').format(date)}',
         hint: AppStrings.of(context).holidayPageHint,
-        title: Text(
-          isRu ? 'Праздники' : 'Holidays',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.w900,
-              ),
-        ),
+        title: Text(isRu ? 'Праздники' : 'Holidays'),
       ),
       body: WarmGradientBackground(
         child: SafeArea(
@@ -46,10 +40,7 @@ class HolidayDetailScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               for (final holiday in holidays) ...[
-                NotebookPageSurface(
-                  showLines: true,
-                  lineTop: 54,
-                  lineHeight: 26,
+                NotebookCardSurface(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,7 +48,7 @@ class HolidayDetailScreen extends ConsumerWidget {
                       Row(
                         children: [
                           const Icon(
-                            Icons.celebration_rounded,
+                            AppIcons.holidays,
                             color: AppPalette.amberDeep,
                           ),
                           const SizedBox(width: 9),
@@ -107,15 +98,18 @@ class HolidayDetailScreen extends ConsumerWidget {
                       // У праздников из общего списка описания нет: пустой
                       // абзац оставил бы под названием дыру.
                       if (holiday.description(locale).isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      Text(
-                        holiday.description(locale),
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface,
-                              fontWeight: FontWeight.w600,
-                              height: 1.55,
-                            ),
-                      ),
+                        const SizedBox(height: 14),
+                        Text(
+                          holiday.description(locale),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyLarge
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                                height: 1.55,
+                              ),
+                        ),
                       ],
                     ],
                   ),

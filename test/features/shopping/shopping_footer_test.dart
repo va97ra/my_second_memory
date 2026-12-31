@@ -45,7 +45,7 @@ void main() {
     await tester.pumpWidget(_footer(_list()));
 
     expect(find.byKey(const ValueKey('shopping_confirm')), findsNothing);
-    expect(find.text('0 ₽'), findsOneWidget);
+    expect(find.text('0\u00A0₽'), findsOneWidget);
   });
 
   testWidgets('the first price brings the confirm button', (tester) async {
@@ -57,7 +57,7 @@ void main() {
     expect(button, findsOneWidget);
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     expect(
-      find.descendant(of: button, matching: find.text('89 ₽')),
+      find.descendant(of: button, matching: find.text('89\u00A0₽')),
       findsOneWidget,
     );
   });
@@ -102,7 +102,7 @@ void main() {
     await tester.pumpWidget(_footer(list));
 
     expect(find.text('Receipt total'), findsOneWidget);
-    expect(find.text('611.5 ₽'), findsOneWidget);
+    expect(find.text('611.50\u00A0₽'), findsOneWidget);
     expect(find.byKey(const ValueKey('shopping_confirm')), findsOneWidget);
   });
 }

@@ -7,12 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'src/app/app.dart';
+import 'src/app/startup_step.dart';
 import 'package:ez_data/ez_data.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'src/features/sync/sync.dart';
 import 'src/shared/state/error_journal_provider.dart';
 import 'src/platform/windows/windows_desktop.dart';
+import 'src/platform/android/android_diagnostics.dart';
 import 'src/app/theme/app_content_font_controller.dart';
 import 'src/app/theme/app_theme_colors_controller.dart';
 import 'src/app/theme/app_theme_controller.dart';
@@ -20,12 +22,14 @@ import 'src/app/provider_retry.dart';
 
 Future<void> main(List<String> arguments) async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
-  final journal = ErrorJournal();
-  _recordUnhandledErrors(binding, journal);
+  final journal = startDiagnostics(binding.platformDispatcher);
   // Каталог вложений читается один раз здесь: превью записи достаёт путь
   // синхронно, в самом build.
-  await MediaStorage.initialize();
-  await windowsDesktopPlatform.initialize(arguments);
+  await startupStep(MediaStorage.initialize, journal: journal);
+  await startupStep(() => windowsDesktopPlatform.initialize(arguments),
+      journal: journal);
+  final preferences =
+      await startupStep(SharedPreferences.getInstance, journal: journal);
   var syncConfig = SyncBackendConfig.fromEnvironment(
     useBundledDefaults: true,
   );
@@ -40,12 +44,10 @@ Future<void> main(List<String> arguments) async {
         publishableKey: syncConfig.publishableKey,
       );
     } catch (error, stackTrace) {
-      debugPrint('Synchronization initialization failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
+      journal?.capture(ErrorArea.sync, error, stackTrace);
       syncConfig = const SyncBackendConfig(url: '', publishableKey: '');
     }
   }
-  final preferences = await SharedPreferences.getInstance();
   final initialStyle = AppThemeController.readInitialStyle(preferences);
   // Decode only what the first frame uses. The alternate notebook is warmed
   // once the current one is already visible.
@@ -53,15 +55,17 @@ Future<void> main(List<String> arguments) async {
     await NotebookAssets.preloadCurrent(
       dark: brightnessOf(initialStyle) == Brightness.dark,
     );
-  } catch (_) {
+  } catch (error, stack) {
+    journal?.capture(ErrorArea.startup, error, stack);
     // The notebook falls back to flat colour when a texture cannot load.
   }
   runApp(
     ProviderScope(
       retry: noProviderRetry,
+      observers: [if (journal != null) JournalObserver(journal)],
       overrides: [
         syncBackendConfigProvider.overrideWithValue(syncConfig),
-        errorJournalProvider.overrideWithValue(journal),
+        if (journal != null) errorJournalProvider.overrideWithValue(journal),
         syncMutationObserverProvider.overrideWith(
           (ref) => ref.watch(appSyncMutationObserverProvider),
         ),
@@ -82,22 +86,26 @@ Future<void> main(List<String> arguments) async {
     unawaited(
       NotebookAssets.preloadDeferred(
         currentIsDark: brightnessOf(initialStyle) == Brightness.dark,
-      ).catchError((_) {}),
+      ).catchError((Object error, StackTrace stack) {
+        journal?.capture(ErrorArea.startup, error, stack);
+      }),
     );
   });
 }
 
-/// Необработанная ошибка раньше пропадала без следа. Теперь она, кроме
-/// консоли, ложится в местный журнал (`ErrorJournal`): его сохраняют файлом
-/// из настроек («Журнал ошибок») и понимают, что случилось.
-void _recordUnhandledErrors(WidgetsBinding binding, ErrorJournal journal) {
+/// Без явного флага оставляем штатные обработчики Flutter и платформы.
+ErrorJournal? startDiagnostics(PlatformDispatcher dispatcher) {
+  if (!diaryDiagnostics) return null;
+  final journal = ErrorJournal();
+  unawaited(collectAndroidFailures(journal));
   FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    unawaited(journal.record(details.exception, details.stack));
+    journal.capture(ErrorArea.flutter, details.exception, details.stack);
+    if (!kReleaseMode) FlutterError.presentError(details);
   };
-  binding.platformDispatcher.onError = (error, stack) {
-    unawaited(journal.record(error, stack));
-    // false — ошибка идёт и обычным путём, в консоль.
-    return false;
+  dispatcher.onError = (error, stack) {
+    journal.capture(ErrorArea.platform, error, stack);
+    // Не дублировать в системный лог исходное исключение с данными.
+    return kReleaseMode;
   };
+  return journal;
 }

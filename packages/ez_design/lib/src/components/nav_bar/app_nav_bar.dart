@@ -41,7 +41,7 @@ class AppNavBar extends StatelessWidget {
           selectedIndex: selectedIndex?.clamp(0, items.length - 1),
           onSelected: onSelected,
           keyPrefix: 'bottom',
-          compact: false,
+          marked: true,
         ),
       ),
     );

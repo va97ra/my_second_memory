@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
 
+import 'material_press.dart';
 import 'press_pulse.dart';
 
-/// Содержимое кнопки Material сжимается при нажатии. Кнопки сообщают нажатие сами,
-/// поэтому эффект подключается темой, и новые кнопки получают его без правок.
-Widget _pulseContent(
-  BuildContext context,
-  Set<WidgetState> states,
-  Widget? child,
-) =>
-    PressPulse(
-      pressed: states.contains(WidgetState.pressed),
-      child: child ?? const SizedBox.shrink(),
-    );
-
+/// Кнопка Material слышит палец, а её содержимое при нажатии сжимается. Эффект
+/// подключается темой, и новые кнопки получают его без правок.
 ButtonStyle _withPulse(ButtonStyle? style) =>
-    (style ?? const ButtonStyle()).copyWith(foregroundBuilder: _pulseContent);
+    (style ?? const ButtonStyle()).copyWith(
+      backgroundBuilder: heardPress(style?.backgroundBuilder),
+      foregroundBuilder: (context, states, child) => Builder(
+        builder: (context) => PressPulse(
+          pressed: MaterialPress.of(context),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+    );
 
 /// Тема, в которой кнопки отвечают на палец сжатием.
 ThemeData withPressPulse(ThemeData theme) => theme.copyWith(

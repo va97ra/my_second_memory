@@ -79,7 +79,7 @@ void main() {
     expect(card('n1'), findsOneWidget);
   });
 
-  testWidgets('полоса вида сверху, край карточки ровный', (tester) async {
+  testWidgets('полоса вида сверху, листок приколот булавкой', (tester) async {
     await open(tester, const Size(360, 800));
 
     final cardRect = tester.getRect(card('n1'));
@@ -87,15 +87,14 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('memory_sticker_strip_n1')));
     expect(strip.top, closeTo(cardRect.top, 1));
     expect(strip.width, closeTo(cardRect.width, 2));
+    // Это листок бумаги, приколотый к стене, а не плашка с рамкой.
     expect(
-      find.descendant(
-        of: card('n1'),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Material && widget.shape is TornPaperShapeBorder,
-        ),
-      ),
-      findsNothing,
+      find.descendant(of: card('n1'), matching: find.byType(PinnedSheet)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card('n1'), matching: find.byType(WallPin)),
+      findsOneWidget,
     );
   });
 
@@ -104,22 +103,28 @@ void main() {
     await open(tester, const Size(360, 800));
 
     final strip = find.byKey(const ValueKey('memory_sticker_strip_n1'));
-    final label = find.descendant(of: strip, matching: find.byType(Text));
-    expect(tester.widget<Text>(label.first).data, startsWith('Записка '));
-    expect(find.descendant(of: strip, matching: find.text('Выполнено')),
-        findsNothing);
+    final labels = tester
+        .widgetList<Text>(
+          find.descendant(of: strip, matching: find.byType(Text)),
+        )
+        .map((label) => label.data);
+    // Вид слева, дата справа: середина занята булавкой.
+    expect(labels, ['Записка', matches(r'^\d\d\.\d\d')]);
+    final seal = find.descendant(
+      of: card('n1'),
+      matching: find.byType(SealPrint),
+    );
+    expect(seal, findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('memory_sticker_done_n1')));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: strip, matching: find.text('Выполнено')),
-        findsOneWidget);
+    expect(tester.widget<SealPrint>(seal).word, 'Выполнено');
     // Нажатие на квадратик не открывает редактор.
     expect(find.byKey(const ValueKey('record_editor_text')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('memory_sticker_done_n1')));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: strip, matching: find.text('Выполнено')),
-        findsNothing);
+    expect(seal, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -164,8 +169,18 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('notes_add')));
     await tester.pumpAndSettle();
+    final status = find.byKey(const ValueKey('memory_save_status'));
+    expect(tester.widget<Text>(status).data, 'Без даты');
+    final field = find.byKey(const ValueKey('record_editor_text'));
+    await tester.enterText(field, 'Отмена');
+    await tester.pump();
+    expect(tester.widget<Text>(status).data, 'Сохраняю');
+    await tester.enterText(field, '');
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<Text>(status).data, 'Без даты');
+    expect(repository.savedItems, hasLength(7));
     await tester.enterText(
-      find.byKey(const ValueKey('record_editor_text')),
+      field,
       'Новая мысль',
     );
     await tester.pump(const Duration(seconds: 1));

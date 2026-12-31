@@ -27,11 +27,14 @@ String? panelIdForLocation(Uri location) {
 
 /// Какой инструмент верхней панели открыт на этом адресе.
 ///
-/// Инструмент занимает весь адрес целиком, поэтому здесь хватает точного
-/// совпадения: у страницы инструмента нет ни вложенных экранов, ни хвостов.
+/// Вложенная страница — лимит внутри финансов — остаётся в своём инструменте:
+/// его кнопка подсвечена, и нажатие на неё возвращает на шаг назад.
 String? toolIdForLocation(Uri location, List<AppDestination> tools) {
+  final path = location.path;
   for (final tool in tools) {
-    if (tool.location == location.path) return tool.id;
+    if (path == tool.location || path.startsWith('${tool.location}/')) {
+      return tool.id;
+    }
   }
   return null;
 }

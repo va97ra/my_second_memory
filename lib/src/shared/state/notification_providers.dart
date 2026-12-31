@@ -1,10 +1,19 @@
 import 'package:ez_data/ez_data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/security/security.dart';
+import 'error_journal_provider.dart';
+
 /// Планировщик напоминаний живёт столько же, сколько корневой контейнер, и
 /// закрывается вместе с ним.
 final notificationServiceProvider = Provider<ReminderScheduler>((ref) {
-  final service = NotificationService();
+  final journal = ref.watch(errorJournalProvider);
+  final service = NotificationService(
+    canReadDiary: () =>
+        ref.mounted && ref.read(securitySessionProvider).canReadData,
+    onFailure: (error, stack) =>
+        journal?.capture(ErrorArea.notifications, error, stack),
+  );
   ref.onDispose(service.dispose);
   return service;
 });
@@ -16,4 +25,11 @@ final shiftAlarmSchedulerProvider = Provider<ShiftAlarmScheduler>((ref) {
   return scheduler is ShiftAlarmScheduler
       ? scheduler as ShiftAlarmScheduler
       : const NoopShiftAlarmScheduler();
+});
+
+final reminderAccessProvider = Provider<ReminderAccess?>((ref) {
+  final scheduler = ref.watch(notificationServiceProvider);
+  return scheduler.isSupported && scheduler is ReminderAccess
+      ? scheduler as ReminderAccess
+      : null;
 });

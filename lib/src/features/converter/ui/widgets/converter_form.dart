@@ -1,88 +1,116 @@
-import 'package:ez_core/ez_core.dart';
+import 'dart:math' as math;
+
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/ui/device_key.dart';
 import '../../state/converter_controller.dart';
-import 'converter_helpers.dart';
-import 'converter_inputs.dart';
-import 'converter_save_button.dart';
+import 'converter_header.dart';
+import 'converter_keyboard.dart';
+import 'converter_readout.dart';
 import 'saved_conversions.dart';
 
-class ConverterForm extends ConsumerStatefulWidget {
+/// Конвертер — такой же прибор, как калькулятор: табло и клавиши, без
+/// прокрутки и без клавиатуры телефона.
+class ConverterForm extends ConsumerWidget {
   const ConverterForm({super.key});
 
-  @override
-  ConsumerState<ConverterForm> createState() => _ConverterFormState();
-}
-
-class _ConverterFormState extends ConsumerState<ConverterForm> {
-  final _left = TextEditingController();
-  final _right = TextEditingController();
+  /// Клавиатура ниже этого не нажимается: лёжа она встаёт сбоку от табло.
+  static const _keyboardHeight = 200.0;
 
   @override
-  void initState() {
-    super.initState();
-    _sync(ref.read(converterControllerProvider));
-  }
-
-  @override
-  void dispose() {
-    _left.dispose();
-    _right.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen(converterControllerProvider, (_, next) => _sync(next));
+  Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(converterControllerProvider);
     final controller = ref.read(converterControllerProvider.notifier);
-    final strings = AppStrings.of(context);
-    return KeyboardInsetPadding(
-      child: ListView(
-        key: const ValueKey('converter_scroll'),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          ConverterInputs(
-            state: state,
-            left: _left,
-            right: _right,
-            onCategory: controller.setCategory,
-            onUnit: controller.setUnit,
-            onSwap: controller.swap,
-            onValue: controller.setValue,
-          ),
-          const SizedBox(height: 20),
-          ConverterSaveButton(
-            label: strings.saveCalculation,
-            onPressed: state.typed == null
-                ? null
-                : () => saveConversion(context, ref, state),
-          ),
-          const SizedBox(height: 16),
-          SavedConversions(onLoad: controller.load),
-        ],
+    final answer = state.reading(_answering(state.entry));
+    final head = ConverterHeader(
+      category: state.category,
+      onCategory: controller.setCategory,
+      onSaved: () => showSavedConversions(context),
+    );
+    final readout = ConverterReadout(
+      state: state,
+      onActivate: controller.activate,
+      onUnit: controller.setUnit,
+    );
+    final keyboard = ConverterKeyboard(
+      state: state,
+      onKey: controller.press,
+      onSwap: controller.swap,
+      onCopy: answer == null
+          ? null
+          : () => Clipboard.setData(ClipboardData(text: answer.number)),
+    );
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) => _type(event, controller),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          deviceKeyGap,
+          2,
+          deviceKeyGap,
+          deviceKeyGap,
+        ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final below = box.maxHeight - notebookIconButtonSize;
+            if (below < converterReadoutHeight + _keyboardHeight) {
+              return Row(
+                spacing: deviceKeyGap,
+                children: [
+                  Expanded(
+                    child: Column(
+                      spacing: deviceKeyGap,
+                      children: [head, Expanded(child: readout)],
+                    ),
+                  ),
+                  Expanded(child: keyboard),
+                ],
+              );
+            }
+            final keys = math.min(
+              // Клавиши повыше своей ширины, как у калькулятора.
+              box.maxWidth * 1.22,
+              below - converterReadoutHeight - deviceKeyGap * 2,
+            );
+            return Column(
+              spacing: deviceKeyGap,
+              children: [
+                head,
+                Flexible(child: readout),
+                SizedBox(height: keys, child: keyboard),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  /// Поле, в которое набирают, показывает набранное слово в слово; второе —
-  /// пересчитанное число. Кто из них какой, решает состояние, поэтому здесь
-  /// только сверка текста: совпал — не трогаем, и курсор остаётся на месте.
-  void _sync(ConverterState state) {
-    _write(_left, _textOf(state, ConverterSide.left));
-    _write(_right, _textOf(state, ConverterSide.right));
-  }
+  static ConverterSide _answering(ConverterSide entry) =>
+      entry == ConverterSide.left ? ConverterSide.right : ConverterSide.left;
 
-  String _textOf(ConverterState state, ConverterSide side) =>
-      side == state.entry ? state.raw : state.reading(side)?.number ?? '';
-
-  void _write(TextEditingController controller, String text) {
-    if (controller.text == text) return;
-    controller.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
+  /// С настоящей клавиатуры набирают те же клавиши.
+  static KeyEventResult _type(KeyEvent event, ConverterController controller) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = switch (event.logicalKey) {
+      LogicalKeyboardKey.backspace => 'backspace',
+      LogicalKeyboardKey.delete => 'C',
+      _ => switch (event.character) {
+          ',' => '.',
+          '-' => '±',
+          final typed? when RegExp(r'^[\d./ ]$').hasMatch(typed) => typed,
+          _ => null,
+        },
+    };
+    if (key == null) return KeyEventResult.ignored;
+    controller.press(key);
+    return KeyEventResult.handled;
   }
 }

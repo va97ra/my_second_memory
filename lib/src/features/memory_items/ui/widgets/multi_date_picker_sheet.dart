@@ -1,130 +1,75 @@
+import 'package:ez_core/ez_core.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'multi_date_cell.dart';
+import '../memory_copy_strings.dart';
+import 'multi_date_calendar.dart';
 
-/// Выбор нескольких дат сразу — для дублирования записи.
+/// Даты остаются отмеченными до успешной записи всей пачки.
 class MultiDatePickerSheet extends StatefulWidget {
-  const MultiDatePickerSheet({super.key, required this.sourceDate});
+  const MultiDatePickerSheet({
+    super.key,
+    required this.sourceDate,
+    required this.save,
+  });
 
   final DateTime sourceDate;
+  final Future<int> Function(List<DateTime>) save;
 
   @override
-  State<MultiDatePickerSheet> createState() => MultiDatePickerSheetState();
+  State<MultiDatePickerSheet> createState() => _MultiDatePickerSheetState();
 }
 
-class MultiDatePickerSheetState extends State<MultiDatePickerSheet> {
-  late DateTime _month = DateTime(
-    widget.sourceDate.year,
-    widget.sourceDate.month,
-  );
+class _MultiDatePickerSheetState extends State<MultiDatePickerSheet> {
   final Set<int> _selected = {};
+  bool _saving = false;
+  bool _failed = false;
 
   @override
   Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final first = DateTime(_month.year, _month.month, 1);
-    final offset = first.weekday - DateTime.monday;
-    final days = DateTime(_month.year, _month.month + 1, 0).day;
-    final cells = ((offset + days + 6) ~/ 7) * 7;
-    final weekdays = locale == 'ru'
-        ? const ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
-        : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-    return SafeArea(
-      child: FractionallySizedBox(
-        heightFactor: 0.82,
+    final strings = AppStrings.of(context);
+    return PopScope<int>(
+      canPop: !_saving,
+      child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      locale == 'ru'
-                          ? 'Дублировать на даты'
-                          : 'Duplicate to dates',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: AbsorbPointer(
+                    absorbing: _saving,
+                    child: MultiDateCalendar(
+                      sourceDate: widget.sourceDate,
+                      selected: _selected,
+                      onToggle: _toggle,
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => _moveMonth(-1),
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  Text(
-                    DateFormat.yMMMM(locale).format(_month),
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                  ),
-                  IconButton(
-                    onPressed: () => _moveMonth(1),
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  for (final day in weekdays)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                          day,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              Expanded(
-                child: GridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 7,
-                    childAspectRatio: 1,
-                    mainAxisSpacing: 4,
-                    crossAxisSpacing: 4,
-                  ),
-                  itemCount: cells,
-                  itemBuilder: (context, index) {
-                    final day = index - offset + 1;
-                    if (day < 1 || day > days) return const SizedBox.shrink();
-                    final date = DateTime(_month.year, _month.month, day);
-                    final key = dateKey(date);
-                    final selected = _selected.contains(key);
-                    return MultiDateCell(
-                      day: day,
-                      selected: selected,
-                      onTap: () => setState(() {
-                        if (!_selected.add(key)) _selected.remove(key);
-                      }),
-                    );
-                  },
                 ),
               ),
               const SizedBox(height: 8),
+              if (_failed)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    strings.copyFailed,
+                    textAlign: TextAlign.center,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _selected.isEmpty
-                      ? null
-                      : () {
-                          Navigator.of(context).pop(
-                            _selected.map(dateFromKey).toList()..sort(),
-                          );
-                        },
-                  icon: const Icon(Icons.copy_all_rounded),
-                  label: Text(
-                    locale == 'ru'
-                        ? 'Создать копии (${_selected.length})'
-                        : 'Create copies (${_selected.length})',
-                  ),
+                  onPressed: _saving || _selected.isEmpty ? null : _confirm,
+                  icon: _saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.copy_all_rounded),
+                  label: Text(strings.createCopies(_selected.length),
+                      textAlign: TextAlign.center),
                 ),
               ),
             ],
@@ -134,7 +79,32 @@ class MultiDatePickerSheetState extends State<MultiDatePickerSheet> {
     );
   }
 
-  void _moveMonth(int offset) {
-    setState(() => _month = DateTime(_month.year, _month.month + offset));
+  void _toggle(int key) {
+    if (_saving) return;
+    setState(() {
+      _failed = false;
+      if (!_selected.add(key)) _selected.remove(key);
+    });
+  }
+
+  Future<void> _confirm() async {
+    if (_saving || _selected.isEmpty) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    final int count;
+    try {
+      count = await widget.save(_selected.map(dateFromKey).toList()..sort());
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
+    if (mounted) Navigator.of(context).pop(count);
   }
 }

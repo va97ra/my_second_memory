@@ -8,7 +8,7 @@ class FeedDayRailAppearing extends StatelessWidget {
     required this.child,
   });
 
-  static const _duration = Duration(milliseconds: 140);
+  static const _duration = Duration(milliseconds: 110);
 
   final bool shown;
   final Widget child;

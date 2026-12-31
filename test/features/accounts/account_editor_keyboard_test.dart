@@ -33,7 +33,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final fields = tester.getRect(find.byType(SingleChildScrollView));
+    final fields = tester.getRect(find.byType(CustomScrollView));
     expect(fields.height, greaterThan(250));
     final save = tester.getRect(find.byKey(const ValueKey('account_save')));
     expect(save.bottom, lessThanOrEqualTo(800 - 320));

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:ez_data/ez_data.dart';
+import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -104,6 +105,44 @@ List<int> _revisions(int from, int to) =>
     [for (var revision = from; revision <= to; revision++) revision];
 
 void main() {
+  for (final (code, constraint, unsupported) in [
+    ('23514', 'sync_entity_kind_supported', true),
+    ('23514', 'sync_entity_id_length', false),
+    ('42501', 'sync_entity_kind_supported', false),
+  ]) {
+    test('only the kind check allows a legacy retry: $code $constraint',
+        () async {
+      final client = SupabaseClient(
+        'https://cloud.test',
+        'anon-key',
+        httpClient: MockClient((request) async => http.Response(
+              jsonEncode({
+                'code': code,
+                'message': 'violates check constraint "$constraint"',
+              }),
+              400,
+              headers: {'content-type': 'application/json'},
+              request: request,
+            )),
+      );
+      addTearDown(client.dispose);
+      final now = DateTime.utc(2026, 12, 30);
+      await expectLater(
+        SupabaseSyncRemoteStore(client).applyEntities([
+          SyncRemoteEntity(
+            entityId: 'sample',
+            kind: SyncEntityKind.financeBudget,
+            updatedAt: now,
+            deletedAt: now,
+          ),
+        ]),
+        throwsA(unsupported
+            ? isA<UnsupportedSyncKind>()
+            : isA<PostgrestException>()),
+      );
+    });
+  }
+
   test('every cloud row reaches the device, not only the first page', () async {
     final store = await _signedInStore(_Cloud(2500));
 

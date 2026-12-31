@@ -1,10 +1,14 @@
+import 'package:ez_core/ez_core.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../shared/ui/memory_card/ruled_miniature.dart';
+import 'day_timeline_card.dart';
 import 'day_timeline_drag.dart';
 import 'day_timeline_frame.dart';
 import 'day_timeline_geometry.dart';
 
-/// Новая рамка: живёт, пока её не открыли или не заменили другой.
+/// Новый лист: его растягивают на нужное время, а нажатие открывает редактор.
+/// Живёт, пока его не открыли или не заменили другим.
 class DayTimelineDraftFrame extends StatefulWidget {
   const DayTimelineDraftFrame({
     super.key,
@@ -22,6 +26,21 @@ class DayTimelineDraftFrame extends StatefulWidget {
 class _DayTimelineDraftFrameState extends State<DayTimelineDraftFrame> {
   late int _start = widget.start;
   late int _end = widget.start + 60;
+
+  @override
+  void initState() {
+    super.initState();
+    // Лист у края экрана выезжает целиком: иначе не взяться за флажок.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.findRenderObject()?.showOnScreen(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 170),
+            curve: Curves.easeOutCubic,
+          );
+    });
+  }
 
   void _carry(int anchor, double travelled) {
     final length = _end - _start;
@@ -53,11 +72,18 @@ class _DayTimelineDraftFrameState extends State<DayTimelineDraftFrame> {
         onDrag: _carry,
         onRelease: () {},
         onTap: () => widget.onCreate(_start, _end),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: colors.primary, width: 2),
+        child: DayTimelineCard(
+          accent: colors.primary,
+          selected: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(7, 4, 7, 3),
+            child: RuledMiniature(
+              text: (page) => TextSpan(
+                text: AppStrings.of(context).tapToWrite,
+                style: page,
+              ),
+              ink: colors.onSurfaceVariant,
+            ),
           ),
         ),
       ),

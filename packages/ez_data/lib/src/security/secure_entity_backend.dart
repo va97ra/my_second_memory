@@ -11,6 +11,9 @@ class SecureEntityRecord {
 }
 
 abstract interface class SecureEntityBackend {
+  /// Все разделы одной операции восстановления фиксируются вместе.
+  Future<void> transaction(Future<void> Function() operation);
+
   Future<List<SecureEntityRecord>> loadSecureEntities(String kind);
 
   Future<void> upsertSecureEntity({

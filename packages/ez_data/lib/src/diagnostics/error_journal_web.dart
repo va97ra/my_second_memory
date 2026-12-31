@@ -1,12 +1,12 @@
-/// В вебе файлов нет: журнал ошибок молчит, ошибки видны в консоли браузера.
-class ErrorJournal {
-  ErrorJournal({String? directory, this.maxBytes = 256 * 1024});
+/// В браузере журнал существует только до перезагрузки страницы.
+class JournalStorage {
+  JournalStorage(String? directory, String fileName);
 
-  static const fileName = 'error_journal.log';
+  String _text = '';
 
-  final int maxBytes;
+  Future<String> read(int maxBytes) async => _text;
 
-  Future<void> record(Object error, StackTrace? stack, {DateTime? at}) async {}
-
-  Future<String> read() async => '';
+  Future<void> write(String text, {required bool append}) async {
+    _text = append ? _text + text : text;
+  }
 }

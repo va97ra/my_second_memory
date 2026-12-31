@@ -1,4 +1,5 @@
 import 'package:ez_data/ez_data.dart';
+import '../support/test_restore_journal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ezhednevnik_v2/src/app/local_storage_scope_provider.dart';
@@ -22,6 +23,9 @@ void main() {
 }
 
 class _CountingLocalStorageScope implements LocalStorageScope {
+  @override
+  final RestoreJournal restoreJournal = TestRestoreJournal();
+
   int closeCalls = 0;
 
   @override

@@ -12,14 +12,12 @@ import '../navigation/app_router.dart';
 import '../navigation/shell_navigation.dart';
 import '../navigation/tool_destinations.dart';
 import 'page_media.dart';
+import 'settings_task.dart';
 
 /// Оболочка приложения: две панели и страница между ними.
 ///
 /// Оболочка живёт одна на всё приложение, выше навигатора: панели не
-/// принадлежат странице и не переворачиваются вместе с ней. Раньше каждый
-/// маршрут заворачивал себя в свою копию панелей — при переходе в
-/// переворачиваемом листе ехала старая пара, под ним стояла новая, и тень
-/// листа мелькала по кнопкам.
+/// принадлежат странице и не движутся вместе с ней.
 ///
 /// Оболочка не знает, что делает конкретная кнопка. Она берёт список пунктов,
 /// показывает их и передаёт нажатие тому, кто за него отвечает.
@@ -34,8 +32,8 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  final GlobalKey<PageTurnFrameState> _pageTurnKey = GlobalKey();
-  final PageTurnCoordinator _turnCoordinator = PageTurnCoordinator();
+  final GlobalKey<PageMotionFrameState> _pageKey = GlobalKey();
+  final PageMotionCoordinator _coordinator = PageMotionCoordinator();
 
   late final GoRouter _router = ref.read(appRouterProvider);
   late Uri _location = _currentLocation;
@@ -57,7 +55,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _router.routerDelegate.removeListener(_locationChanged);
-    _turnCoordinator.dispose();
+    _coordinator.dispose();
     super.dispose();
   }
 
@@ -85,15 +83,24 @@ class _AppShellState extends ConsumerState<AppShell> {
     final activeToolId = toolIdForLocation(_location, tools);
     final panelIndex =
         _indexOf(destinations, panelIdForLocation(_location)) ?? 0;
+    final toolIndex = _indexOf(tools, activeToolId);
     final navigation = ShellNavigation(
       router: _router,
-      frame: _pageTurnKey,
-      activeToolId: activeToolId,
-      coordinator: _turnCoordinator,
+      frame: _pageKey,
+      destinations: destinations,
+      tools: tools,
+      panelIndex: panelIndex,
+      toolIndex: toolIndex,
     );
 
-    return PageTurnCoordinatorScope(
-      coordinator: _turnCoordinator,
+    final locked = ref.watch(settingsTaskProvider);
+    Widget panel(Widget child) => ExcludeFocus(
+          excluding: locked,
+          child: AbsorbPointer(absorbing: locked, child: child),
+        );
+
+    return PageMotionCoordinatorScope(
+      coordinator: _coordinator,
       // Панели живут выше навигатора, и подсказкам их кнопок нужен свой слой.
       child: OverlayHost(
         child: Scaffold(
@@ -102,34 +109,33 @@ class _AppShellState extends ConsumerState<AppShell> {
           resizeToAvoidBottomInset: false,
           // Обе панели занимают штатные слоты Scaffold. Когда верхняя панель
           // была первым ребёнком body, создание композитного слоя
-          // перелистывания страницы на кадр сбрасывало её кожаную текстуру.
+          // движения страницы на кадр сбрасывало её кожаную текстуру.
           appBar: PreferredSize(
             preferredSize: Size.fromHeight(AppToolBar.heightOf(context)),
-            child: AppToolBar(
+            child: panel(AppToolBar(
               items: [for (final item in tools) item.barItem],
-              selectedIndex: _indexOf(tools, activeToolId),
-              onSelected: (index) => navigation.selectTool(
-                tools[index],
-                panel: destinations[panelIndex].id,
-              ),
-            ),
+              selectedIndex: toolIndex,
+              onSelected: navigation.selectTool,
+            )),
           ),
           body: PageMedia(
-            child: PageTurnFrame(
-              key: _pageTurnKey,
-              coordinator: _turnCoordinator,
-              provideNavigation: true,
-              child: AppBackground(child: widget.child),
+            child: SectionTheme(
+              section: AppSection.values
+                  .byName(activeToolId ?? destinations[panelIndex].id),
+              // Кожа и свет стоят на месте, движутся страницы на них.
+              child: AppBackground(
+                child: PageMotionFrame(key: _pageKey, child: widget.child),
+              ),
             ),
           ),
           bottomNavigationBar: SizedBox(
             height: AppNavBar.heightOf(context) +
                 MediaQuery.paddingOf(context).bottom,
-            child: AppNavBar(
+            child: panel(AppNavBar(
               items: [for (final item in destinations) item.barItem],
               selectedIndex: activeToolId == null ? panelIndex : null,
-              onSelected: (index) => navigation.select(destinations[index]),
-            ),
+              onSelected: navigation.select,
+            )),
           ),
         ),
       ),

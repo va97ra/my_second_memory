@@ -75,29 +75,31 @@ class _ThemeScreenState extends ConsumerState<ThemeScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ThemeColorPanel(
-                    target: selected,
-                    isRu: isRu,
-                    onChanged: (color) => setState(
-                      () => _dragging = selected.apply(_colors, color),
-                    ),
-                    onChangeEnd: _commit,
-                    onReset: () => _save(selected.apply(_colors, null)),
-                  ),
-                  if (!active) ...[
-                    const SizedBox(height: 10),
-                    FilledButton(
-                      key: const ValueKey('theme_enable'),
-                      onPressed: _enable,
-                      child: Text(
-                        isRu ? 'Включить эту тему' : 'Use this theme',
+              child: PageColumn(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ThemeColorPanel(
+                      target: selected,
+                      isRu: isRu,
+                      onChanged: (color) => setState(
+                        () => _dragging = selected.apply(_colors, color),
                       ),
+                      onChangeEnd: _commit,
+                      onReset: () => _save(selected.apply(_colors, null)),
                     ),
+                    if (!active) ...[
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        key: const ValueKey('theme_enable'),
+                        onPressed: _enable,
+                        child: Text(
+                          isRu ? 'Включить эту тему' : 'Use this theme',
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],

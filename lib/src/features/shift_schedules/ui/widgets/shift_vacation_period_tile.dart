@@ -4,7 +4,7 @@ import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import 'shift_editor_row.dart';
+import '../../../../shared/ui/settings_rows.dart';
 
 /// Один отпуск в списке: даты, длительность и удаление.
 class ShiftVacationPeriodTile extends StatelessWidget {
@@ -24,13 +24,13 @@ class ShiftVacationPeriodTile extends StatelessWidget {
     final strings = AppStrings.of(context);
     final format = DateFormat.MMMd(locale);
 
-    return ShiftEditorRow(
+    return SettingsRow(
       key: ValueKey('shift_vacation_${vacation.id}'),
       icon: Icons.beach_access_rounded,
       color: AppPalette.vacationCloth,
       title:
           '${format.format(vacation.startDate)} — ${format.format(vacation.endDate)}',
-      subtitle: strings.vacationDays(vacation.durationDays),
+      note: Text(strings.vacationDays(vacation.durationDays)),
       trailing: Tooltip(
         message: strings.delete,
         child: NotebookPressable(

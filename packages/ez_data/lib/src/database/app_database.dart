@@ -23,11 +23,15 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onUpgrade: (migrator, from, to) async {
+        onUpgrade: (migrator, from, to) => transaction(() async {
+          if (from > to) {
+            throw StateError(
+                'Cannot downgrade the diary database from $from to $to');
+          }
           if (from < 2) {
             await migrator.addColumn(memoryItems, memoryItems.timeMinutes);
           }
@@ -108,8 +112,40 @@ class AppDatabase extends _$AppDatabase {
               'where audio_path is not null',
             );
           }
-        },
+          // До десятой версии таблицы финансов не было: созданная выше, она
+          // уже с этой колонкой.
+          if (from >= 10 && from < 14) {
+            await _ensureColumn(
+                migrator, financeEntries, financeEntries.budgetId);
+          }
+          if (from < 15) {
+            // Старые секунды остаются как есть. Уточнения нужны для точной
+            // сверки резервных копий при переносе из зашифрованного журнала.
+            await _ensureColumn(
+                migrator, memoryItems, memoryItems.timeDetailsJson);
+            await _ensureColumn(
+                migrator, financeEntries, financeEntries.timeDetailsJson);
+            await _ensureColumn(migrator, recurrenceSeriesRows,
+                recurrenceSeriesRows.timeDetailsJson);
+            await _ensureColumn(migrator, recurrenceOccurrenceExceptionRows,
+                recurrenceOccurrenceExceptionRows.timeDetailsJson);
+          }
+          // Схема и её номер фиксируются вместе. Иначе после обрыва Drift
+          // повторит уже применённое изменение при следующем запуске.
+          await customStatement('PRAGMA user_version = $to');
+        }),
       );
+
+  // Уже заполненную колонку нельзя пересоздавать после прерванного ALTER.
+  Future<void> _ensureColumn(Migrator migrator, TableInfo table,
+      GeneratedColumn<Object> column) async {
+    final columns = await customSelect(
+      'PRAGMA table_info("${table.actualTableName}")',
+    ).get();
+    if (!columns.any((row) => row.read<String>('name') == column.$name)) {
+      await migrator.addColumn(table, column);
+    }
+  }
 }
 
 LazyDatabase _openConnection() {

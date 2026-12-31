@@ -83,6 +83,39 @@ void main() {
         shiftAlarmTimes(plain, evening, 1, now: now, horizonDays: 5), isEmpty);
   });
 
+  test('после полуночи утренний сигнал вчерашней смены остаётся до звонка', () {
+    final duty = _schedule(
+      workDays: 1,
+      restDays: 3,
+      start: DateTime(2026, 12, 31),
+      alarms: const [ShiftAlarm(), morning],
+    );
+    List<DateTime> today(int hour) => shiftAlarmTimes(
+          duty,
+          morning,
+          1,
+          now: DateTime(2027, 1, 1, hour),
+          horizonDays: 0,
+        );
+    expect(today(6), [DateTime(2027, 1, 1, 7)]);
+    expect(today(7), isEmpty);
+    expect(today(8), isEmpty);
+    expect(
+        shiftAlarmTimes(duty, morning, 1,
+            now: DateTime(2026, 12, 31), horizonDays: 0),
+        isEmpty);
+  });
+
+  test('неверное время из старой копии не уезжает на следующий день', () {
+    const invalid = ShiftAlarm(isEnabled: true, timeMinutes: 1440);
+    final duty = _schedule(
+      workDays: 2,
+      restDays: 2,
+      alarms: const [invalid],
+    );
+    expect(shiftAlarmTimes(duty, invalid, 0, now: now), isEmpty);
+  });
+
   test('выключенный график и выключенный будильник молчат', () {
     const off = ShiftAlarm(timeMinutes: 7 * 60);
     final disabled = _schedule(

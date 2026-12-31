@@ -39,32 +39,48 @@ void main() {
     ]);
     await _openFinance(tester, const Size(360, 800), repository);
 
-    expect(find.text('100 RUB'), findsOneWidget);
-    expect(find.text('25.5 RUB'), findsOneWidget);
-    expect(find.text('1074.5 RUB'), findsOneWidget);
-    expect(find.text('Моя категория'), findsOneWidget);
+    final summary = find.byKey(const ValueKey('finance_summary_card'));
+    Finder inSummary(String text) =>
+        find.descendant(of: summary, matching: find.text(text));
+    expect(inSummary('+100\u00A0₽'), findsOneWidget);
+    expect(inSummary('−25,50\u00A0₽'), findsOneWidget);
+    expect(inSummary('1\u00A0074,50\u00A0₽'), findsOneWidget);
+    // В итоге категории свёрнуты: название видно в самой записи.
+    expect(
+      find.descendant(
+          of: summary, matching: find.textContaining('Моя категория')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('finance_entry_rub-expense')),
+        matching: find.text('Моя категория'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Начальный остаток'), findsNothing);
     expect(find.text('Freelance'), findsNothing);
     expect(find.byKey(const ValueKey('finance_summary_glass')), findsNothing);
 
-    final summary = find.byKey(const ValueKey('finance_summary_card'));
     final incomeButton = find.byKey(const ValueKey('finance_add_income'));
     final expenseButton = find.byKey(const ValueKey('finance_add_expense'));
-    expect(
-      find.descendant(
-        of: summary,
-        matching: find.text('Доходы и расходы'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      tester.getTopLeft(summary).dx,
-      closeTo(tester.getTopLeft(incomeButton).dx, 0.1),
-    );
-    expect(
-      tester.getTopRight(summary).dx,
-      closeTo(tester.getTopRight(expenseButton).dx, 0.1),
-    );
+    // Клавиша стоит над своей графой, а лимит и чек — в карточке остатка.
+    for (final (button, entry) in [
+      (incomeButton, 'finance_entry_rub-income'),
+      (expenseButton, 'finance_entry_rub-expense'),
+    ]) {
+      final column = tester.getRect(find.byKey(ValueKey(entry)));
+      final key = tester.getRect(button);
+      expect(key.size, const Size(44, 44));
+      expect(key.left, greaterThan(column.left));
+      expect(key.right, lessThan(column.right));
+    }
+    for (final key in ['finance_budgets', 'finance_scan_receipt']) {
+      expect(
+        find.descendant(of: summary, matching: find.byKey(ValueKey(key))),
+        findsOneWidget,
+      );
+    }
     expect(
       tester
           .getCenter(find.byKey(const ValueKey('finance_entry_rub-income')))
@@ -105,28 +121,22 @@ void main() {
     expect(find.text('Новый источник'), findsOneWidget);
     expect(repository.entries.any((entry) => entry.amount == '0.1'), isTrue);
 
-    final tile = find
-        .ancestor(
-          of: find.text('Новый источник'),
-          matching: find.byType(Card),
-        )
-        .first;
-    await tester.tap(tile);
+    await tester.tap(find.text('Новый источник'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('finance_amount')), '0.2');
     await _tapSave(tester);
     expect(repository.entries.any((entry) => entry.amount == '0.2'), isTrue);
 
-    final editedTile = find
-        .ancestor(
-          of: find.text('Новый источник'),
-          matching: find.byType(Card),
-        )
-        .first;
-    await tester.tap(find.descendant(
-      of: editedTile,
-      matching: find.byIcon(Icons.delete_outline_rounded),
-    ));
+    // Передумали удалять — запись остаётся открытой.
+    await tester.tap(find.text('Новый источник'));
+    await tester.pumpAndSettle();
+    final delete = find.byKey(const ValueKey('finance_delete'));
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Отмена'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('finance_amount')), findsOneWidget);
+    await tester.tap(delete);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Удалить'));
     await tester.pumpAndSettle();
@@ -136,9 +146,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('USD — Доллар США').last);
     await tester.pumpAndSettle();
-    expect(find.text('40 USD'), findsWidgets);
+    expect(find.text('40\u00A0\$'), findsWidgets);
     expect(find.text('Freelance'), findsOneWidget);
-    expect(find.text('Моя категория'), findsNothing);
+    expect(find.textContaining('Моя категория'), findsNothing);
   });
 
   testWidgets('category suggestions stay readable in the light theme',
@@ -186,9 +196,16 @@ void main() {
           ),
         ]);
         await _openFinance(tester, Size(width, 720), repository);
-        final category = tester.widget<Text>(
-          find.text('Очень длинная пользовательская категория'),
+        final name = find.text('Очень длинная пользовательская категория');
+        await tester.scrollUntilVisible(
+          name,
+          100,
+          scrollable: find.descendant(
+            of: find.byKey(const ValueKey('finance_scroll')),
+            matching: find.byType(Scrollable),
+          ),
         );
+        final category = tester.widget<Text>(name);
         expect(category.maxLines, isNull);
         expect(tester.takeException(), isNull);
       });

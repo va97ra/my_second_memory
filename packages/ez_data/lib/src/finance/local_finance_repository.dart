@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/checked_preferences.dart';
+
 import 'finance_journal_list.dart';
 import 'finance_repository.dart';
 
@@ -39,7 +41,7 @@ class LocalFinanceRepository implements FinanceRepository {
   @override
   Future<void> replaceAll(List<FinanceEntry> entries) async {
     final prefs = preferences ?? await SharedPreferences.getInstance();
-    await prefs.setString(
+    await prefs.saveDiaryString(
       storageKey,
       jsonEncode([for (final entry in entries) entry.toJson()]),
     );

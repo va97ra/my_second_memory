@@ -1,30 +1,37 @@
 import 'package:flutter/material.dart';
 
-/// Side of every icon button that sits on the paper.
-///
-/// The feed header and the card action rail share it so a screenful of
-/// buttons reads as one set of keys rather than an assortment of sizes.
-const double notebookIconButtonSize = 34;
+import '../themes/app_section.dart';
+import 'keycap/keycap_style.dart';
 
-/// [IconButton.styleFrom] pinned to [notebookIconButtonSize].
+/// Сторона кнопки-значка в шапке и в формах: меньше 44 палец промахивается.
+const double notebookIconButtonSize = 44;
+
+/// Сторона кнопки-значка на карточке, где место считано.
+const double notebookCardButtonSize = 34;
+
+/// Кнопка-значок: квадратная клавиша из материала темы.
 ///
-/// The notebook theme still supplies the paper fill, the border and the
-/// raised edge; this only fixes the box.
-///
-/// [shrinkTapTarget] drops the invisible padding Material adds to reach a
-/// 48 px touch target. Use it only where the surrounding layout cannot spare
-/// the room, as the card action rail cannot.
+/// [onCard] — маленькая, без невидимых полей вокруг.
 ButtonStyle notebookIconButtonStyle({
   Color? foregroundColor,
-  bool shrinkTapTarget = false,
+  bool onCard = false,
 }) {
+  final size =
+      Size.square(onCard ? notebookCardButtonSize : notebookIconButtonSize);
   return IconButton.styleFrom(
     foregroundColor: foregroundColor,
-    minimumSize: const Size(notebookIconButtonSize, notebookIconButtonSize),
-    maximumSize: const Size(notebookIconButtonSize, notebookIconButtonSize),
+    minimumSize: size,
+    maximumSize: size,
     padding: EdgeInsets.zero,
-    tapTargetSize: shrinkTapTarget
-        ? MaterialTapTargetSize.shrinkWrap
-        : MaterialTapTargetSize.padded,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
 }
+
+/// Главная кнопка страницы: та же клавиша, залитая цветом раздела.
+ButtonStyle sectionIconButtonStyle(BuildContext context) =>
+    notebookIconButtonStyle().merge(
+      keycapInColor(
+        Theme.of(context).iconButtonTheme.style,
+        SectionScope.of(context).color(context),
+      ),
+    );

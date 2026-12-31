@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ez_data/ez_data.dart';
+import '../../../app/local_diary_operations.dart';
 import '../../../shared/state/encrypted_media_provider.dart';
+import '../../../shared/state/error_journal_provider.dart';
 import '../../security/security.dart';
 import 'sync_data_sources.dart';
 import 'sync_providers.dart';
@@ -63,9 +65,6 @@ class SyncController extends Notifier<SyncState> {
   /// Локальные данные можно читать: замок открыт или его нет.
   bool _canAccessLocalData() => ref.read(securitySessionProvider).canReadData;
 
-  /// Ключ, которым зашифрованы данные на устройстве, если он есть.
-  AppCipher? _atRestCipher() => ref.read(securitySessionProvider).cipher;
-
   /// Приехали новые файлы вложений. Экран, который уже показал пустое место,
   /// сам о них не узнает — его нужно попросить перечитать.
   void _onMediaArrived() => ref.invalidate(mediaBytesProvider);
@@ -93,8 +92,8 @@ class SyncController extends Notifier<SyncState> {
           schedule(const Duration(milliseconds: 100));
         }
       }
-    } catch (error) {
-      _setError(error);
+    } catch (error, stack) {
+      _setError(error, stack);
     }
     _startAuthListener();
   }
@@ -125,8 +124,8 @@ class SyncController extends Notifier<SyncState> {
     state = state.copyWith(status: SyncStatus.loading, clearError: true);
     try {
       return await step(remote);
-    } catch (error) {
-      _setError(error);
+    } catch (error, stack) {
+      _setError(error, stack);
       return false;
     }
   }
@@ -178,9 +177,9 @@ class SyncController extends Notifier<SyncState> {
       _setReady(cipher!, recoveryCode: recoveryCode);
       await syncNow();
       return true;
-    } catch (error) {
+    } catch (error, stack) {
       cipher?.destroy();
-      _setError(error, needsVault: true);
+      _setError(error, stack, needsVault: true);
       return false;
     }
   }
@@ -197,7 +196,18 @@ class SyncController extends Notifier<SyncState> {
         _remote?.currentUserId == null) {
       return Future.value();
     }
-    final future = _runSyncUntilIdle();
+    final future =
+        ref.read(localDiaryOperationsProvider.notifier).synchronize(() async {
+      // Пока шёл перенос, дневник могли закрыть или выйти из аккаунта.
+      if (!ref.mounted ||
+          _signingOut ||
+          !_canAccessLocalData() ||
+          state.cipher == null ||
+          _remote?.currentUserId == null) {
+        return;
+      }
+      await _runSyncUntilIdle();
+    });
     _activeSync = future;
     return future.whenComplete(() => _activeSync = null);
   }
@@ -215,25 +225,47 @@ class SyncController extends Notifier<SyncState> {
 
   Future<void> _runSync() async {
     state = state.copyWith(status: SyncStatus.syncing, clearError: true);
+    final source = ref;
+    final localKey = source.read(securitySessionProvider).cipher;
+    final vault = state.cipher!;
+    final userId = _remote?.currentUserId;
+    void checkSession() {
+      if (!source.mounted ||
+          !_canAccessLocalData() ||
+          !identical(source.read(securitySessionProvider).cipher, localKey) ||
+          !identical(state.cipher, vault) ||
+          _remote?.currentUserId != userId) {
+        throw const _SessionClosed();
+      }
+    }
+
     try {
-      final userId = _remote?.currentUserId;
       if (userId != null) await _tombstones.adoptSignedOut(userId);
       final result = await SyncRunner(
         remote: _remote!,
         tombstones: _tombstones,
         data: _data,
-        atRestCipher: _atRestCipher,
+        atRestCipher: localKey,
+        checkSession: checkSession,
         snapshot: _snapshot,
-      ).run(state.cipher!);
+      ).run(vault);
       state = state.copyWith(
         status: SyncStatus.ready,
-        lastSyncedAt: DateTime.now(),
         lastResult: result,
         clearError: true,
       );
+      unawaited(ref.read(lastSyncProvider.notifier).save(DateTime.now()));
       if (result.mediaDownloaded > 0) _onMediaArrived();
-    } catch (error) {
-      _setError(error);
+    } on _SessionClosed {
+      // Закрытие дневника не означает успешный обмен. Повтор после входа
+      // перечитает облако и не будет использовать данные прежней сессии.
+      if (source.mounted && identical(state.cipher, vault)) {
+        _snapshot.clear();
+        state = state.copyWith(status: SyncStatus.ready);
+      }
+    } catch (error, stack) {
+      if (!source.mounted) return;
+      _setError(error, stack);
     }
   }
 
@@ -288,8 +320,8 @@ class SyncController extends Notifier<SyncState> {
     final previousCipher = state.cipher;
     try {
       await _remote?.signOut();
-    } catch (error) {
-      _setError(error);
+    } catch (error, stack) {
+      _setError(error, stack);
       _startAutomaticSync();
       return;
     }
@@ -301,6 +333,7 @@ class SyncController extends Notifier<SyncState> {
       }
     }
     state = const SyncState(status: SyncStatus.signedOut);
+    unawaited(ref.read(lastSyncProvider.notifier).clear());
     _snapshot.clear();
     previousCipher?.destroy();
   }
@@ -325,7 +358,8 @@ class SyncController extends Notifier<SyncState> {
   void _startAuthListener() {
     _authSubscription ??= _remote?.watchAuthenticatedSession().listen(
           (_) => unawaited(_handleAuthenticatedSession()),
-          onError: (Object error, StackTrace stackTrace) => _setError(error),
+          onError: (Object error, StackTrace stackTrace) =>
+              _setError(error, stackTrace),
         );
   }
 
@@ -341,8 +375,8 @@ class SyncController extends Notifier<SyncState> {
     if (_remote?.currentUserId == null || state.isConnected) return;
     try {
       await _afterAuthentication();
-    } catch (error) {
-      _setError(error);
+    } catch (error, stack) {
+      _setError(error, stack);
     }
   }
 
@@ -387,7 +421,9 @@ class SyncController extends Notifier<SyncState> {
 
   void _stopAutomaticSync() => _scheduler.stop();
 
-  void _setError(Object error, {bool needsVault = false}) {
+  void _setError(Object error, StackTrace stack, {bool needsVault = false}) {
+    if (!ref.mounted) return;
+    ref.read(errorJournalProvider)?.capture(ErrorArea.sync, error, stack);
     state = state.copyWith(
       status: needsVault ? SyncStatus.needsVault : SyncStatus.error,
       error: error.toString(),
@@ -399,4 +435,8 @@ class SyncController extends Notifier<SyncState> {
     if (remote == null) throw StateError('Supabase is not configured');
     return remote;
   }
+}
+
+class _SessionClosed implements Exception {
+  const _SessionClosed();
 }

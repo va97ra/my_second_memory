@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ежедневник V2</string>
+    <string name="diary_reminders">Напоминания</string>
+    <string name="diary_alarm_fallback">Будильник · системная мелодия</string>
+    <string name="diary_shift_alarms">Будильники смен</string>
+    <string name="diary_today_shift">Сегодня рабочая смена</string>
+    <string name="diary_next_shift">Утро после суточной смены</string>
+    <string name="diary_planned_entry">Запланированная запись</string>
+    <string name="diary_alarm_stop">Выключить</string>
+    <string name="diary_alarm_snooze">Отложить на 5 мин</string>
+    <string name="diary_alarm_open">Открыть</string>
+    <string name="diary_alarm_file">Мелодия будильника</string>
+    <string name="diary_alarm_system">Системный звук</string>
+    <string name="diary_alarm_default">По умолчанию</string>
 </resources>

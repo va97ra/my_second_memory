@@ -4,6 +4,7 @@ import '../../tokens/accent_shades.dart';
 import '../../tokens/app_palette.dart';
 import '../../tokens/readable_ink.dart';
 
+import '../../components/keycap/keycap_style.dart';
 import '../../components/press_pulse_theme.dart';
 import '../app_theme_colors.dart';
 import '../surface_palette.dart';
@@ -51,10 +52,8 @@ class _NotebookColors {
     required this.teal,
     required this.yellow,
     required this.paperAsset,
-    this.paperGrainScale,
     required this.leatherAsset,
     required this.looseSurface,
-    required this.looseDay,
     required this.looseInk,
   });
 
@@ -92,12 +91,10 @@ class _NotebookColors {
   final Color teal;
   final Color yellow;
   final String paperAsset;
-  final double? paperGrainScale;
   final String leatherAsset;
 
   /// Лист, лежащий на коже: карточки, дни календаря, редактор.
   final Color looseSurface;
-  final Color looseDay;
   final Color looseInk;
 }
 
@@ -137,7 +134,6 @@ const _lightColors = _NotebookColors(
   paperAsset: NotebookAssets.lightPage,
   leatherAsset: NotebookAssets.lightLeather,
   looseSurface: AppPalette.paper,
-  looseDay: AppPalette.paperDay,
   looseInk: AppPalette.paperInk,
 );
 
@@ -175,13 +171,10 @@ const _darkColors = _NotebookColors(
   teal: AppPalette.turquoise,
   yellow: AppPalette.amber,
   paperAsset: NotebookAssets.darkPaper,
-  // Снимок кожи растянут был на весь экран, и бугорки выходили крупными.
-  paperGrainScale: 1.6,
   leatherAsset: NotebookAssets.darkLeather,
   // Лист в тёмной теме тёмный, со светлыми чернилами (решение владельца
   // 20 ноября 2026): белый бил по глазам в темноте.
   looseSurface: AppPalette.darkPaper,
-  looseDay: AppPalette.darkPaperDay,
   looseInk: AppPalette.onBlack,
 );
 
@@ -209,7 +202,6 @@ ThemeData buildNotebookTheme({
     raisedSurface: raisedPaper,
     nestedSurface: c.nested,
     // Дни календаря — тоже лист на коже, своей темы.
-    calendarTile: c.looseDay,
     weekdaySurface: c.weekday,
     borderStart: c.borderStart,
     borderEnd: c.borderEnd,
@@ -229,7 +221,6 @@ ThemeData buildNotebookTheme({
     teal: c.teal,
     yellow: c.yellow,
     paperAsset: c.paperAsset,
-    paperGrainScale: c.paperGrainScale,
     leatherAsset: c.leatherAsset,
     cardSurface: c.looseSurface,
     cardInk: c.looseInk,
@@ -260,42 +251,24 @@ ThemeData buildNotebookTheme({
     onSurfaceVariant: mutedInk,
   );
 
-  final strongButton = ButtonStyle(
-    backgroundColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.disabled)) {
-        return c.disabledButton;
-      }
-      if (states.contains(WidgetState.pressed)) {
-        return primaryDark;
-      }
-      return primary;
-    }),
-    foregroundColor: WidgetStateProperty.all(onPrimary),
-    shadowColor: WidgetStateProperty.all(visuals.primaryShadow),
-    elevation: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.disabled)) {
-        return 0;
-      }
-      return states.contains(WidgetState.pressed) ? 1 : 7;
-    }),
-    side: WidgetStateProperty.resolveWith((states) {
-      return BorderSide(
-        color: states.contains(WidgetState.pressed)
-            ? visuals.primaryShadow
-            : shades.light,
-        width: 1.2,
-      );
-    }),
-    shape: WidgetStateProperty.all(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    ),
-    textStyle: WidgetStateProperty.all(
-      const TextStyle(
-        fontFamily: 'Manrope',
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0,
+  ButtonStyle keys(ButtonStyle? shape, Color face, [Color? ink]) => keycapStyle(
+        face: face,
+        ink: ink,
+        disabledFace: c.disabledButton,
+        disabledInk: c.disabled,
+      ).merge(shape);
+  final strongButton = keys(
+    const ButtonStyle(
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontFamily: 'Manrope',
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0,
+        ),
       ),
     ),
+    primary,
+    onPrimary,
   );
 
   return withPressPulse(base.copyWith(
@@ -325,35 +298,13 @@ ThemeData buildNotebookTheme({
     filledButtonTheme: FilledButtonThemeData(style: strongButton),
     elevatedButtonTheme: ElevatedButtonThemeData(style: strongButton),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: base.outlinedButtonTheme.style?.copyWith(
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.pressed)
-              ? c.containerHighest
-              : raisedPaper;
-        }),
-        foregroundColor: WidgetStateProperty.all(ink),
-        elevation: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.pressed) ? 0 : 4;
-        }),
-        shadowColor: WidgetStateProperty.all(const Color(0x66000000)),
-        side: WidgetStateProperty.all(BorderSide(color: border)),
+      style: keys(
+        ButtonStyle(textStyle: base.outlinedButtonTheme.style?.textStyle),
+        c.card,
+        ink,
       ),
     ),
-    iconButtonTheme: IconButtonThemeData(
-      style: base.iconButtonTheme.style?.copyWith(
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.pressed)
-              ? c.pressedPaper
-              : raisedPaper;
-        }),
-        foregroundColor: WidgetStateProperty.all(ink),
-        side: WidgetStateProperty.all(BorderSide(color: border)),
-        elevation: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.pressed) ? 0 : 4;
-        }),
-        shadowColor: WidgetStateProperty.all(const Color(0x66000000)),
-      ),
-    ),
+    iconButtonTheme: IconButtonThemeData(style: keys(null, c.card, ink)),
     // Stock segmented buttons arrive Material blue, the one accent in the app
     // that belongs to no material.
     segmentedButtonTheme: SegmentedButtonThemeData(

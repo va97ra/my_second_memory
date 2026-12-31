@@ -12,12 +12,18 @@ import '../security/background_aes.dart';
 /// откатилось. Иначе отменённое или сорвавшееся восстановление оставляло бы
 /// чужие файлы, на которые не ссылается ничто.
 final class BackupMediaFile {
-  BackupMediaFile(String fileName, this.bytes)
-      : fileName = fileName.replaceAll(RegExp(r'[^\w.\-]+'), '_');
+  BackupMediaFile(this.fileName, this.bytes) {
+    // Старые копии хранят имя с .ezm. Пути и посторонние файлы
+    // не должны попасть в каталог документов даже при импорте JSON.
+    if (!_supported.hasMatch(fileName) || bytes.isEmpty) {
+      throw const FormatException('Invalid backup attachment');
+    }
+  }
 
-  /// Имя, под которым файл лежал на диске: с хвостом `.ezm`, если он был
-  /// зашифрован, — тогда он и вернётся в том же виде. Символы, которых не
-  /// бывает в именах вложений, заменены: имя пришло из файла копии.
+  static final _supported = RegExp(
+    r'^[\w.-]+\.(?:jpe?g|png|webp|gif|m4a|aac|mp3|wav|ogg|heic)(?:\.ezm)?$',
+    caseSensitive: false,
+  );
   final String fileName;
   final List<int> bytes;
 }
@@ -25,18 +31,18 @@ final class BackupMediaFile {
 /// Вложения из JSON-копии: имя и байты в base64.
 List<BackupMediaFile> readJsonBackupMedia(List<dynamic> mediaFiles) => [
       for (final entry in mediaFiles)
-        if (_jsonMediaFile(Map<String, Object?>.from(entry as Map))
-            case final file?)
-          file,
+        _jsonMediaFile(Map<String, Object?>.from(entry as Map)),
     ];
 
-BackupMediaFile? _jsonMediaFile(Map<String, Object?> media) {
+BackupMediaFile _jsonMediaFile(Map<String, Object?> media) {
   final bytesBase64 = media['bytesBase64'] as String?;
   // В копиях до 1.1.0 имя лежит рядом с исходным путём; берётся имя, оно и
   // тогда было тем же, что в ссылке.
   final fileName = media['fileName'] as String? ??
-      (media['originalPath'] as String?)?.split(RegExp(r'[\/]')).last;
-  if (fileName == null || bytesBase64 == null) return null;
+      (media['originalPath'] as String?)?.split(RegExp(r'[\\/]')).last;
+  if (fileName == null || bytesBase64 == null) {
+    throw const FormatException('Missing backup attachment');
+  }
   return BackupMediaFile(fileName, base64Decode(bytesBase64));
 }
 
@@ -52,7 +58,9 @@ Future<List<BackupMediaFile>> readStreamingBackupMedia({
     final entry = Map<String, Object?>.from(rawEntry as Map);
     final archivePath = entry['archivePath'] as String?;
     var bytes = archivePath == null ? null : archiveFiles[archivePath];
-    if (archivePath == null || bytes == null) continue;
+    if (archivePath == null || bytes == null) {
+      throw const FormatException('Missing archive member');
+    }
     if (encryptionKey != null) {
       bytes = await aesGcmOpen(
         SecretBox(
@@ -69,4 +77,19 @@ Future<List<BackupMediaFile>> readStreamingBackupMedia({
     ));
   }
   return files;
+}
+
+/// Старая копия содержит вложение под ключом исходного устройства.
+final class BackupMediaKeyException implements Exception {
+  const BackupMediaKeyException();
+}
+
+/// Такое имя уже занято другим содержимым.
+final class BackupMediaConflictException implements Exception {
+  const BackupMediaConflictException();
+}
+
+/// Веб-версия не может сохранить отдельные файлы из копии устройства.
+final class BackupMediaUnsupportedException implements Exception {
+  const BackupMediaUnsupportedException();
 }

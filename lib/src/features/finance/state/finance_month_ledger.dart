@@ -6,16 +6,25 @@ class FinanceMonthLedger {
     required this.entries,
     required this.days,
     required this.summary,
+    required this.categories,
+    required this.spendingChange,
   });
 
   final List<FinanceEntry> entries;
   final List<FinanceDayGroup> days;
   final FinanceSummary summary;
 
+  /// На что потрачено за месяц.
+  final List<FinanceCategoryTotal> categories;
+
+  /// `null` — сравнивать с прошлым месяцем нечего.
+  final FinanceSpendingChange? spendingChange;
+
   factory FinanceMonthLedger.build({
     required Iterable<FinanceEntry> allEntries,
     required String currencyCode,
     required DateTime month,
+    required DateTime today,
   }) {
     final monthStart = DateTime(month.year, month.month);
     final nextMonth = DateTime(month.year, month.month + 1);
@@ -37,6 +46,12 @@ class FinanceMonthLedger {
       summary: FinanceSummary.forEntries(
         current,
         balanceEntries: throughMonth,
+      ),
+      categories: FinanceCategoryTotal.expensesOf(current),
+      spendingChange: FinanceSpendingChange.of(
+        throughMonth,
+        month: monthStart,
+        today: today,
       ),
     );
   }

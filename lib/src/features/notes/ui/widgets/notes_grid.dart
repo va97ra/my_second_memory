@@ -8,21 +8,16 @@ import 'notes_add_button.dart';
 /// Сетка записок: квадратные карточки, на телефоне три в ряд. Выполненные лежат
 /// ниже, под той же полосой, что в ленте.
 class NotesGrid extends StatelessWidget {
-  const NotesGrid({super.key, required this.notes, required this.hasQuery});
+  const NotesGrid({super.key, required this.notes});
 
   /// Насколько плюс приподнят над низом окна.
   static const addButtonInset = 14.0;
 
-
   final ({List<String> active, List<String> done}) notes;
-  final bool hasQuery;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    if (hasQuery && notes.active.isEmpty && notes.done.isEmpty) {
-      return Center(child: Text(strings.feedNothingFound));
-    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = memoryStickerColumns(constraints.maxWidth);

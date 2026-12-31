@@ -1,3 +1,4 @@
+import 'package:ez_design/ez_design.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,18 +34,21 @@ class CalendarDaySlot extends ConsumerWidget {
           )
         : const CalendarDayCellData();
 
-    return CalendarDayCell(
-      date: day,
-      locale: locale,
-      isInVisibleMonth: isInVisibleMonth,
-      // Сегодня берётся у часов календаря: после полуночи отметка переезжает
-      // сама, не дожидаясь перерисовки месяца.
-      isToday: isSameDay(day, ref.watch(calendarTodayProvider)),
-      items: data.items,
-      shiftSchedules: data.shifts,
-      holidays: data.holidays,
-      hasAlarm: data.hasAlarm,
-      onTap: onTap,
+    return LensTile(
+      child: CalendarDayCell(
+        date: day,
+        locale: locale,
+        isInVisibleMonth: isInVisibleMonth,
+        // Сегодня берётся у часов календаря: после полуночи отметка переезжает
+        // сама, не дожидаясь перерисовки месяца.
+        isToday: isSameDay(day, ref.watch(calendarTodayProvider)),
+        items: data.items,
+        shiftSchedules: data.shifts,
+        holidays: data.holidays,
+        hasAlarm: data.hasAlarm,
+        hasShopping: data.hasShopping,
+        onTap: onTap,
+      ),
     );
   }
 }

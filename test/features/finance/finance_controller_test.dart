@@ -113,11 +113,13 @@ void main() {
       allEntries: entries,
       currencyCode: 'RUB',
       month: DateTime(2026, 8),
+      today: DateTime(2026, 8, 20),
     );
     final september = FinanceMonthLedger.build(
       allEntries: entries,
       currencyCode: 'RUB',
       month: DateTime(2026, 9),
+      today: DateTime(2026, 8, 20),
     );
 
     expect(august.entries.map((entry) => entry.id), ['current']);

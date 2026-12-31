@@ -13,20 +13,25 @@ import '../../../shared/state/error_journal_provider.dart';
 /// Отдаёт человеку журнал ошибок текстовым файлом — чтобы переслать его
 /// разработчику, не подключая телефон к компьютеру.
 Future<void> saveErrorJournal(BuildContext context, WidgetRef ref) async {
+  final journal = ref.read(errorJournalProvider);
+  if (journal == null) return;
   final strings = AppStrings.of(context);
-  final messenger = ScaffoldMessenger.of(context);
-  void show(String text) =>
-      messenger.showSnackBar(SnackBar(content: Text(text)));
+  void show(String text) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
 
   try {
-    final text = await ref.read(errorJournalProvider).read();
+    final text = await journal.read();
+    if (!context.mounted) return;
     if (text.trim().isEmpty) {
       show(strings.errorJournalEmpty);
       return;
     }
     final stamp = DateFormat('yyyyMMdd-HHmm').format(DateTime.now());
+    final fileName = 'ezhednevnik-errors-$stamp.txt';
     final saved = await saveUserFile(
-      fileName: 'ezhednevnik-errors-$stamp.txt',
+      fileName: fileName,
       type: const XTypeGroup(
         label: 'TXT',
         extensions: ['txt'],
@@ -39,6 +44,8 @@ Future<void> saveErrorJournal(BuildContext context, WidgetRef ref) async {
         show(strings.errorJournalSavedToDownloads);
       case SavedTo.chosenPlace:
         show(strings.errorJournalSaved);
+      case SavedTo.browser:
+        show(strings.checkBrowserDownloads(fileName));
       case SavedTo.nowhere:
         break;
     }

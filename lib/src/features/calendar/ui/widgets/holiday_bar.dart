@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:ez_design/ez_design.dart';
 import 'package:flutter/material.dart';
 
@@ -14,8 +16,17 @@ class HolidayBar extends StatelessWidget {
   /// цветной заливки смены под ней.
   static const _thread = AppPalette.holidayThread;
 
-  /// Сколько лента занимает снизу: нить, поля и значок.
-  static const extent = 14.0;
+  static const _threadWidth = 0.8;
+  static const _padding = EdgeInsets.fromLTRB(3, 2, 3, 2.5);
+  static const _iconSize = 8.0;
+  static const _fontSize = 7.2;
+
+  /// Сколько лента занимает снизу: нить, поля и то, что выше, — значок или
+  /// слово при масштабе шрифта [textScale].
+  static double extentFor(double textScale) =>
+      _threadWidth +
+      _padding.vertical +
+      math.max(_iconSize, _fontSize * textScale);
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +39,16 @@ class HolidayBar extends StatelessWidget {
             AppPalette.violetDeep,
           ],
         ),
-        border: Border(top: BorderSide(color: _thread, width: 0.8)),
+        border: Border(top: BorderSide(color: _thread, width: _threadWidth)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(3, 2, 3, 2.5),
+        padding: _padding,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(
               Icons.celebration_rounded,
-              size: 8,
+              size: _iconSize,
               color: _thread,
             ),
             const SizedBox(width: 2.5),
@@ -53,7 +64,7 @@ class HolidayBar extends StatelessWidget {
                   style: const TextStyle(
                     fontFamily: 'Manrope',
                     color: Colors.white,
-                    fontSize: 7.2,
+                    fontSize: _fontSize,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.2,
                     height: 1,

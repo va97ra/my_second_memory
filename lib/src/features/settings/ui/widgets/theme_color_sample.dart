@@ -17,14 +17,17 @@ class ThemeColorSample extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeColors = AppThemeColors.of(context);
     final color = target.resolved(themeColors);
-    final paper = themeColors.paperDay;
     return Center(
       child: switch (target) {
-        ThemeShiftTarget() => _day(paper, header: color),
-        ThemeRoleTarget(role: AppColorRole.today) => _day(paper, ring: color),
-        ThemeRoleTarget(role: AppColorRole.weekend) => _day(paper, fill: color),
+        ThemeShiftTarget() => _day(themeColors, header: color),
+        ThemeRoleTarget(role: AppColorRole.today) =>
+          _day(themeColors, disc: color),
+        ThemeRoleTarget(role: AppColorRole.dayFrame) =>
+          _day(themeColors, frameWidth: 2),
+        ThemeRoleTarget(role: AppColorRole.day || AppColorRole.weekend) =>
+          _day(themeColors, fill: color),
         ThemeRoleTarget(role: AppColorRole.shortenedDay) =>
-          _day(paper, fill: color, mark: '*'),
+          _day(themeColors, fill: color, mark: '*'),
         ThemeRoleTarget(role: AppColorRole.accent) => _button(color),
         ThemeRoleTarget(:final type?) => _card(color, memoryTypeIcon(type)),
         ThemeRoleTarget() => const SizedBox.shrink(),
@@ -32,15 +35,16 @@ class ThemeColorSample extends StatelessWidget {
     );
   }
 
-  /// День календаря на бумаге: залитый, с шапкой смены или обведённый.
+  /// День календаря в своей рамке: залитый, со сменой или сегодняшний.
   Widget _day(
-    Color paperDay, {
+    AppThemeColors colors, {
     Color? fill,
     Color? header,
-    Color? ring,
+    Color? disc,
+    double frameWidth = 1,
     String mark = '',
   }) {
-    final paper = fill ?? paperDay;
+    final paper = fill ?? colors.paperDay;
     return Container(
       width: _cell,
       height: _cell,
@@ -48,24 +52,29 @@ class ThemeColorSample extends StatelessWidget {
       decoration: BoxDecoration(
         color: paper,
         borderRadius: BorderRadius.circular(4),
-        border: ring == null ? null : Border.all(color: ring, width: 2.6),
-        boxShadow: [
-          if (ring != null)
-            BoxShadow(color: ring.withValues(alpha: 0.6), blurRadius: 9),
-        ],
+        border: Border.all(
+          color: colors[AppColorRole.dayFrame],
+          width: frameWidth,
+        ),
       ),
       child: Column(
         children: [
           if (header != null) Container(height: _cell * 0.26, color: header),
           Expanded(
             child: Center(
-              child: Text(
-                '14$mark',
-                style: TextStyle(
-                  color: readableInkOn(paper),
-                  fontFamily: 'Manrope',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
+              child: Container(
+                width: 25,
+                height: 25,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: disc, shape: BoxShape.circle),
+                child: Text(
+                  '14$mark',
+                  style: TextStyle(
+                    color: readableInkOn(disc ?? paper),
+                    fontFamily: 'Manrope',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),

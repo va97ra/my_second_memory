@@ -2,12 +2,69 @@ import 'dart:async';
 
 import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
+import 'package:ezhednevnik_v2/src/app/local_diary_operations.dart';
 import 'package:ezhednevnik_v2/src/features/accounts/state/accounts_controller.dart';
 import 'package:ezhednevnik_v2/src/features/shift_schedules/state/shift_schedules_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/provider_test_support.dart';
 
 void main() {
+  test('создание копии дожидается записи, принятой до открытия диалога',
+      () async {
+    final repository = _Accounts();
+    final container = testContainer(overrides: [
+      accountRepositoryProvider.overrideWithValue(repository),
+    ]);
+    final accounts = container.read(accountsControllerProvider.notifier);
+    final date = DateTime(2026);
+    final writing = accounts.add(AccountItem(
+      id: 'last',
+      serviceName: 'last',
+      login: '',
+      password: '',
+      createdAt: date,
+      updatedAt: date,
+    ));
+    await repository.started.future;
+    final snapshot = container
+        .read(localDiaryOperationsProvider.notifier)
+        .exclusive(repository.loadAccounts);
+    await Future<void>.delayed(Duration.zero);
+    repository.release.complete();
+    await writing;
+    expect((await snapshot).map((a) => a.id), ['last']);
+  });
+
+  test('очередь старого сеанса не сохраняет данные в другом хранилище',
+      () async {
+    final old = _Accounts();
+    final current = _Accounts()..started.complete();
+    final source = testValueProvider<AccountRepository>(old);
+    final container = testContainer(overrides: [
+      accountRepositoryProvider.overrideWith((ref) => ref.watch(source)),
+    ]);
+    final controller = container.read(accountsControllerProvider.notifier);
+    final date = DateTime(2026);
+    AccountItem entry(String id) => AccountItem(
+        id: id,
+        serviceName: id,
+        login: '',
+        password: '',
+        createdAt: date,
+        updatedAt: date);
+    final first = controller.add(entry('first'));
+    await old.started.future;
+    final second =
+        expectLater(controller.add(entry('second')), throwsStateError);
+    await Future<void>.delayed(Duration.zero);
+    container.read(source.notifier).set(current);
+    await container.read(accountsControllerProvider.notifier).load();
+    old.release.complete();
+    await first;
+    await second;
+    expect(current.saved, isEmpty);
+  });
+
   test('an older account save cannot overwrite a concurrent sync merge',
       () async {
     final repository = _Accounts();

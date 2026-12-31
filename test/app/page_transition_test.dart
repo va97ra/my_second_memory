@@ -1,15 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:ez_design/ez_design.dart';
-import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/app/app.dart';
 import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_items_controller.dart';
 import 'package:ezhednevnik_v2/src/features/security/state/security_provider.dart';
 import 'package:ezhednevnik_v2/src/features/shift_schedules/state/shift_schedules_controller.dart';
-import 'package:ezhednevnik_v2/src/navigation/page_turn_transition.dart';
+import 'package:ezhednevnik_v2/src/navigation/page_route.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/keycap_tile.dart';
 
 import '../support/widget_test_harness.dart';
 
@@ -27,13 +26,13 @@ void main() {
     );
     await tester.pump();
 
-    final turn = frameKey.currentState!.beginTurn(
+    final turn = frameKey.currentState!.turn(
       direction: PageTurnDirection.forward,
       switchContent: () {},
     );
-    for (var frame = 0; frame < 5; frame++) {
-      await tester.pump();
-    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byKey(const ValueKey('page_turn_sheet')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
 
     expect(
@@ -66,7 +65,7 @@ void main() {
     );
     await tester.pump();
 
-    final turn = frameKey.currentState!.beginTurn(
+    final turn = frameKey.currentState!.turn(
       direction: PageTurnDirection.backward,
       switchContent: () => setHostState(() => page = 'previous'),
     );
@@ -76,63 +75,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
 
-    expect(find.byKey(const ValueKey('app_page_turn_overlay')), findsOneWidget);
+    expect(find.byKey(const ValueKey('page_turn_sheet')), findsOneWidget);
     expect(find.text('previous'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(await turn, isTrue);
     expect(find.text('previous'), findsOneWidget);
-  });
-
-  testWidgets('ruled page-turn backside is enabled only for notebook theme',
-      (tester) async {
-    Future<void> verifyTheme(ThemeData theme, {required bool ruled}) async {
-      final frameKey = GlobalKey<PageTurnFrameState>();
-      late StateSetter setHostState;
-      var page = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: theme,
-          themeAnimationDuration: Duration.zero,
-          home: StatefulBuilder(
-            builder: (context, setState) {
-              setHostState = setState;
-              return PageTurnFrame(
-                key: frameKey,
-                child: ColoredBox(
-                  color: page ? Colors.blue : Colors.brown,
-                ),
-              );
-            },
-          ),
-        ),
-      );
-      await tester.pump();
-
-      final turn = frameKey.currentState!.beginTurn(
-        direction: PageTurnDirection.forward,
-        switchContent: () => setHostState(() => page = true),
-      );
-      for (var frame = 0; frame < 5; frame++) {
-        await tester.pump();
-      }
-      await tester.pump(const Duration(milliseconds: 80));
-
-      expect(
-          find.byKey(const ValueKey('app_page_turn_overlay')), findsOneWidget);
-      expect(frameKey.currentState!.debugUsesRuledBackside, ruled);
-      await tester.pumpAndSettle();
-      expect(await turn, isTrue);
-    }
-
-    await verifyTheme(ThemeData(), ruled: false);
-    await verifyTheme(
-      buildNotebookTheme(brightness: Brightness.light),
-      ruled: true,
-    );
-    await verifyTheme(
-      buildNotebookTheme(brightness: Brightness.dark),
-      ruled: true,
-    );
   });
 
   testWidgets('disabled animations switch content immediately', (tester) async {
@@ -150,13 +97,13 @@ void main() {
       ),
     );
 
-    final started = await frameKey.currentState!.beginTurn(
+    final started = await frameKey.currentState!.turn(
       direction: PageTurnDirection.forward,
       switchContent: () => switched = true,
     );
     expect(started, isTrue);
     expect(switched, isTrue);
-    expect(find.byKey(const ValueKey('app_page_turn_overlay')), findsNothing);
+    expect(find.byKey(const ValueKey('page_turn_sheet')), findsNothing);
   });
 
   for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
@@ -167,7 +114,7 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            pageBuilder: (context, state) => pageTurnPage(
+            pageBuilder: (context, state) => appPage(
               context: context,
               state: state,
               child: const Scaffold(body: Text('first page')),
@@ -175,7 +122,7 @@ void main() {
           ),
           GoRoute(
             path: '/next',
-            pageBuilder: (context, state) => pageTurnPage(
+            pageBuilder: (context, state) => appPage(
               context: context,
               state: state,
               child: const Scaffold(body: Text('next page')),
@@ -249,17 +196,9 @@ void main() {
     await tester.tap(filter);
     await tester.pumpAndSettle();
 
-    // Страница не пересобралась: тот же самый RenderBox кнопки. Пока она
-    // пересобиралась, Flutter терял закэшированное положение кнопки и ставил
-    // меню в левый верхний угол — с первого открытия и до второго.
+    // Страница под листом не пересобралась: тот же самый RenderBox кнопки.
     expect(identical(tester.renderObject(filter), before), isTrue);
 
-    final button = tester.getRect(filter);
-    final item = tester.getRect(
-      find.widgetWithText(PopupMenuItem<FeedFilter>, 'Задача'),
-    );
-    expect(item.right, closeTo(button.right, 1));
-    expect(item.left, lessThan(button.left));
+    expect(find.widgetWithText(KeycapTile, 'Задача'), findsOneWidget);
   });
-
 }

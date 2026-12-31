@@ -271,22 +271,25 @@ bool isUntouchedGeneratedOccurrence(MemoryItem item, MemoryItem expected) {
       item.title == expected.title &&
       item.body == expected.body &&
       item.timeMinutes == expected.timeMinutes &&
+      item.endMinutes == expected.endMinutes &&
+      item.isUndated == expected.isUndated &&
       item.remindAt == expected.remindAt &&
       item.reminderSoundUri == expected.reminderSoundUri &&
       item.reminderSoundName == expected.reminderSoundName &&
       item.priority == expected.priority &&
-      _sameStrings(item.tags, expected.tags) &&
+      _sameValues(item.tags, expected.tags) &&
       item.projectId == expected.projectId &&
-      _sameStrings(item.personIds, expected.personIds) &&
+      _sameValues(item.personIds, expected.personIds) &&
       item.placeId == expected.placeId &&
-      _sameStrings(item.mediaReferences, expected.mediaReferences) &&
+      _sameValues(item.imagePaths, expected.imagePaths) &&
+      _sameValues(item.voiceNotes, expected.voiceNotes) &&
       item.transcript == expected.transcript &&
       item.amountMinor == expected.amountMinor &&
       item.paymentCategory == expected.paymentCategory &&
       item.birthYear == expected.birthYear;
 }
 
-bool _sameStrings(List<String> left, List<String> right) {
+bool _sameValues<T>(List<T> left, List<T> right) {
   if (left.length != right.length) return false;
   for (var index = 0; index < left.length; index++) {
     if (left[index] != right[index]) return false;

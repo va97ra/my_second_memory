@@ -13,6 +13,7 @@ class DayTimelineHandle extends StatelessWidget {
     required this.minutes,
     required this.onDrag,
     required this.onRelease,
+    this.onCancel,
   });
 
   /// Поле, которое ловит палец: заметно шире и выше самого флажка.
@@ -31,6 +32,7 @@ class DayTimelineHandle extends StatelessWidget {
   final int minutes;
   final void Function(int anchor, double travelled) onDrag;
   final VoidCallback onRelease;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +44,7 @@ class DayTimelineHandle extends StatelessWidget {
       minutes: minutes,
       onDrag: onDrag,
       onRelease: onRelease,
+      onCancel: onCancel,
       child: SizedBox(
         width: touchWidth,
         height: height,

@@ -1,6 +1,7 @@
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ez_design/ez_design.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/state/day_shift_progress_provider.dart';
+import 'package:ezhednevnik_v2/src/features/calendar/state/production_period_provider.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/calendar_day_screen.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline.dart';
 
@@ -95,8 +96,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('Консалтинг'), findsOneWidget);
         await tester.ensureVisible(
-            find.byKey(const ValueKey('production_period_year')));
-        await tester.tap(find.byKey(const ValueKey('production_period_year')));
+            find.byKey(const ValueKey(ProductionPeriod.year)));
+        await tester.tap(find.byKey(const ValueKey(ProductionPeriod.year)));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$width / $scale');
         await tester.pumpWidget(const SizedBox());

@@ -1,7 +1,8 @@
-import 'package:ez_core/ez_core.dart';
 import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/local_diary_operations.dart';
 
 import '../../../app/local_storage_scope_provider.dart';
 import '../../finance/finance.dart';
@@ -28,6 +29,7 @@ final shoppingListsControllerProvider =
 );
 
 final shoppingListsLoadProvider = FutureProvider<void>((ref) {
+  ref.watch(shoppingListRepositoryProvider);
   return ref.watch(shoppingListsControllerProvider.notifier).load();
 });
 
@@ -54,225 +56,213 @@ class ShoppingListsController extends Notifier<List<ShoppingList>> {
   late ShoppingListRepository _repository;
   late SyncMutationObserver _sync;
   late Future<void> _loadFuture;
-  final _writes = SequentialTaskQueue();
 
   @override
   List<ShoppingList> build() {
     _repository = ref.watch(shoppingListRepositoryProvider);
     _sync = ref.watch(syncMutationObserverProvider);
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const [];
   }
 
   Future<void> load() => _loadFuture;
 
-  Future<void> _load() async {
+  Future<void> _load(Ref source) async {
     final lists = await _repository.loadLists();
-    if (ref.mounted) state = lists;
+    if (source.mounted) state = lists;
   }
 
-  /// Записывает новую или изменённую закупку.
-  Future<void> save(ShoppingList list) async {
-    await _loadFuture;
-    await _saveLoaded(list);
-  }
+  /// Изменения вычисляются уже в очереди: при быстром вводе два нажатия
+  /// могут относиться к разным полям одной и той же строки.
+  Future<void> save(ShoppingList list) => _edit(list.id, (_) => list);
 
-  /// Правка отдельного поля применяется к последней версии товара.
+  Future<void> edit(
+    ShoppingList original,
+    ShoppingList Function(ShoppingList) change,
+  ) =>
+      _edit(original.id, (latest) => change(latest ?? original));
+
   Future<void> updateItem(
     String listId,
     String itemId,
     ShoppingItem Function(ShoppingItem) update,
-  ) async {
-    await _loadFuture;
-    final list = _byId(listId);
-    if (list == null) return;
-    for (final item in list.items) {
-      if (item.id == itemId) {
-        final edited = update(item);
-        if (!identical(edited, item)) await _saveLoaded(list.withItem(edited));
-        return;
-      }
-    }
-  }
+  ) =>
+      _edit(listId, (list) {
+        if (list == null) return null;
+        for (final item in list.items) {
+          if (item.id == itemId) {
+            final edited = update(item);
+            return identical(edited, item) ? null : list.withItem(edited);
+          }
+        }
+        return null;
+      });
 
-  Future<void> _saveLoaded(ShoppingList list) async {
-    final saved = list.copyWith(updatedAt: DateTime.now());
-    final exists = state.any((existing) => existing.id == saved.id);
-    state = exists
-        ? [
-            for (final existing in state)
-              if (existing.id == saved.id) saved else existing,
-          ]
-        : [...state, saved];
-    await _persist();
-    _sync.shoppingListsChanged();
-    final latest = _byId(saved.id);
-    if (latest != null && latest.isConfirmed) await _refreshExpense(latest);
-  }
-
-  /// Записывает сумму в расходы и помечает закупку подтверждённой.
   Future<void> confirm(
     String id, {
     required String category,
     required String currencyCode,
-  }) async {
-    await _loadFuture;
-    final list = _byId(id);
-    if (list == null || !canConfirmShopping(list)) return;
-    final now = DateTime.now();
-    final finance = ref.read(financeControllerProvider.notifier);
-    await finance.load();
-    final existing = ref.read(financeEntryByIdProvider(list.expenseId));
-    final currency = list.spentCurrencyCode ?? currencyCode;
-    final expense = shoppingExpense(
-      list,
-      category: existing?.category ?? category,
-      currencyCode: currency,
-      now: now,
-      createdAt: existing?.createdAt,
-    );
-    await (existing == null ? finance.add(expense) : finance.update(expense));
-    await save(list.copyWith(confirmedAt: now, currencyCode: currency));
-  }
+  }) =>
+      _edit(id, (list) {
+        if (list == null || !canConfirmShopping(list)) return null;
+        return list.copyWith(
+          confirmedAt: list.confirmedAt ?? DateTime.now(),
+          currencyCode: list.spentCurrencyCode ?? currencyCode,
+        );
+      }, category: category);
 
-  /// Закупка, к которой приложен чек с этим идентификатором, или `null`.
+  ShoppingList? _holder(String id) =>
+      state.where((list) => list.receipt?.id == id).firstOrNull;
+
   Future<ShoppingList?> holderOfReceipt(String receiptId) async {
-    await _loadFuture;
-    for (final list in state) {
-      if (list.receipt?.id == receiptId) return list;
-    }
-    return null;
+    await ref.inSameDiary(_loadFuture);
+    return _holder(receiptId);
   }
 
-  /// Прикладывает чек и подтверждает закупку на его сумму.
-  ///
-  /// Тот же чек, раньше заведённый в финансах отдельно, сливается в расход
-  /// закупки: покупка одна — и расход один. Если чек уже лежит в другой
-  /// закупке, ничего не меняется, а возвращается та закупка.
+  /// Один чек может принадлежать только одной закупке. Поиск владельца
+  /// и слияние ранее внесённого расхода выполняются в той же очереди.
   Future<ShoppingList?> attachReceipt(
     ShoppingList list,
     ShoppingReceipt receipt, {
     required String category,
   }) async {
-    final holder = await holderOfReceipt(receipt.id);
-    if (holder != null && holder.id != list.id) return holder;
-    final now = DateTime.now();
-    final attached = (_byId(list.id) ?? list).copyWith(
-      receipt: receipt,
-      confirmedAt: now,
-      currencyCode: FinanceReceipt.currencyCode,
-    );
-    final finance = ref.read(financeControllerProvider.notifier);
-    await finance.load();
-    final existing = ref.read(financeEntryByIdProvider(attached.expenseId));
-    final separate = ref.read(financeEntryByIdProvider(receipt.id));
-    final expense = shoppingExpense(
-      attached,
-      category: existing?.category ?? separate?.category ?? category,
-      currencyCode: FinanceReceipt.currencyCode,
-      now: now,
-      createdAt: existing?.createdAt,
-    );
-    await (existing == null ? finance.add(expense) : finance.update(expense));
-    if (separate != null) await finance.delete(separate.id);
-    await save(attached);
-    return null;
+    ShoppingList? conflict;
+    await _edit(list.id, (latest) {
+      final holder = _holder(receipt.id);
+      if (holder != null && holder.id != list.id) {
+        conflict = holder;
+        return null;
+      }
+      return (latest ?? list).copyWith(
+        receipt: receipt,
+        confirmedAt: latest?.confirmedAt ?? DateTime.now(),
+        currencyCode: FinanceReceipt.currencyCode,
+      );
+    }, category: category);
+    return conflict;
   }
 
-  /// Убирает чек: сумма снова складывается из строк. Если без чека ничего
-  /// не куплено, подтверждение снимается.
-  Future<void> detachReceipt(String id) async {
-    await _loadFuture;
-    final list = _byId(id);
-    if (list == null || list.receipt == null) return;
-    await _saveLoaded(list.copyWith(clearReceipt: true));
+  Future<void> detachReceipt(String id) => _edit(
+      id,
+      (list) =>
+          list?.receipt == null ? null : list!.copyWith(clearReceipt: true));
+
+  Future<void> reopen(String id) => _edit(
+      id,
+      (list) => list?.isConfirmed == true
+          ? list!.copyWith(clearConfirmation: true)
+          : null);
+
+  Future<void> delete(String id) => _edit(id, (_) => null, deleting: true);
+
+  Future<void> _edit(
+    String id,
+    ShoppingList? Function(ShoppingList?) change, {
+    bool deleting = false,
+    String? category,
+  }) async {
+    final source = ref;
+    await source.inSameDiary(_loadFuture);
+    final lists = _repository;
+    final sync = _sync;
+    await source.writeDiary(() async {
+      final old = state.where((list) => list.id == id).firstOrNull;
+      var next = change(old)?.copyWith(updatedAt: DateTime.now());
+      if (deleting ? old == null : next == null) return;
+      if (next != null && next.isConfirmed && !canConfirmShopping(next)) {
+        next = next.copyWith(clearConfirmation: true);
+      }
+      final after = [
+        for (final row in state)
+          if (row.id != id) row else if (next != null) next,
+        if (old == null && next != null) next,
+      ];
+      if (deleting) {
+        await source.inSameDiary(sync.shoppingListDeleted(id, DateTime.now()));
+      }
+      if (old?.isConfirmed == true || next?.isConfirmed == true) {
+        await _saveLinked(source, old, next, after, category);
+      } else {
+        await lists.saveLists(after);
+      }
+      if (!source.mounted) return;
+      state = after;
+      if (!deleting) sync.shoppingListsChanged();
+    }, recover: () => _load(source));
   }
 
-  /// Снимает подтверждение: расход уходит из финансов.
-  Future<void> reopen(String id) async {
-    await _loadFuture;
-    final list = _byId(id);
-    if (list == null || !list.isConfirmed) return;
-    await _deleteExpense(list);
-    await save(list.copyWith(clearConfirmation: true));
+  /// Правка закупки следует за существующим расходом. Удалённую вручную
+  /// операцию создаёт заново лишь явное подтверждение или прикрепление чека.
+  Future<void> _saveLinked(
+    Ref source,
+    ShoppingList? old,
+    ShoppingList? next,
+    List<ShoppingList> after,
+    String? category,
+  ) async {
+    final finance = source.read(financeControllerProvider.notifier);
+    await source.inSameDiary(finance.load());
+    final existing =
+        source.read(financeEntryByIdProvider((next ?? old!).expenseId));
+    final receiptId = next?.receipt?.id;
+    final separate = receiptId == null || category == null
+        ? null
+        : source.read(financeEntryByIdProvider(receiptId));
+    FinanceEntry? entry;
+    String? removeId;
+    if (next == null || !next.isConfirmed) {
+      removeId = existing?.id;
+    } else if (existing != null || category != null) {
+      removeId = separate?.id;
+      final expense = shoppingExpense(
+        next,
+        category: existing?.category ?? separate?.category ?? category!,
+        currencyCode: next.spentCurrencyCode ?? existing!.currencyCode,
+        now: DateTime.now(),
+        createdAt: existing?.createdAt ?? separate?.createdAt,
+        budgetId: existing?.budgetId ?? separate?.budgetId,
+      );
+      if (existing == null ||
+          expense.amount != existing.amount ||
+          expense.currencyCode != existing.currencyCode ||
+          expense.description != existing.description ||
+          expense.occurredOn != existing.occurredOn ||
+          expense.budgetId != existing.budgetId) {
+        entry = expense;
+      }
+    }
+    if (entry == null && removeId == null) return _repository.saveLists(after);
+    await finance.saveShoppingCheckout(ShoppingCheckout(
+      lists: _repository,
+      before: state,
+      after: after,
+      database: source.read(localStorageScopeProvider).secureEntityBackend,
+      expense: entry,
+      removeId: removeId,
+    ));
   }
 
-  Future<void> delete(String id) async {
-    await _loadFuture;
-    final list = _byId(id);
-    if (list == null) return;
-    final deletedAt = DateTime.now();
-    await _sync.shoppingListDeleted(id, deletedAt);
-    state = [
-      for (final existing in state)
-        if (existing.id != id) existing,
-    ];
-    await _persist();
-    if (list.isConfirmed) await _deleteExpense(list);
-  }
-
-  Future<void> replaceAll(List<ShoppingList> lists) async {
-    await _loadFuture;
-    state = lists;
-    await _persist();
-  }
+  Future<void> replaceAll(List<ShoppingList> lists) => _replace(() => lists);
 
   Future<void> replaceAllFromSync(
     List<ShoppingList> lists, {
     required List<ShoppingList> baseline,
-  }) async {
-    await _loadFuture;
-    state = mergeSyncedEntities(
-      incoming: lists,
-      current: state,
-      baseline: baseline,
-      idOf: (list) => list.id,
-      updatedAtOf: (list) => list.updatedAt,
+  }) =>
+      _replace(() => mergeSyncedEntities(
+            incoming: lists,
+            current: state,
+            baseline: baseline,
+            idOf: (list) => list.id,
+            updatedAtOf: (list) => list.updatedAt,
+          ));
+
+  Future<void> _replace(List<ShoppingList> Function() change) async {
+    await ref.inSameDiary(_loadFuture);
+    await ref.commitDiary<List<ShoppingList>>(
+      change: change,
+      save: _repository.saveLists,
+      reload: _repository.loadLists,
+      publish: (lists) => state = lists,
     );
-    await _persist();
-  }
-
-  ShoppingList? _byId(String id) {
-    for (final list in state) {
-      if (list.id == id) return list;
-    }
-    return null;
-  }
-
-  /// Цены поправили после подтверждения — расход идёт следом. Если человек
-  /// сам удалил расход в финансах, он не возвращается: удаление было
-  /// намеренным. Если купленного не осталось вовсе, подтверждение снимается.
-  Future<void> _refreshExpense(ShoppingList list) async {
-    if (!canConfirmShopping(list)) return reopen(list.id);
-    final finance = ref.read(financeControllerProvider.notifier);
-    await finance.load();
-    final existing = ref.read(financeEntryByIdProvider(list.expenseId));
-    if (existing == null) return;
-    final expense = shoppingExpense(
-      list,
-      category: existing.category,
-      currencyCode: list.spentCurrencyCode ?? existing.currencyCode,
-      now: DateTime.now(),
-      createdAt: existing.createdAt,
-    );
-    if (expense.amount == existing.amount &&
-        expense.currencyCode == existing.currencyCode &&
-        expense.description == existing.description &&
-        expense.occurredOn == existing.occurredOn) {
-      return;
-    }
-    await finance.update(expense);
-  }
-
-  Future<void> _deleteExpense(ShoppingList list) async {
-    final finance = ref.read(financeControllerProvider.notifier);
-    await finance.load();
-    if (ref.read(financeEntryByIdProvider(list.expenseId)) == null) return;
-    await finance.delete(list.expenseId);
-  }
-
-  Future<void> _persist() {
-    final snapshot = state;
-    return _writes.add(() => _repository.saveLists(snapshot));
   }
 }

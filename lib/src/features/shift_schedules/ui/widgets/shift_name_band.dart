@@ -20,7 +20,7 @@ class ShiftNameBand extends StatelessWidget {
 
     return AnimatedContainer(
       key: const ValueKey('shift_color_preview'),
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 110),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(8),

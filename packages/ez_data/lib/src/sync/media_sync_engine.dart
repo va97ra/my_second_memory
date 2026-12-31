@@ -17,6 +17,7 @@ class MediaSyncEngine {
     required this.storage,
     required this.vault,
     required this.atRest,
+    this.checkSession,
   });
 
   final SyncRemoteStore remote;
@@ -30,6 +31,7 @@ class MediaSyncEngine {
   /// лежат открытыми. У каждого устройства своё, поэтому в облако байты
   /// всегда едут в одном виде — зашифрованные ключом хранилища.
   final AppCipher? atRest;
+  final void Function()? checkSession;
 
   /// [references] — все ссылки на вложения в слитых данных, см.
   /// `mediaReferencesOf`.
@@ -50,6 +52,7 @@ class MediaSyncEngine {
     var missing = 0;
 
     for (final name in referenced) {
+      checkSession?.call();
       try {
         if (remoteNames.contains(name)) {
           if (await storage.exists(name)) continue;
@@ -89,6 +92,7 @@ class MediaSyncEngine {
     // В облаке осталось то, на что не ссылаются данные, — значит, запись
     // удалили. Ссылки здесь из уже слитых данных, то есть и чужие; удаляется
     // только по-настоящему ничьё.
+    checkSession?.call();
     if (referencesComplete) {
       await remote.deleteMedia(remoteNames.difference(referenced));
     }

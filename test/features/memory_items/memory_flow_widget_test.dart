@@ -47,8 +47,9 @@ void main() {
     final noteField = tester.widget<TextField>(
       find.widgetWithText(TextField, 'Заметка'),
     );
+    // Заметка пишется на разлинованном остатке листа и растёт вместе с ним.
     expect(noteField.minLines, 4);
-    expect(noteField.maxLines, 6);
+    expect(noteField.maxLines, isNull);
 
     // Записанный аккаунт виден карточкой, нажатие открывает его на своём адресе.
     await tester.enterText(find.widgetWithText(TextField, 'Сервис'), 'Почта');
@@ -120,8 +121,8 @@ void main() {
     // Дата и время в меню редактора скрыты: их выбирают рамкой на шкале дня.
     await tester.tap(find.byKey(const ValueKey('memory_editor_menu')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Дата:'), findsNothing);
-    expect(find.textContaining('Время:'), findsNothing);
+    expect(find.text('Дата'), findsNothing);
+    expect(find.text('Время'), findsNothing);
     expect(find.text('Настроить повтор'), findsOneWidget);
   });
 
@@ -181,7 +182,10 @@ void main() {
     await openTab(tester, 'feed');
 
     // Лента -> редактор: промежуточного просмотра больше нет.
-    await tester.tap(find.text('План на сегодня'));
+    // На шкале может одновременно быть миниатюра той же записи.
+    final card = find.byKey(const ValueKey('memory_sticker_today-plan'));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('memory_editor_menu')));
@@ -219,7 +223,7 @@ void main() {
 
     await tester.pumpAndSettle();
     await openTab(tester, 'feed');
-    await tester.tap(find.text('Длинная запись'));
+    await tester.tap(findSticker('Длинная запись'));
     await tester.pumpAndSettle();
 
     // Просмотр записи удалён, фотографию открывают из редактора.

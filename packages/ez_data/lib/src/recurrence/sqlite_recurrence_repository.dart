@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../database/sqlite_time_details.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'recurrence_repository.dart';
 
@@ -64,6 +65,14 @@ class SqliteRecurrenceRepository implements RecurrenceRepository {
 
   RecurrenceSeriesRowsCompanion _toCompanion(RecurrenceSeries series) {
     return RecurrenceSeriesRowsCompanion.insert(
+      timeDetailsJson: Value(SqliteTimeDetails.encode({
+        'startDate': series.startDate,
+        'createdAt': series.createdAt,
+        'updatedAt': series.updatedAt,
+        'endDate': series.endDate,
+        'subscriptionEndDate': series.subscriptionEndDate,
+        'historyThrough': series.historyThrough,
+      })),
       id: series.id,
       frequency: series.frequency.name,
       templateJson: jsonEncode(series.template.toJson()),
@@ -79,20 +88,22 @@ class SqliteRecurrenceRepository implements RecurrenceRepository {
   }
 
   RecurrenceSeries _fromRow(RecurrenceSeriesRow row) {
+    final times = SqliteTimeDetails(row.timeDetailsJson);
     return RecurrenceSeries(
       id: row.id,
       frequency: RecurrenceFrequency.values.byName(row.frequency),
       template: MemoryItem.fromJson(
         Map<String, Object?>.from(jsonDecode(row.templateJson) as Map),
       ),
-      startDate: row.startDate,
+      startDate: times.read('startDate', row.startDate),
       originItemId: row.originItemId,
       isEnabled: row.isEnabled,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      endDate: row.endDate,
-      subscriptionEndDate: row.subscriptionEndDate,
-      historyThrough: row.historyThrough,
+      createdAt: times.read('createdAt', row.createdAt),
+      updatedAt: times.read('updatedAt', row.updatedAt),
+      endDate: times.optional('endDate', row.endDate),
+      subscriptionEndDate:
+          times.optional('subscriptionEndDate', row.subscriptionEndDate),
+      historyThrough: times.optional('historyThrough', row.historyThrough),
     );
   }
 

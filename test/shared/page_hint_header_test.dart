@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Кнопка подсказки встаёт слева, рядом со стрелкой «назад». Заголовок при
-/// этом обязан остаться посередине: иначе одна и та же страница с подсказкой
-/// и без неё выглядит по-разному, а шапки перестают быть одинаковыми.
+/// Кнопка подсказки стоит справа, среди действий. Название при этом не
+/// двигается: иначе одна и та же страница с подсказкой и без неё выглядит
+/// по-разному.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -17,17 +17,15 @@ void main() {
   /// обычное слово занимает вдвое больше места, чем настоящим шрифтом.
   const title = 'Дни';
 
-  double titleOffset(WidgetTester tester, Finder header) {
-    final headerBox = tester.getRect(header);
-    final titleBox = tester.getRect(find.text(title));
-    return titleBox.center.dx - headerBox.center.dx;
-  }
+  double titleOffset(WidgetTester tester, Finder header) =>
+      tester.getRect(find.text(title)).left - tester.getRect(header).left;
 
-  testWidgets('the page header keeps its title centred with a hint',
+  testWidgets('the page header keeps its title in place with a hint',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
+    final offsets = <double>{};
     for (final hintText in [null, hint]) {
       await tester.pumpWidget(
         ProviderScope(
@@ -38,7 +36,7 @@ void main() {
                 title: title,
                 backLocation: '/calendar',
                 hint: hintText,
-                trailing: const [Icon(Icons.filter_list_rounded)],
+                actions: const [Icon(Icons.filter_list_rounded)],
               ),
             ),
           ),
@@ -46,19 +44,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        titleOffset(tester, find.byType(MainPageHeader)).abs(),
-        lessThan(1),
-        reason: 'подсказка: $hintText',
-      );
+      offsets.add(titleOffset(tester, find.byType(MainPageHeader)));
     }
+    expect(offsets.length, 1, reason: '$offsets');
   });
 
-  testWidgets('the app bar keeps its title centred with a hint',
+  testWidgets('the app bar keeps its title in place with a hint',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
+    final offsets = <double>{};
     for (final hintText in [null, hint]) {
       await tester.pumpWidget(
         ProviderScope(
@@ -77,12 +73,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        titleOffset(tester, find.byType(AppBar)).abs(),
-        lessThan(1),
-        reason: 'подсказка: $hintText',
-      );
+      offsets.add(titleOffset(tester, find.byType(AppBar)));
     }
+    expect(offsets.length, 1, reason: '$offsets');
   });
 
   testWidgets('switched-off hints give the header its old width back',

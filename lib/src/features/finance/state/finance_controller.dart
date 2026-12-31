@@ -1,13 +1,15 @@
 import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:ez_core/ez_core.dart';
 import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_diary_operations.dart';
+
 import '../../../app/local_storage_scope_provider.dart';
 import '../../security/security.dart';
+import '../../shopping/shopping.dart';
 import '../../sync/sync.dart';
 import 'finance_month_ledger.dart';
 import 'finance_preferences.dart';
@@ -41,6 +43,12 @@ final financeControllerProvider =
   FinanceController.new,
 );
 
+/// Журнал прочитан из хранилища: до этого пустой список — ещё не ответ.
+final financeEntriesLoadProvider = FutureProvider<void>((ref) {
+  ref.watch(financeRepositoryProvider);
+  return ref.watch(financeControllerProvider.notifier).load();
+});
+
 /// Одна операция по идентификатору: правка другой её карточку не трогает.
 final financeEntryByIdProvider =
     Provider.family<FinanceEntry?, String>((ref, id) {
@@ -62,15 +70,8 @@ final financeMonthLedgerProvider = Provider<FinanceMonthLedger>((ref) {
     allEntries: entries,
     currencyCode: currency,
     month: month,
+    today: DateTime.now(),
   );
-});
-
-final visibleFinanceEntriesProvider = Provider<List<FinanceEntry>>((ref) {
-  return ref.watch(financeMonthLedgerProvider).entries;
-});
-
-final financeSummaryProvider = Provider<FinanceSummary>((ref) {
-  return ref.watch(financeMonthLedgerProvider).summary;
 });
 
 class FinanceController extends Notifier<List<FinanceEntry>> {
@@ -80,43 +81,69 @@ class FinanceController extends Notifier<List<FinanceEntry>> {
   /// Записи в хранилище идут по одной и в том порядке, в каком сделаны
   /// правки: в хранилище уходит разница, и две правки одной операции,
   /// легшие в обратном порядке, оставили бы старую.
-  final _writes = SequentialTaskQueue();
   late Future<void> _loadFuture;
 
   @override
   List<FinanceEntry> build() {
     _repository = ref.watch(financeRepositoryProvider);
     _sync = ref.watch(syncMutationObserverProvider);
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const [];
   }
 
   Future<void> load() => _loadFuture;
 
-  Future<void> _load() async {
+  Future<void> _load(Ref source) async {
     final entries = await _repository.loadAll();
-    if (ref.mounted) state = _sorted(entries);
+    if (source.mounted) state = _sorted(entries);
   }
 
-  Future<void> add(FinanceEntry entry) async {
-    await _loadFuture;
-    state = _sorted([...state, entry]);
-    await _writes.add(() => _repository.upsertAll([entry]));
-    _sync.financeEntriesChanged();
+  Future<void> add(FinanceEntry entry) => _put(entry, creating: true);
+
+  Future<void> update(FinanceEntry entry) => _put(entry, creating: false);
+
+  Future<void> _put(FinanceEntry entry, {required bool creating}) async {
+    await ref.inSameDiary(_loadFuture);
+    await _commit(() {
+      final current = state.where((row) => row.id == entry.id).firstOrNull;
+      if (!creating && current == null) {
+        throw StateError('Finance entry no longer exists');
+      }
+      if (creating && current != null) {
+        if (identical(current, entry) ||
+            jsonEncode(current.toJson()) == jsonEncode(entry.toJson())) {
+          return state;
+        }
+        throw StateError('Finance entry already exists');
+      }
+      return _sorted([
+        for (final row in state)
+          if (row.id != entry.id) row,
+        entry,
+      ]);
+    }, (next) async {
+      if (!identical(state, next)) await _repository.upsertAll([entry]);
+    }, onSaved: _sync.financeEntriesChanged);
   }
 
-  Future<({FinanceEntry entry, bool added})> importReceipt(
+  /// Если чек уже учтён в закупке, отдельная операция не нужна.
+  Future<({FinanceEntry? entry, bool added})> importReceipt(
     FinanceReceipt receipt, {
     required String category,
   }) async {
     final repository = _repository;
     final sync = _sync;
-    await _loadFuture;
-    final id = await financeReceiptEntryId(receipt);
-    return _writes.add(() async {
+    await ref.inSameDiary(_loadFuture);
+    final source = ref;
+    final id = await source.inSameDiary(financeReceiptEntryId(receipt));
+    return ref.writeDiary(() async {
       if (!ref.mounted || !identical(repository, _repository)) {
         throw StateError('Finance storage changed while importing a receipt');
       }
+      final holder = await source.inSameDiary(source
+          .read(shoppingListsControllerProvider.notifier)
+          .holderOfReceipt(id));
+      if (holder != null) return (entry: null, added: false);
       final existing = state.where((entry) => entry.id == id).firstOrNull;
       if (existing != null) return (entry: existing, added: false);
 
@@ -137,66 +164,91 @@ class FinanceController extends Notifier<List<FinanceEntry>> {
         sync.financeEntriesChanged();
       }
       return (entry: entry, added: true);
-    });
+    }, recover: () => _load(source));
   }
 
-  Future<void> update(FinanceEntry entry) async {
-    await _loadFuture;
-    state = _sorted([
-      for (final current in state)
-        if (current.id == entry.id) entry else current,
-    ]);
-    await _writes.add(() => _repository.upsertAll([entry]));
-    _sync.financeEntriesChanged();
+  /// Вызывается из очереди закупки. Повторно вставать в неё нельзя:
+  /// оба состояния публикуются только после записи обеих частей.
+  Future<void> saveShoppingCheckout(ShoppingCheckout checkout) async {
+    final source = ref;
+    final sync = _sync;
+    final repository = _repository;
+    final List<FinanceEntry> saved;
+    try {
+      saved = await checkout.save(repository, state, sync.financeEntryDeleted);
+    } catch (_) {
+      if (source.mounted) {
+        try {
+          await _load(source);
+        } catch (_) {
+          if (source.mounted) source.invalidateSelf();
+        }
+      }
+      rethrow;
+    }
+    if (!source.mounted) return;
+    state = _sorted(saved);
+    sync.financeEntriesChanged();
   }
 
   Future<void> delete(String id) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final deletedAt = DateTime.now();
-    await _sync.financeEntryDeleted(id, deletedAt);
-    state = [
-      for (final entry in state)
-        if (entry.id != id) entry
-    ];
-    await _writes.add(() => _repository.deleteAll([id]));
+    await ref.inSameDiary(_sync.financeEntryDeleted(id, deletedAt));
+    await _commit(
+      () => [
+        for (final entry in state)
+          if (entry.id != id) entry
+      ],
+      (_) => _repository.deleteAll([id]),
+    );
   }
 
   Future<void> replaceAll(List<FinanceEntry> entries) async {
-    await _loadFuture;
-    await _replaceState(entries);
+    await ref.inSameDiary(_loadFuture);
+    await _replaceState(() => entries);
   }
 
   Future<void> replaceAllFromSync(
     List<FinanceEntry> entries, {
     required List<FinanceEntry> baseline,
   }) async {
-    await _loadFuture;
-    await _replaceState(mergeSyncedEntities(
-      incoming: entries,
-      current: state,
-      baseline: baseline,
-      idOf: (entry) => entry.id,
-      updatedAtOf: (entry) => entry.updatedAt,
-    ));
+    await ref.inSameDiary(_loadFuture);
+    await _replaceState(() => mergeSyncedEntities(
+          incoming: entries,
+          current: state,
+          baseline: baseline,
+          idOf: (entry) => entry.id,
+          updatedAtOf: (entry) => entry.updatedAt,
+        ));
   }
 
-  /// Подменяет журнал целиком, а в хранилище пишет только разницу. Прежнее
-  /// состояние и есть то, что там лежит: каждая правка стоит в очереди
-  /// записи вместе с собой.
-  Future<void> _replaceState(List<FinanceEntry> entries) async {
-    final stored = state;
-    state = _sorted(entries);
-    final changes = listChanges(
-      before: stored,
-      after: state,
-      idOf: (entry) => entry.id,
-      toJson: (entry) => entry.toJson(),
-    );
-    await _writes.add(() async {
-      await _repository.upsertAll(changes.upserts);
-      await _repository.deleteAll(changes.removedIds);
-    });
-  }
+  /// Вся разница определяется внутри очереди, после предыдущей правки.
+  Future<void> _replaceState(List<FinanceEntry> Function() entries) =>
+      _commit(() => _sorted(entries()), (next) async {
+        final repository = _repository;
+        final changes = listChanges(
+          before: state,
+          after: next,
+          idOf: (entry) => entry.id,
+          toJson: (entry) => entry.toJson(),
+        );
+        await repository.upsertAll(changes.upserts);
+        await repository.deleteAll(changes.removedIds);
+      });
+
+  Future<void> _commit(
+    List<FinanceEntry> Function() change,
+    Future<void> Function(List<FinanceEntry>) save, {
+    void Function()? onSaved,
+  }) =>
+      ref.commitDiary<List<FinanceEntry>>(
+        change: change,
+        save: save,
+        reload: () async => _sorted(await _repository.loadAll()),
+        publish: (entries) => state = entries,
+        onSaved: onSaved,
+      );
 
   List<FinanceEntry> _sorted(List<FinanceEntry> entries) {
     return [...entries]..sort((a, b) {

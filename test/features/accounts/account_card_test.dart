@@ -42,6 +42,16 @@ void main() {
         ),
       );
 
+  Widget editor(FakeAccountRepository repository) => ProviderScope(
+        overrides: [accountRepositoryProvider.overrideWithValue(repository)],
+        child: const MaterialApp(
+          locale: Locale('ru'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: _EditorOnceLoaded(),
+        ),
+      );
+
   test('на телефоне две карточки в ряду, на широком экране больше', () {
     expect(accountCardColumns(320), 2);
     expect(accountCardColumns(411), 2);
@@ -63,31 +73,50 @@ void main() {
     'Скопировать заметку',
   ];
 
-  testWidgets('на карточке кнопок копирования нет, значения видны',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(360, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (411.0, 2.0)]) {
+    testWidgets('карточка — превью без значений, ширина $width, шрифт $scale',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(grid(FakeAccountRepository([account])));
+      await tester.pumpWidget(grid(FakeAccountRepository([account])));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Почта'), findsOneWidget);
+      expect(find.text('mail.test'), findsOneWidget);
+      for (final value in ['user', 'user@mail.test', 'secret', 'Заметка']) {
+        expect(find.textContaining(value), findsNothing, reason: value);
+      }
+      // Длину пароля точки выдавали бы так же, как и сам пароль — буквы.
+      expect(find.textContaining('•'), findsNothing);
+      for (final tooltip in copyTooltips) {
+        expect(find.byTooltip(tooltip), findsNothing);
+      }
+      // Что внутри, понятно и на слух: перечислены поля, а не значения.
+      expect(
+        find.bySemanticsLabel(RegExp('Логин.*Пароль', dotAll: true)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('внутри пароль закрыт, пока его не откроют', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(editor(FakeAccountRepository([account])));
     await tester.pumpAndSettle();
 
-    for (final tooltip in copyTooltips) {
-      expect(find.byTooltip(tooltip), findsNothing);
-    }
-    expect(find.text('user@mail.test'), findsOneWidget);
-    expect(find.text('secret'), findsNothing);
-    expect(tester.takeException(), isNull);
+    bool hidden() => tester
+        .widget<TextField>(find.widgetWithText(TextField, 'Пароль'))
+        .obscureText;
+    expect(hidden(), isTrue);
+    await tester.tap(find.byTooltip('Пароль'));
+    await tester.pumpAndSettle();
+    expect(hidden(), isFalse);
   });
-
-  Widget editor(FakeAccountRepository repository) => ProviderScope(
-        overrides: [accountRepositoryProvider.overrideWithValue(repository)],
-        child: const MaterialApp(
-          locale: Locale('ru'),
-          supportedLocales: AppStrings.supportedLocales,
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: _EditorOnceLoaded(),
-        ),
-      );
 
   for (final width in [320.0, 360.0, 600.0, 840.0]) {
     testWidgets('в открытом аккаунте каждое поле копируется на ширине $width',

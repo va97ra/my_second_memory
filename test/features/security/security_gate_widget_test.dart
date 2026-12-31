@@ -61,12 +61,11 @@ void main() {
 
   testWidgets('biometric unlock hides pin until fallback is requested',
       (tester) async {
+    final service = _BiometricFailsSecurityService();
     await tester.pumpWidget(
       testProviderScope(
         overrides: [
-          securityServiceProvider.overrideWithValue(
-            _BiometricFailsSecurityService(),
-          ),
+          securityServiceProvider.overrideWithValue(service),
           memoryRepositoryProvider.overrideWithValue(FeedMemoryRepository()),
           shiftScheduleRepositoryProvider.overrideWithValue(
             FakeShiftScheduleRepository(),
@@ -78,6 +77,14 @@ void main() {
 
     await tester.pumpAndSettle();
 
+    expect(find.text('Ежедневник V2'), findsOneWidget);
+    expect(find.text('Вход не подтверждён'), findsOneWidget);
+    expect(service.requests, 1);
+    await tester.pump(const Duration(seconds: 4));
+    expect(service.requests, 1);
+    await tester.tap(find.text('Повторить'));
+    await tester.pumpAndSettle();
+    expect(service.requests, 2);
     expect(find.text('Войти по PIN'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'PIN'), findsNothing);
 
@@ -85,6 +92,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(TextField, 'PIN'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '12');
+    await tester.tap(find.text('Биометрия'));
+    await tester.pumpAndSettle();
+    expect(service.requests, 3);
+    await tester.tap(find.text('Войти по PIN'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        isEmpty);
   });
 
   testWidgets('pin field is cleared after a failed unlock attempt',
@@ -161,8 +176,14 @@ class _BiometricFailsSecurityService extends SecurityService {
   @override
   Future<bool> biometricsEnabled() async => true;
 
+  int requests = 0;
+
   @override
-  Future<AppCipher?> unlockWithBiometrics() async => null;
+  Future<AppCipher?> unlockWithBiometrics() async {
+    requests++;
+    if (requests == 2) throw StateError('keystore offline');
+    return null;
+  }
 }
 
 class _PinRejectingSecurityService extends SecurityService {

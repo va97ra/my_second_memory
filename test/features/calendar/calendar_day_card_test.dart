@@ -40,6 +40,6 @@ void main() {
     // «План на сегодня» стоит на 9:30, значит его место на шкале, а не в
     // списке под ней: списком показывают только записи без времени.
     expect(find.byType(DayTimeline), findsOneWidget);
-    expect(find.text('План на сегодня'), findsOneWidget);
+    expect(find.textContaining('План на сегодня'), findsOneWidget);
   });
 }

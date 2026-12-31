@@ -41,7 +41,13 @@ void main() {
     // растянуть кнопку на весь свой слот. Клавиша должна быть одна и та же:
     // разные размеры одной кнопки на соседних экранах видно невооружённым
     // глазом.
-    await openTab(tester, 'shopping');
+    await openTab(tester, 'settings');
+    final archive = find.text('Архив памяти');
+    await tester.scrollUntilVisible(archive, 200);
+    await tester.ensureVisible(archive);
+    await tester.pumpAndSettle();
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
     final inPageHeader = visibleKey();
 
     await openNewNote(tester);
@@ -256,7 +262,9 @@ void main() {
     expect(find.byKey(const ValueKey('top_slot_one')), findsNothing);
     expect(find.byKey(const ValueKey('top_slot_two')), findsNothing);
     final tools = tester.widget<AppToolBar>(find.byType(AppToolBar)).items;
-    expect(tools, hasLength(4));
+    // Поиск ушёл внутрь страниц: у ленты, записок и финансов своя лупа.
+    expect(tools.map((tool) => tool.id),
+        ['calculator', 'finance', 'converter', 'accounts']);
     expect(find.byType(AppNavigationItems), findsNWidgets(2));
     expect(tester.widget<AppToolBar>(find.byType(AppToolBar)).selectedIndex,
         isNull);
@@ -282,8 +290,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('top_finance')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('app_page_turn_overlay')), findsNothing);
+    expect(find.byKey(const ValueKey('page_turn_sheet')), findsNothing);
     expect(find.byKey(const ValueKey('calculator_expression')), findsNothing);
+    // Месяц показывается, когда журнал прочитан: до этого нули были бы ложью.
+    await tester.pump();
     expect(find.byKey(const ValueKey('finance_currency')), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(tester.widget<AppToolBar>(find.byType(AppToolBar)).selectedIndex, 1);
@@ -295,10 +305,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('top_converter')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('converter_screen')), findsOneWidget);
-    expect(find.byKey(const ValueKey('app_page_turn_overlay')), findsNothing);
+    expect(find.byKey(const ValueKey('page_turn_sheet')), findsNothing);
     expect(tester.takeException(), isNull);
     expect(tester.widget<AppToolBar>(find.byType(AppToolBar)).selectedIndex, 2);
 
+    await tester.tap(find.byKey(const ValueKey('converter_saved')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('converter_save')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -306,6 +318,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('converter_save')), findsNothing);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -431,7 +446,7 @@ void main() {
     expect(find.byKey(const ValueKey('memory_editor_title')), findsNothing);
   });
 
-  testWidgets('panels stay out of the page turn', (tester) async {
+  testWidgets('panels stay out of the page motion', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -452,15 +467,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // Оболочка одна на всё приложение: страница, открытая поверх другой, свою
-    // пару панелей с собой не приносит. Пока приносила, в переворачиваемом
-    // листе ехала старая пара, под ним стояла новая, и тень листа мелькала по
-    // кнопкам.
+    // пару панелей с собой не приносит. Пока приносила, в уходящей
+    // странице ехала старая пара, под ней стояла новая, и кнопки двоились.
     expect(find.byType(AppToolBar), findsOneWidget);
     expect(find.byType(AppNavBar), findsOneWidget);
 
-    // Переворачивается только лист между панелями.
-    final turn = tester.getRect(find.byType(PageTurnFrame));
-    expect(turn.top, tester.getRect(find.byType(AppToolBar)).bottom);
-    expect(turn.bottom, tester.getRect(find.byType(AppNavBar)).top);
+    // Движется только страница между панелями.
+    final page = tester.getRect(find.byType(PageMotionFrame));
+    expect(page.top, tester.getRect(find.byType(AppToolBar)).bottom);
+    expect(page.bottom, tester.getRect(find.byType(AppNavBar)).top);
   });
 }

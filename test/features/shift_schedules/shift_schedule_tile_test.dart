@@ -1,7 +1,7 @@
 import 'package:ez_domain/ez_domain.dart';
 import 'package:ezhednevnik_v2/src/app/app.dart';
 import 'package:ezhednevnik_v2/src/features/security/security.dart';
-import 'package:ezhednevnik_v2/src/features/settings/settings.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/settings_rows.dart';
 import 'package:ezhednevnik_v2/src/features/shift_schedules/state/shift_schedules_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

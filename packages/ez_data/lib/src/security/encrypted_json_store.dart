@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/checked_preferences.dart';
+
 import 'app_cipher.dart';
 
 class EncryptedJsonStore {
@@ -31,7 +33,7 @@ class EncryptedJsonStore {
   Future<void> writeList(String key, List<Object?> values) async {
     final prefs = preferences ?? await SharedPreferences.getInstance();
     final encrypted = await cipher.encryptString(jsonEncode(values));
-    await prefs.setString(key, encrypted);
+    await prefs.saveDiaryString(key, encrypted);
   }
 
   Future<Map<String, Object?>> readMap(String key) async {
@@ -45,11 +47,11 @@ class EncryptedJsonStore {
   Future<void> writeMap(String key, Map<String, Object?> value) async {
     final prefs = preferences ?? await SharedPreferences.getInstance();
     final encrypted = await cipher.encryptString(jsonEncode(value));
-    await prefs.setString(key, encrypted);
+    await prefs.saveDiaryString(key, encrypted);
   }
 
   Future<void> remove(String key) async {
     final prefs = preferences ?? await SharedPreferences.getInstance();
-    await prefs.remove(key);
+    await prefs.removeDiaryValue(key);
   }
 }

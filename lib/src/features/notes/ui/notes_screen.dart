@@ -1,11 +1,12 @@
 import 'package:ez_core/ez_core.dart';
-import 'package:ez_design/ez_design.dart';
+import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../navigation/page_turn_navigation.dart';
+import '../../../navigation/page_navigation.dart';
 import '../../home_feed/home_feed.dart';
 import '../../memory_items/memory_items.dart';
+import '../../search/search.dart';
 import '../state/notes_view_provider.dart';
 import 'widgets/notes_add_button.dart';
 import 'widgets/notes_grid.dart';
@@ -20,6 +21,7 @@ class NotesScreen extends ConsumerWidget {
     final loadState = ref.watch(memoryItemsLoadProvider);
     final view = ref.watch(notesViewProvider);
     final controller = ref.read(notesViewProvider.notifier);
+    final notes = ref.watch(notesIdsProvider);
 
     final content = Column(
       children: [
@@ -31,38 +33,40 @@ class NotesScreen extends ConsumerWidget {
           searchQuery: view.searchQuery,
           onSearch: controller.search,
           title: strings.notes,
-          periodLabel: null,
+          live: notes.active.isEmpty
+              ? null
+              : strings.notesCount(notes.active.length),
           filter: view.filter,
           filters: ref.watch(notesFiltersProvider),
-          onGoToToday: null,
           onFilterSelected: controller.selectFilter,
-          onPickDate: null,
-          onPrevious: null,
-          onNext: null,
         ),
         Expanded(
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (loadState.isLoading)
-                const Center(child: CircularProgressIndicator())
-              else if (loadState.hasError)
-                Center(child: Text(strings.loadFailed))
-              else
-                NotesGrid(
-                  notes: ref.watch(notesIdsProvider),
-                  hasQuery: view.hasQuery,
-                ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: NotesGrid.addButtonInset,
-                child: Center(
-                  child: NotesAddButton(
-                    onPressed: () => context.pageTurnPush('/memory/note/new'),
+              SectionSearch(
+                section: SearchSection.notes,
+                bar: view.search,
+                onSearch: controller.search,
+                found: notes.active.isNotEmpty || notes.done.isNotEmpty,
+                child: switch (loadState) {
+                  AsyncError() => Center(child: Text(strings.loadFailed)),
+                  AsyncLoading() =>
+                    const Center(child: CircularProgressIndicator()),
+                  _ => NotesGrid(notes: notes),
+                },
+              ),
+              if (!view.hasQuery)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: NotesGrid.addButtonInset,
+                  child: Center(
+                    child: NotesAddButton(
+                      onPressed: () => context.openPage('/memory/note/new'),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -70,9 +74,7 @@ class NotesScreen extends ConsumerWidget {
     );
 
     return FeedPageShell(
-      page: NotebookVisuals.maybeOf(context) == null
-          ? content
-          : NotebookPageSurface(showLines: false, child: content),
+      page: content,
     );
   }
 }

@@ -9,25 +9,24 @@ Apply both perspectives when making implementation decisions: maintain productio
 
 # Before changing anything
 
-Read [`00_READ_THIS_FIRST.md`](00_READ_THIS_FIRST.md) first — it carries the
-product decisions that must not be undone, and the two rules that are not open
-for discussion: a defect is fixed at its cause, never worked around, and one
-piece of knowledge lives in one place. The code map, the table of where new
-code goes, and the size ceilings are in
-[`docs/architecture.md`](docs/architecture.md); deliberate exceptions to the
-ceilings are listed in [`docs/debt.md`](docs/debt.md).
+Read [`00_READ_THIS_FIRST.md`](00_READ_THIS_FIRST.md) first. It is short: the
+product decisions that must not be undone, the two rules that are not open for
+discussion (a defect is fixed at its cause, never worked around; one piece of
+knowledge lives in one place), and a table that says which document to open for
+which task. Open only the row that matches the task, not the whole set.
 
-Before picking up work, read [`docs/pending.md`](docs/pending.md): it lists
-what has been agreed but not finished, and what is waiting on the owner rather
-than on code. One entry there is a safety matter — the current-carrying tables
-used for wire sizing have not been checked against ПУЭ by a human.
+Unfinished and agreed work is listed in [`docs/pending.md`](docs/pending.md),
+deliberate exceptions to the size ceilings in [`docs/debt.md`](docs/debt.md).
 
 # Экономия контекста
 
 Дёшево по умолчанию — то, что можно сузить без потери доказательства:
 
+- **Цепочка вызовов.** При правке файла можно запустить
+  `dart run tool/trace.dart --watch путь.dart`. Позиция, стек теста и ограничения
+  описаны в [docs/trace.md](docs/trace.md).
 - **Тесты.** После правки — только файлы тестов, которые её касаются
-  (`flutter test test/domain/wire_sizing_test.dart`). Полный прогон — перед
+  (`flutter test test/domain/unit_converter_test.dart`). Полный прогон — перед
   завершением задачи, коммитом и релизной сборкой; см.
   [«Проверка изменений»](00_READ_THIS_FIRST.md#проверка-изменений).
 - **Анализатор.** `flutter analyze lib/src/features/<область>` вместо всего

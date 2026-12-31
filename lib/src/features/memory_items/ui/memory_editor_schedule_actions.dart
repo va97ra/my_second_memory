@@ -31,7 +31,7 @@ class MemoryEditorScheduleActions {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (picked == null) return;
+    if (picked == null || !context.mounted) return;
 
     controller.applyForm((form) {
       final memoryDate = DateTime(picked.year, picked.month, picked.day);

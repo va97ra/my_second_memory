@@ -2,6 +2,7 @@ import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/recurrence_test_support.dart';
 import '../support/sync_test_support.dart';
 
 /// Облако, которое обрывает одну отправку из нескольких.
@@ -40,6 +41,48 @@ void main() {
         replaceAccounts: (_) async {},
         snapshot: snapshot,
       );
+
+  test('обрыв на границе пачек не удаляет строку раньше серии и её правки',
+      () async {
+    final remote = _DroppingRemote(failingCall: 2);
+    final snapshot = CloudSnapshot();
+    final store = MemoryTombstoneStore();
+    final series = seriesWithMedia().series;
+    final origin = series.originItemId;
+    final marker = RecurrenceOccurrenceException(
+      id: recurrenceExceptionId(series.id, series.startDate),
+      seriesId: series.id,
+      occurrenceDate: series.startDate,
+      kind: RecurrenceOccurrenceExceptionKind.modified,
+      item: series.template.copyWith(title: 'Свежее', updatedAt: date),
+      survivesMemoryDeletion: true,
+      createdAt: date,
+      updatedAt: date,
+    );
+    await store.markDeleted('user', origin, date);
+    Future<void> send() => sync(
+          remote: remote,
+          cipher: cipher,
+          tombstones: store,
+          memoryItems: diary.take(199).toList(),
+          shifts: const [],
+          replaceShifts: (_) async {},
+          accounts: const [],
+          replaceAccounts: (_) async {},
+          recurrenceSeries: [series],
+          recurrenceExceptions: [marker],
+          snapshot: snapshot,
+        );
+    await expectLater(send(), throwsStateError);
+    final key = 'memory_item:$origin';
+    expect(remote.storedEntities[key]?.deletedAt, isNull);
+    await send();
+    expect(remote.storedEntities[key]?.deletedAt, date);
+    expect(remote.storedEntities['recurrence_series:${series.id}'], isNotNull);
+    expect(
+        remote.storedEntities['recurrence_exception:${marker.id}'], isNotNull);
+    expect(remote.appliedBatches, [200, 2]);
+  });
 
   test('450 changes go in batches of 200', () async {
     final remote = SyncRemote();

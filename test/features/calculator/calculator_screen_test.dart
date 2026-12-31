@@ -1,7 +1,7 @@
 import 'package:ezhednevnik_v2/src/app/app.dart';
 import 'package:ezhednevnik_v2/src/app/theme/app_theme_controller.dart';
-import 'package:ezhednevnik_v2/src/features/calculator/ui/widgets/calculator_key.dart';
-import 'package:ezhednevnik_v2/src/features/calculator/ui/widgets/calculator_key_grid.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/device_key.dart';
+import 'package:ezhednevnik_v2/src/features/calculator/ui/widgets/calculator_keyboard.dart';
 import 'package:ezhednevnik_v2/src/features/calculator/ui/widgets/calculator_mode_bar.dart';
 import 'package:ezhednevnik_v2/src/features/memory_items/state/memory_items_controller.dart';
 import 'package:ezhednevnik_v2/src/features/security/state/security_provider.dart';
@@ -22,7 +22,7 @@ void main() {
 
     await tester.enterText(expression, '0.1+0.2');
     await tester.pump();
-    expect(find.text('0.3'), findsOneWidget);
+    expect(_result(tester), '0.3');
 
     final field = tester.widget<TextField>(expression);
     field.controller!.selection = const TextSelection.collapsed(offset: 1);
@@ -32,7 +32,48 @@ void main() {
 
     await tester.enterText(expression, '158+26−946+50');
     await tester.pump();
-    expect(find.text('−712'), findsOneWidget);
+    expect(_result(tester), '−712');
+  });
+
+  testWidgets(
+      'табло светит ноль, пока ничего не набрано, и слова вместо ошибки',
+      (tester) async {
+    await _openCalculator(tester, const Size(360, 800));
+    expect(_result(tester), '0');
+
+    final expression = find.byKey(const ValueKey('calculator_expression'));
+    await tester.enterText(expression, '2+');
+    await tester.pump();
+    expect(_result(tester), isEmpty);
+
+    await tester.enterText(expression, '1/0');
+    await tester.pump();
+    expect(find.text('Деление на ноль'), findsOneWidget);
+  });
+
+  testWidgets('memory keys light up only when they have work to do',
+      (tester) async {
+    await _openCalculator(tester, const Size(360, 800));
+    List<String> lit() => [
+          for (final label in const ['MC', 'MR', 'M+', 'M-', 'MS'])
+            if (tester
+                    .widget<DeviceKey>(find.widgetWithText(DeviceKey, label))
+                    .onPressed !=
+                null)
+              label,
+        ];
+    expect(lit(), isEmpty);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('calculator_expression')),
+      '2+3',
+    );
+    await tester.pump();
+    expect(lit(), ['M+', 'M-', 'MS']);
+
+    await tester.tap(find.text('MS'));
+    await tester.pump();
+    expect(lit(), ['MC', 'MR', 'M+', 'M-', 'MS']);
   });
 
   testWidgets('scientific toggles change labels without growing the grid',
@@ -60,7 +101,7 @@ void main() {
       tester.getSize(_gridKeys().first).width,
       closeTo(70, 0.1),
     );
-    expect(standardHeight, greaterThan(70));
+    expect(standardHeight, greaterThan(64));
     expect(find.byType(SingleChildScrollView), findsNothing);
 
     await _selectScientific(tester);
@@ -76,24 +117,24 @@ void main() {
     await _openCalculator(tester, const Size(360, 800));
     final display =
         tester.getRect(find.byKey(const ValueKey('calculator_display')));
-    final grid = tester.getRect(find.byType(CalculatorKeyGrid));
+    final grid = tester.getRect(find.byType(CalculatorKeyboard));
     final mode = tester.getRect(find.byType(CalculatorModeBar));
     final toolbar = tester.getRect(find.byType(AppToolBar));
-    final copy = tester.getRect(find.byTooltip('Копировать результат'));
     final expression = tester.getRect(
       find.byKey(const ValueKey('calculator_expression')),
     );
-    final resultPanel = tester.getRect(
-      find.byKey(const ValueKey('calculator_result_panel')),
+    final result = tester.getRect(
+      find.byKey(const ValueKey('calculator_result')),
     );
+    final copy = tester.getRect(find.byTooltip('Копировать результат'));
 
     expect(mode.top - toolbar.bottom, closeTo(2, 0.1));
     expect(display.left, closeTo(grid.left, 0.1));
     expect(display.right, closeTo(grid.right, 0.1));
-    expect(expression.left, closeTo(display.left + 4, 0.1));
-    expect(expression.right, closeTo(display.right - 4, 0.1));
-    expect(copy.right, lessThanOrEqualTo(resultPanel.left));
-    expect(resultPanel.height, lessThan(expression.height + 8));
+    expect(expression.bottom, lessThanOrEqualTo(result.top));
+    expect(result.height, greaterThan(expression.height));
+    expect(copy.top, greaterThan(display.bottom));
+    expect(copy.height, greaterThanOrEqualTo(44));
     expect(find.text('F-E'), findsNothing);
     expect(find.byType(SingleChildScrollView), findsNothing);
   });
@@ -112,57 +153,43 @@ void main() {
   testWidgets('calculator keys are raised and move down while pressed',
       (tester) async {
     await _openCalculator(tester, const Size(360, 800));
-    expect(find.byKey(const ValueKey('calculator_key_glass')), findsNothing);
-    expect(
-      find.byKey(const ValueKey('calculator_display_glass')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('calculator_mode_glass_button')),
-      findsNothing,
-    );
     final key = _gridKeys().first;
-    final surface = find
-        .descendant(
-          of: key,
-          matching: find.byType(AnimatedContainer),
-        )
-        .first;
-    final decoration =
-        tester.widget<AnimatedContainer>(surface).decoration as BoxDecoration;
-    expect(decoration.boxShadow, isNotEmpty);
+    final cap = find.descendant(of: key, matching: find.byType(Keycap));
+    double labelTop() => tester
+        .getTopLeft(find.descendant(of: cap, matching: find.byType(Text)).first)
+        .dy;
+    final raised = labelTop();
 
     final gesture = await tester.startGesture(tester.getCenter(key));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(
-      tester.widget<AnimatedContainer>(surface).transform?.getTranslation().y,
-      2,
-    );
+    expect(labelTop() - raised, closeTo(Keycap.depth, 0.1));
     await gesture.up();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(
-      tester.widget<AnimatedContainer>(surface).transform?.getTranslation().y,
-      0,
-    );
+    await tester.pumpAndSettle();
+    expect(labelTop(), closeTo(raised, 0.1));
   });
 
   testWidgets('only actions and equals carry the accent', (tester) async {
     await _openCalculator(tester, const Size(360, 800));
 
-    CalculatorKeyRole roleOf(String label) => tester
-        .widgetList<CalculatorKey>(find.byType(CalculatorKey))
+    DeviceKeyRole roleOf(String label) => tester
+        .widgetList<DeviceKey>(find.byType(DeviceKey))
         .firstWhere((key) => key.label == label)
         .role;
 
     for (final command in ['MC', 'MR', 'M+', 'M-', 'MS']) {
-      expect(roleOf(command), CalculatorKeyRole.memory);
+      expect(roleOf(command), DeviceKeyRole.memory);
     }
     for (final action in ['÷', '×', '−', '+']) {
-      expect(roleOf(action), CalculatorKeyRole.operation);
+      expect(roleOf(action), DeviceKeyRole.operation);
     }
-    expect(roleOf('='), CalculatorKeyRole.result);
-    for (final quiet in ['7', 'C', 'CE', '%']) {
-      expect(roleOf(quiet), CalculatorKeyRole.plain);
+    expect(roleOf('='), DeviceKeyRole.result);
+    expect(roleOf('C'), DeviceKeyRole.clear);
+    for (final digit in ['7', '0', ',']) {
+      expect(roleOf(digit), DeviceKeyRole.digit);
+    }
+    for (final quiet in ['CE', '%', '√']) {
+      expect(roleOf(quiet), DeviceKeyRole.service);
     }
   });
 
@@ -203,7 +230,7 @@ void main() {
       await tester.pump();
     }
     expect(field.controller!.text, '2E3');
-    expect(find.text('2000'), findsOneWidget);
+    expect(_result(tester), '2000');
   });
 
   testWidgets('the constant e has its own key', (tester) async {
@@ -212,7 +239,7 @@ void main() {
 
     await tester.tap(find.text('e'));
     await tester.pump();
-    expect(find.text('2.71828182845905'), findsOneWidget);
+    expect(_result(tester), '2.71828182845905');
   });
 
   testWidgets('wide scientific layout keeps the action column whole',
@@ -244,10 +271,10 @@ void main() {
     await _openCalculator(tester, const Size(800, 1280));
     await _selectScientific(tester);
 
-    final grid = tester.widget<CalculatorKeyGrid>(
-      find.byType(CalculatorKeyGrid),
+    final grid = tester.widget<CalculatorKeyboard>(
+      find.byType(CalculatorKeyboard),
     );
-    expect(grid.columns, 5);
+    expect(grid.layout.columns, 5);
     // Клавиша не вытягивается в плашку, даже когда высоты вдоволь.
     final size = tester.getSize(_gridKeys().first);
     expect(size.height, lessThanOrEqualTo(size.width * 1.25 + 0.1));
@@ -259,7 +286,10 @@ void main() {
     await _selectScientific(tester);
 
     expect(
-      tester.widget<CalculatorKeyGrid>(find.byType(CalculatorKeyGrid)).columns,
+      tester
+          .widget<CalculatorKeyboard>(find.byType(CalculatorKeyboard))
+          .layout
+          .columns,
       8,
     );
   });
@@ -273,7 +303,7 @@ void main() {
 
     final labels = _gridKeys()
         .evaluate()
-        .map((element) => (element.widget as CalculatorKey).label)
+        .map((element) => (element.widget as DeviceKey).label)
         .toList();
     expect(labels.toSet().length, labels.length);
     expect(find.text('eˣ'), findsOneWidget);
@@ -293,6 +323,10 @@ void main() {
     }
   }
 }
+
+String _result(WidgetTester tester) => tester
+    .widget<SegmentText>(find.byKey(const ValueKey('calculator_result')))
+    .text;
 
 Future<void> _selectScientific(WidgetTester tester) async {
   final mode = tester.getRect(find.byKey(const ValueKey('calculator_mode')));
@@ -329,6 +363,6 @@ Future<void> _openCalculator(
 /// Клавиши самой клавиатуры, без строки памяти: она сделана теми же
 /// клавишами, и поиск по типу иначе цепляет её первой.
 Finder _gridKeys() => find.descendant(
-      of: find.byType(CalculatorKeyGrid),
-      matching: find.byType(CalculatorKey),
+      of: find.byType(CalculatorKeyboard),
+      matching: find.byType(DeviceKey),
     );

@@ -111,7 +111,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     final card = SyncConnectedCard(
       email: state.email,
       syncing: state.status == SyncStatus.syncing,
-      lastSyncedAt: state.lastSyncedAt,
+      lastSyncedAt: ref.watch(lastSyncProvider),
       lastResult: state.lastResult,
       errorText: _errorText(strings, state),
       onSyncNow: controller.syncNow,

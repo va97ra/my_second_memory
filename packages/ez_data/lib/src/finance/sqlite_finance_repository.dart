@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:ez_domain/ez_domain.dart';
 
 import '../database/app_database.dart';
+import '../database/sqlite_time_details.dart';
 import 'finance_repository.dart';
 
 class SqliteFinanceRepository implements FinanceRepository {
@@ -52,6 +53,11 @@ class SqliteFinanceRepository implements FinanceRepository {
 
   FinanceEntriesCompanion _toCompanion(FinanceEntry entry) {
     return FinanceEntriesCompanion.insert(
+      timeDetailsJson: Value(SqliteTimeDetails.encode({
+        'occurredOn': entry.occurredOn,
+        'createdAt': entry.createdAt,
+        'updatedAt': entry.updatedAt,
+      })),
       id: entry.id,
       kind: entry.kind.name,
       amount: entry.amount,
@@ -61,20 +67,25 @@ class SqliteFinanceRepository implements FinanceRepository {
       occurredOn: entry.occurredOn,
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
+      budgetId: Value(entry.budgetId),
     );
   }
 
-  FinanceEntry _fromRow(FinanceEntryRow row) => FinanceEntry(
-        id: row.id,
-        kind: FinanceEntryKind.values.byName(row.kind),
-        amount: row.amount,
-        currencyCode: row.currencyCode,
-        category: row.category,
-        description: row.description,
-        occurredOn: row.occurredOn,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-      );
+  FinanceEntry _fromRow(FinanceEntryRow row) {
+    final times = SqliteTimeDetails(row.timeDetailsJson);
+    return FinanceEntry(
+      id: row.id,
+      kind: FinanceEntryKind.values.byName(row.kind),
+      amount: row.amount,
+      currencyCode: row.currencyCode,
+      category: row.category,
+      description: row.description,
+      occurredOn: times.read('occurredOn', row.occurredOn),
+      createdAt: times.read('createdAt', row.createdAt),
+      updatedAt: times.read('updatedAt', row.updatedAt),
+      budgetId: row.budgetId,
+    );
+  }
 
   Future<void> close() =>
       _closeDatabase ? _database.close() : Future<void>.value();

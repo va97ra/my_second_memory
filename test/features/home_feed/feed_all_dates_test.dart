@@ -63,7 +63,7 @@ void main() {
     expect(find.text('Все даты'), findsOneWidget);
     expect(find.byType(FeedGroupDivider), findsWidgets);
 
-    await tester.tap(find.byKey(const ValueKey('feed_today')));
+    await tester.tap(find.byKey(const ValueKey('feed_return_to_today')));
     await tester.pumpAndSettle();
     expect(c.read(feedLayoutProvider).itemIds, ['today']);
     expect(tester.takeException(), isNull);

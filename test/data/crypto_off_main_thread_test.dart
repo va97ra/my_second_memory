@@ -31,6 +31,22 @@ void main() {
   final cipher = AppCipher.fromKeyBytes(List.filled(32, 1));
   final photo = Uint8List(16 * 1024 * 1024);
 
+  test('media reads a slice without consuming neighbouring bytes', () async {
+    for (final input in [
+      <int>[],
+      [0, 42, 255, 3]
+    ]) {
+      final encrypted = await cipher.encryptBytes(input);
+      expect(encrypted.length, input.length + 29);
+      expect(encrypted.first, 1);
+      final padded = Uint8List.fromList([50, 77, ...encrypted, 70]);
+      final slice = Uint8List.sublistView(padded, 2, padded.length - 1);
+      expect(await cipher.decryptBytes(slice), input);
+      expect(await cipher.decryptBytes(slice.toList()), input);
+      expect(padded, [50, 77, ...encrypted, 70]);
+    }
+  });
+
   test('encrypting a large photo leaves the main thread free', () async {
     late Uint8List encrypted;
 

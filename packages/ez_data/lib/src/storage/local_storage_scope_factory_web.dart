@@ -1,4 +1,5 @@
 import '../memory/local_memory_repository.dart';
+import '../backup/restore_journal.dart';
 import '../memory/memory_repository.dart';
 import '../recurrence/local_recurrence_exception_repository.dart';
 import '../recurrence/local_recurrence_repository.dart';
@@ -14,6 +15,9 @@ import '../tools/tool_data_repository.dart';
 LocalStorageScope createLocalStorageScope() => WebLocalStorageScope();
 
 class WebLocalStorageScope implements LocalStorageScope {
+  @override
+  final RestoreJournal restoreJournal = const PreferencesRestoreJournal();
+
   @override
   final MemoryRepository memoryRepository = const LocalMemoryRepository();
 

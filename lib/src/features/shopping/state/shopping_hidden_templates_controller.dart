@@ -1,7 +1,8 @@
-import 'package:ez_core/ez_core.dart';
 import 'package:ez_data/ez_data.dart';
 import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/local_diary_operations.dart';
 
 import '../../../app/local_storage_scope_provider.dart';
 import '../../security/security.dart';
@@ -41,74 +42,75 @@ class ShoppingHiddenTemplatesController
   late ShoppingHiddenTemplateRepository _repository;
   late SyncMutationObserver _sync;
   late Future<void> _loadFuture;
-  final _writes = SequentialTaskQueue();
 
   @override
   List<ShoppingHiddenTemplate> build() {
     _repository = ref.watch(shoppingHiddenTemplateRepositoryProvider);
     _sync = ref.watch(syncMutationObserverProvider);
-    _loadFuture = _load();
+    _loadFuture = _load(ref);
     return const [];
   }
 
   Future<void> load() => _loadFuture;
 
-  Future<void> _load() async {
+  Future<void> _load(Ref source) async {
     final templates = await _repository.loadHidden();
-    if (ref.mounted) state = templates;
+    if (source.mounted) state = templates;
   }
 
   /// Убирает заготовку [name] из разделов на всех устройствах.
   Future<void> hide(String name) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final hidden =
         ShoppingHiddenTemplate(name: name, updatedAt: DateTime.now());
-    state = [
-      for (final template in state)
-        if (template.id != hidden.id) template,
-      hidden,
-    ];
-    await _persist();
-    _sync.shoppingHiddenTemplatesChanged();
+    await _persist(
+        () => [
+              for (final template in state)
+                if (template.id != hidden.id) template,
+              hidden,
+            ],
+        notify: true);
   }
 
   /// Возвращает заготовку: её снова вписали руками.
   Future<void> unhide(String name) async {
-    await _loadFuture;
+    await ref.inSameDiary(_loadFuture);
     final key = shoppingNameKey(name);
     if (!state.any((template) => template.id == key)) return;
     final deletedAt = DateTime.now();
-    await _sync.shoppingHiddenTemplateDeleted(key, deletedAt);
-    state = [
-      for (final template in state)
-        if (template.id != key) template,
-    ];
-    await _persist();
+    await ref.inSameDiary(_sync.shoppingHiddenTemplateDeleted(key, deletedAt));
+    await _persist(() => [
+          for (final template in state)
+            if (template.id != key) template,
+        ]);
   }
 
   Future<void> replaceAll(List<ShoppingHiddenTemplate> templates) async {
-    await _loadFuture;
-    state = templates;
-    await _persist();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() => templates);
   }
 
   Future<void> replaceAllFromSync(
     List<ShoppingHiddenTemplate> templates, {
     required List<ShoppingHiddenTemplate> baseline,
   }) async {
-    await _loadFuture;
-    state = mergeSyncedEntities(
-      incoming: templates,
-      current: state,
-      baseline: baseline,
-      idOf: (template) => template.id,
-      updatedAtOf: (template) => template.updatedAt,
-    );
-    await _persist();
+    await ref.inSameDiary(_loadFuture);
+    await _persist(() => mergeSyncedEntities(
+          incoming: templates,
+          current: state,
+          baseline: baseline,
+          idOf: (template) => template.id,
+          updatedAtOf: (template) => template.updatedAt,
+        ));
   }
 
-  Future<void> _persist() {
-    final snapshot = state;
-    return _writes.add(() => _repository.saveHidden(snapshot));
-  }
+  Future<void> _persist(List<ShoppingHiddenTemplate> Function() change,
+          {bool notify = false}) =>
+      ref.commitDiary<List<ShoppingHiddenTemplate>>(
+        change: change,
+        save: _repository.saveHidden,
+        reload: _repository.loadHidden,
+        publish: (saved) => state = saved,
+        onSaved: notify ? _sync.shoppingHiddenTemplatesChanged : null,
+      );
 }

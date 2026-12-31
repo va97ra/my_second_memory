@@ -2,40 +2,24 @@ import 'package:ez_core/ez_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/protected_data_reload.dart';
 import '../state/security_provider.dart';
 import 'widgets/current_pin_dialog.dart';
 
 /// Включение и отключение PIN.
 ///
-/// Оба действия переписывают все защищённые данные, поэтому после каждого
-/// репозитории и контроллеры перечитываются заново: до этого они держат данные,
-/// зашифрованные прежним ключом.
+/// За перенос и повторное чтение отвечает сеанс, даже если экран закрыт.
 class SecurityActions {
   const SecurityActions({required this.context, required this.ref});
 
   final BuildContext context;
   final WidgetRef ref;
 
-  /// Ставит новый PIN и переносит под него уже накопленные данные.
-  ///
-  /// Снимок делается прежним ключом до смены, иначе расшифровать старое будет
-  /// уже нечем.
+  /// При смене PIN ключ данных остаётся прежним. Перенос требуется
+  /// только при первом включении защиты для открытого дневника.
   Future<String?> savePin(String pin) async {
     if (pin.isEmpty) return null;
-
-    final migration = ref.read(securityDataMigrationServiceProvider);
-    final snapshot = await migration.snapshotEncryptedData(
-      ref.read(securitySessionProvider).cipher,
-    );
-
-    await ref.read(securitySessionProvider.notifier).setPin(pin);
-
-    final newCipher = ref.read(securitySessionProvider).cipher;
-    if (newCipher != null) {
-      await migration.encryptPlainData(cipher: newCipher, snapshot: snapshot);
-    }
-    reloadProtectedData(ref);
+    final session = ref.read(securitySessionProvider.notifier);
+    await session.setPin(pin);
     return context.mounted ? AppStrings.of(context).pinSaved : null;
   }
 
@@ -49,22 +33,12 @@ class SecurityActions {
     final pin = await askCurrentPin(context);
     if (pin == null || pin.isEmpty) return null;
 
-    final security = ref.read(securityServiceProvider);
-    final cipher = await security.unlockWithPin(pin);
-    if (cipher == null) {
-      final wait = await security.pinRetryDelay();
+    if (!context.mounted) return null;
+    final session = ref.read(securitySessionProvider.notifier);
+    if (!await session.disablePin(pin)) {
+      final wait = await session.pinRetryDelay();
       return wait == null ? strings.wrongPin : strings.pinLockedFor(wait);
     }
-
-    try {
-      await ref
-          .read(securityDataMigrationServiceProvider)
-          .decryptToPlainData(cipher);
-    } finally {
-      cipher.destroy();
-    }
-    await ref.read(securitySessionProvider.notifier).clearPinSession();
-    reloadProtectedData(ref);
     return strings.pinDisabled;
   }
 
@@ -72,6 +46,7 @@ class SecurityActions {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(strings.disablePin),
         content: Text(strings.disablePinWarning),
         actions: [

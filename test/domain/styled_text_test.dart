@@ -66,26 +66,4 @@ void main() {
     );
     expect(item.plainBody, 'Купить хлеб и молоко');
   });
-
-  test('название в карточке — с оформлением текста', () {
-    // Цвет поменяли в редакторе, а карточка показывала чёрное название.
-    final body = StyledText.unstyled('Купить\nхлеб').restyle(7, 11, (_) => red);
-    MemoryItem note(String title) => MemoryItem(
-          id: '1',
-          type: MemoryType.note,
-          title: title,
-          body: body.toStored(),
-          memoryDate: DateTime(2026, 10, 11),
-          createdAt: DateTime(2026, 10, 11),
-          updatedAt: DateTime(2026, 10, 11),
-        );
-    final derived = memoryTitleFromRecord(body.plain, MemoryType.note, 'ru');
-    final title = styledMemoryTitle(note(derived));
-    expect(title.plain, 'Купить хлеб');
-    final run = title.runs().single;
-    expect(title.plain.substring(run.start, run.end), 'хлеб');
-    expect(run.mark, red);
-    expect(styledMemoryTitle(note('Своё название')).isPlain, isTrue,
-        reason: 'название не из текста — показывается как есть');
-  });
 }

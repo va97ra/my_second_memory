@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/state/optional_preference.dart';
+
 import 'package:ez_design/ez_design.dart';
 
 final appThemeControllerProvider =
@@ -21,16 +23,16 @@ class AppThemeController extends Notifier<AppThemeStyle> {
   SharedPreferences? _preferences;
 
   static AppThemeStyle readInitialStyle(SharedPreferences preferences) {
-    final stored = AppThemeStyle.fromStorage(preferences.getString(storageKey));
+    final stored = AppThemeStyle.fromStorage(
+        preferences.optionalSetting<String>(storageKey));
     if (stored != null) {
       return stored;
     }
-    if (preferences.containsKey(legacyLightKey)) {
-      return preferences.getBool(legacyLightKey) == true
-          ? AppThemeStyle.notebookLight
-          : AppThemeStyle.notebookDark;
-    }
-    return defaultStyle;
+    return switch (preferences.optionalSetting<bool>(legacyLightKey)) {
+      true => AppThemeStyle.notebookLight,
+      false => AppThemeStyle.notebookDark,
+      null => defaultStyle,
+    };
   }
 
   @override

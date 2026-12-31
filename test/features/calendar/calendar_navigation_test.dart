@@ -43,23 +43,10 @@ void main() {
     );
     expect(find.text(monthLabel(currentMonth)), findsOneWidget);
 
+    // Месяц листается, как лист: до конца переворота он виден поверх нового.
     await tester.drag(swipeArea, const Offset(-160, 0));
-    await tester.pump();
-    final incomingPage = find.byKey(
-      const ValueKey('calendar_page_incoming'),
-    );
-    expect(
-      find.byKey(const ValueKey('calendar_page_outgoing')),
-      findsOneWidget,
-    );
-    expect(incomingPage, findsOneWidget);
-    final incomingStartX =
-        tester.widget<Transform>(incomingPage).transform.getTranslation().x;
-    await tester.pump(const Duration(milliseconds: 100));
-    final incomingMovedX =
-        tester.widget<Transform>(incomingPage).transform.getTranslation().x;
-    expect(incomingMovedX, lessThan(incomingStartX));
-    expect(incomingMovedX, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('page_turn_sheet')), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text(monthLabel(nextMonth)), findsOneWidget);
 
@@ -101,10 +88,12 @@ void main() {
     final incomingPage = find.byKey(
       const ValueKey('calendar_page_incoming'),
     );
+    // Год — не соседний лист: к нему страница уезжает.
     expect(
       find.byKey(const ValueKey('calendar_page_outgoing')),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('page_turn_sheet')), findsNothing);
     expect(incomingPage, findsOneWidget);
     final incomingStartY =
         tester.widget<Transform>(incomingPage).transform.getTranslation().y;

@@ -1,7 +1,7 @@
 import 'package:ez_core/ez_core.dart';
 import 'package:ezhednevnik_v2/src/features/security/state/security_provider.dart';
 import 'package:ezhednevnik_v2/src/features/security/ui/widgets/security_settings_card.dart';
-import 'package:ezhednevnik_v2/src/features/settings/settings.dart';
+import 'package:ezhednevnik_v2/src/shared/ui/settings_rows.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';

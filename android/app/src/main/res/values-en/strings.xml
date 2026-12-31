@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diary_reminders">Reminders</string>
+    <string name="diary_alarm_fallback">Alarm · system sound</string>
+    <string name="diary_shift_alarms">Shift alarms</string>
+    <string name="diary_today_shift">You have a shift today</string>
+    <string name="diary_next_shift">Morning after a 24-hour shift</string>
+    <string name="diary_planned_entry">Scheduled entry</string>
+    <string name="diary_alarm_stop">Dismiss</string>
+    <string name="diary_alarm_snooze">Snooze 5 min</string>
+    <string name="diary_alarm_open">Open</string>
+    <string name="diary_alarm_file">Alarm sound</string>
+    <string name="diary_alarm_system">System sound</string>
+    <string name="diary_alarm_default">Default</string>
+</resources>
