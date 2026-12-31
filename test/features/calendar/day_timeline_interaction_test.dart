@@ -301,6 +301,65 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('в 23:55 касание не меняет время, перенос сохраняет минуты',
+        (tester) async {
+      final item = record(end: 1439).copyWith(timeMinutes: 1435);
+      final repository = await open(tester, item);
+      final card = find.byType(DayTimelineCard);
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(card);
+      expect(rect.height, closeTo(dayTimelineOffsetOf(15), 0.001));
+      expect(rect.bottom, lessThanOrEqualTo(800));
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      await select(tester, card);
+      expect(repository.savedItems.single, same(item));
+
+      final gesture = await tester.startGesture(tester.getCenter(card));
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveBy(const Offset(0, -dayTimelineHourHeight));
+      await tester.pump();
+      expect(find.text('22:55 – 22:59'), findsOneWidget);
+      expect(repository.savedItems.single, same(item));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(repository.savedItems.single.timeMinutes, 1375);
+      expect(repository.savedItems.single.endMinutes, 1379);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('покупку в 23:59 можно выбрать на узкой шкале', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 680));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(testProviderScope(
+        child: MaterialApp(
+          theme: buildNotebookTheme(),
+          home: Scaffold(
+            body: DayTimeline(
+              items: const [],
+              shopping: [
+                ShoppingList(
+                  id: 'late',
+                  title: 'Продукты к завтраку',
+                  plannedOn: date,
+                  startMinutes: 1439,
+                  createdAt: date,
+                  updatedAt: date,
+                ),
+              ],
+              onCreate: (_, __) {},
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DayTimelineCard));
+      await tester.pumpAndSettle();
+      expect(find.byType(DayTimelineHandle), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('растяжение записывается один раз, когда отпустили палец',
         (tester) async {
       final repository = await open(tester, record());

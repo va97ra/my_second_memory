@@ -17,15 +17,17 @@ class DayTimelineRangeLabel extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        child: Text(
-          text,
-          maxLines: 1,
-          style: TextStyle(
-            color: readableInkOn(color),
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+        child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              text,
+              maxLines: 1,
+              style: TextStyle(
+                color: readableInkOn(color),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            )),
       ),
     );
   }

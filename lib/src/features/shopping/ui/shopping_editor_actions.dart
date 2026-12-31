@@ -149,9 +149,7 @@ class ShoppingEditorActions {
     final endMinutes = end == null ? null : end.hour * 60 + end.minute;
     await _edit((latest) => latest.copyWith(clearTime: true).copyWith(
           startMinutes: startMinutes,
-          endMinutes: endMinutes != null && endMinutes > startMinutes
-              ? endMinutes
-              : null,
+          endMinutes: CalendarInterval.endFromClock(startMinutes, endMinutes),
         ));
   }
 

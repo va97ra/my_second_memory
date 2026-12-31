@@ -77,6 +77,10 @@ class CalendarMonthData {
     final itemsByDay = <int, List<MemoryItem>>{};
     for (final item in items) {
       itemsByDay.putIfAbsent(dateKey(item.memoryDate), () => []).add(item);
+      if (item.continuesNextDay) {
+        final next = calendarDayOffset(item.memoryDate, 1);
+        (itemsByDay[dateKey(next)] ??= []).add(item);
+      }
     }
     final shiftsByDay = <int, List<ShiftSchedule>>{};
     for (final day in days) {

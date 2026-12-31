@@ -1,8 +1,9 @@
 import 'package:ez_design/ez_design.dart';
+import 'package:ez_domain/ez_domain.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/ui/memory_card/memory_item_presentation.dart';
-import 'day_timeline_card.dart';
+import 'day_timeline_paper.dart';
 import 'day_timeline_drag.dart';
 import 'day_timeline_frame.dart';
 import 'day_timeline_geometry.dart';
@@ -31,7 +32,7 @@ class DayTimelineEntry extends StatefulWidget {
   final void Function(int start, int end) onSave;
 
   /// Содержимое таблички на её текущей высоте.
-  final Widget Function(DayTimelineBlock shown) body;
+  final Widget Function(double height) body;
 
   @override
   State<DayTimelineEntry> createState() => _DayTimelineEntryState();
@@ -48,7 +49,7 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
 
   void _carry(int anchor, double travelled) {
     final length = _shown.end - _shown.start;
-    final moved = dayTimelineCarriedStart(anchor, travelled, length: length);
+    final moved = dayTimelineCarriedStart(anchor, travelled);
     _show(moved, moved + length);
   }
 
@@ -76,9 +77,20 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
   @override
   Widget build(BuildContext context) {
     final shown = _shown;
+    final paper = DayTimelinePaper(
+      start: shown.start,
+      end: shown.end,
+      dayOffset: shown.dayOffset,
+      accent: _accent(context),
+      selected: widget.selected,
+      done: shown.subject.isDone,
+      body: widget.body,
+    );
+    final onTap = widget.selected ? widget.onOpen : widget.onSelect;
     return DayTimelineFrame(
       start: shown.start,
       end: shown.end,
+      dayOffset: shown.dayOffset,
       indent: widget.block.indent,
       showFlags: widget.selected,
       showRange: _preview != null,
@@ -86,30 +98,33 @@ class _DayTimelineEntryState extends State<DayTimelineEntry> {
         dayTimelineDraggedStart(anchor, travelled, end: shown.end),
         shown.end,
       ),
-      onDragEndEdge: (anchor, travelled) => _show(
-        shown.start,
-        dayTimelineDraggedEnd(anchor, travelled, start: shown.start),
-      ),
+      onDragEndEdge: (anchor, travelled) {
+        final end =
+            dayTimelineDraggedEnd(anchor, travelled, start: shown.start);
+        _show(
+            shown.start,
+            shown.dayOffset < 0 && end < CalendarInterval.day
+                ? CalendarInterval.day
+                : end);
+      },
       onRelease: _commit,
       onCancel: _cancel,
-      child: DayTimelineDrag(
-        minutes: shown.start,
-        // Выбранную запись тянут сразу, остальные — с удержания: иначе с них
-        // нельзя было бы начать листать шкалу.
-        immediate: widget.selected,
-        onDrag: _carry,
-        onRelease: _commit,
-        // Первое нажатие поднимает запись наверх и даёт флажки, второе открывает.
-        onTap: widget.selected ? widget.onOpen : widget.onSelect,
-        onLift: widget.onSelect,
-        onCancel: _cancel,
-        child: DayTimelineCard(
-          accent: _accent(context),
-          selected: widget.selected,
-          done: shown.subject.isDone,
-          child: widget.body(shown),
-        ),
-      ),
+      child: shown.dayOffset != 0
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque, onTap: onTap, child: paper)
+          : DayTimelineDrag(
+              minutes: shown.start,
+              // Выбранную запись тянут сразу, остальные — с удержания: иначе с них
+              // нельзя было бы начать листать шкалу.
+              immediate: widget.selected,
+              onDrag: _carry,
+              onRelease: _commit,
+              // Первое нажатие поднимает запись наверх и даёт флажки, второе открывает.
+              onTap: onTap,
+              onLift: widget.onSelect,
+              onCancel: _cancel,
+              child: paper,
+            ),
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../../navigation/page_navigation.dart';
 import '../../../shared/ui/screen_chrome.dart';
 import '../../memory_items/memory_items.dart';
+import '../../recurrence/recurrence.dart';
 import '../../shopping/shopping.dart';
 import '../state/calendar_month_data.dart';
 import '../state/holiday_providers.dart';
@@ -20,21 +21,31 @@ import 'widgets/production_day_status.dart';
 /// День календаря: что на него записано, кто в этот день работает и какие
 /// праздники приходятся на него.
 class CalendarDayScreen extends ConsumerWidget {
-  const CalendarDayScreen({super.key, required this.date});
+  const CalendarDayScreen(
+      {super.key, required this.date, this.onNext, this.focus});
 
   final DateTime date;
+  final ValueChanged<DayTimelineFocus>? onNext;
+  final DayTimelineFocus? focus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = Localizations.localeOf(context).languageCode;
-    final items = ref.watch(memoryItemsForDayProvider(date)).toList()
+    final next = calendarDayOffset(date, 1);
+    final items = ref
+        .watch(calendarSpanningItemsProvider(
+          RecurrenceRange(dateOnly(date), next),
+        ))
+        .toList()
       ..sort(compareByVisibleTime);
     // На шкале живёт только то, у чего есть время. Остальное — полосой сверху,
     // иначе записка без времени просто пропала бы с экрана дня.
     final timed =
         items.where((item) => item.timeMinutes != null).toList(growable: false);
-    final untimed =
-        items.where((item) => item.timeMinutes == null).toList(growable: false);
+    final untimed = [
+      for (final item in items)
+        if (item.timeMinutes == null && isSameDay(item.memoryDate, date)) item,
+    ];
     final shopping = ref.watch(shoppingListsForDayProvider(date));
     final untimedShopping = [
       for (final list in shopping)
@@ -62,8 +73,19 @@ class CalendarDayScreen extends ConsumerWidget {
                 ),
               Expanded(
                 child: DayTimeline(
+                  date: date,
+                  focus: focus,
+                  onNext: onNext ??
+                      (_) => context.openPage(
+                            '/calendar/day?date=${calendarDateStringKey(next)}',
+                          ),
                   items: timed,
-                  shopping: shopping,
+                  shopping: [
+                    ...shopping,
+                    for (final list
+                        in ref.watch(shoppingListsForDayProvider(next)))
+                      if (isSameDay(list.plannedOn!, next)) list,
+                  ],
                   onCreate: (from, to) => _openNewRecord(
                     context,
                     fromMinutes: from,

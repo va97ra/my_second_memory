@@ -17,13 +17,20 @@ import 'holiday_providers.dart';
 final calendarYearDataProvider =
     Provider.family<List<CalendarMonthData>, int>((ref, year) {
   final items = ref.watch(
-    calendarItemsForRangeProvider(
+    calendarSpanningItemsProvider(
       RecurrenceRange(DateTime(year), DateTime(year, 12, 31)),
     ),
   );
   final byMonth = List.generate(12, (_) => <MemoryItem>[]);
   for (final item in items) {
-    byMonth[item.memoryDate.month - 1].add(item);
+    final start = item.memoryDate;
+    if (start.year == year) byMonth[start.month - 1].add(item);
+    if (item.continuesNextDay) {
+      final next = calendarDayOffset(start, 1);
+      if (next.year == year && next.month != start.month) {
+        byMonth[next.month - 1].add(item);
+      }
+    }
   }
   final alarmDays = ref.watch(
     memoryItemsIndexProvider.select((index) => index.activeReminderDays),

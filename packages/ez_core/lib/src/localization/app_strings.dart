@@ -199,9 +199,17 @@ class AppStrings {
 
   String get dayPageHint => isRu
       ? 'Нажмите «+», чтобы добавить запись на этот день без указания времени. '
-          'Для записи на определённый час коснитесь шкалы, потяните за края рамки и нажмите внутри неё.'
+          'Чтобы задать время, коснитесь шкалы и потяните за флажки. '
+          'Для ночной смены протяните нижний флажок за полночь. '
+          'Нажмите на лист, чтобы написать текст.'
       : 'Tap + to add a record for this day without a time. '
-          'To set a time, tap the timeline, drag the edges of the frame and tap inside it.';
+          'Tap the timeline and drag the handles to set a time. '
+          'Drag the bottom handle past midnight for an overnight event. '
+          'Tap the sheet to write.';
+
+  String get overnightStart => isRu ? 'Начало' : 'Start';
+  String get overnightContinuation => isRu ? 'Продолжение' : 'Continued';
+  String get nextCalendarDay => isRu ? 'Следующий день' : 'Next day';
 
   String get recordPageHint => isRu
       ? 'Запись сохраняется сама, отдельной кнопки нет. Кнопки внизу добавляют '

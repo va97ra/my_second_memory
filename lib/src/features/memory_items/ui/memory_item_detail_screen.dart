@@ -145,7 +145,8 @@ class _MemoryItemDetailScreenState extends ConsumerState<MemoryItemDetailScreen>
           ).format(_controller.form.memoryDate),
           timeText: _controller.form.timeMinutes == null
               ? null
-              : formatMinutesOfDay(_controller.form.timeMinutes!),
+              : formatClockRange(
+                  _controller.form.timeMinutes!, _controller.form.endMinutes),
           reminderEnabled: _controller.form.remindAt != null,
           showDateAndTime: _chooseSchedule,
           onTypeChanged: (type) =>

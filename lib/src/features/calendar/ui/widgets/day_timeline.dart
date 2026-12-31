@@ -13,8 +13,11 @@ import 'day_timeline_card_body.dart';
 import 'day_timeline_draft_frame.dart';
 import 'day_timeline_entry.dart';
 import 'day_timeline_geometry.dart';
-import 'day_timeline_hour_rules.dart';
+import 'day_timeline_scale.dart';
 import 'day_timeline_shopping_body.dart';
+
+/// Точка входа, если следующий день открыли из продолжения шкалы.
+typedef DayTimelineFocus = ({int? draft, String? selected, int minute});
 
 /// Шкала дня: записи и закупки на своих часах. Жесты рамки и табличек живут в
 /// их собственных виджетах.
@@ -24,7 +27,13 @@ class DayTimeline extends ConsumerStatefulWidget {
     required this.items,
     required this.onCreate,
     this.shopping = const [],
+    this.date,
+    this.onNext,
+    this.focus,
   });
+  final DateTime? date;
+  final ValueChanged<DayTimelineFocus>? onNext;
+  final DayTimelineFocus? focus;
   final List<MemoryItem> items;
 
   /// Закупки дня: на шкале те, у которых есть время.
@@ -37,13 +46,43 @@ class DayTimeline extends ConsumerStatefulWidget {
 class _DayTimelineState extends ConsumerState<DayTimeline> {
   late final ScrollController _scroll =
       ScrollController(initialScrollOffset: _startOffset());
-  int? _draftStart;
+  late int? _draftStart = widget.focus?.draft;
   Key? _draftKey;
-  String? _selectedId;
+  late String? _selectedId = widget.focus?.selected;
+  List<DayTimelineBlock> _layout() => layOutDayTimeline(widget.items,
+      shopping: widget.shopping, date: widget.date);
   double _startOffset() {
-    final blocks = layOutDayTimeline(widget.items, shopping: widget.shopping);
-    final first = blocks.isEmpty ? 8 * 60 : blocks.first.start;
+    final blocks = _layout();
+    final first = widget.focus?.minute ??
+        (blocks.isEmpty || blocks.first.dayOffset > 0
+            ? 8 * 60
+            : blocks.first.display.start);
     return math.max(0, dayTimelineOffsetOf(first) - dayTimelineHourHeight);
+  }
+
+  void _tap(int start, bool tomorrow) {
+    PressFeedbackScope.of(context)?.press(PressFeel.card);
+    if (tomorrow) {
+      widget.onNext?.call((draft: start, selected: null, minute: start));
+      return;
+    }
+    setState(() {
+      _selectedId = null;
+      _draftStart = start;
+      _draftKey = UniqueKey();
+    });
+  }
+
+  void _select(DayTimelineBlock block) {
+    if (block.dayOffset > 0) {
+      widget.onNext?.call(
+          (draft: null, selected: block.subject.id, minute: block.start));
+      return;
+    }
+    setState(() {
+      _selectedId = block.subject.id;
+      _draftStart = null;
+    });
   }
 
   @override
@@ -54,7 +93,7 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = layOutDayTimeline(widget.items, shopping: widget.shopping);
+    final blocks = _layout();
     // Выбранная запись лежит поверх остальных: иначе наехавшая соседка закрыла
     // бы и её саму, и флажки.
     final stacked = [
@@ -64,58 +103,38 @@ class _DayTimelineState extends ConsumerState<DayTimeline> {
         if (block.subject.id == _selectedId) block,
     ];
 
-    return NotebookPaperFill(
-      child: SingleChildScrollView(
-        controller: _scroll,
-        child: SizedBox(
-          height: 24 * dayTimelineHourHeight,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: CustomPaint(painter: HourRulesPainter(context)),
-              ),
-              Positioned.fill(
-                  child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTapUp: (details) => setState(() {
-                  PressFeedbackScope.of(context)?.press(PressFeel.card);
-                  _selectedId = null;
-                  _draftStart = dayTimelineMinutesAt(details.localPosition.dy)
-                      .clamp(0, 23 * 60);
-                  _draftKey = UniqueKey();
-                }),
-              )),
-              for (final block in stacked)
-                DayTimelineEntry(
-                  key: ValueKey(block.subject.id),
-                  block: block,
-                  selected: block.subject.id == _selectedId,
-                  onSelect: () => setState(() {
-                    _selectedId = block.subject.id;
-                    _draftStart = null;
-                  }),
-                  onOpen: () => context.openPage(_pathOf(block.subject)),
-                  onSave: (start, end) => _move(block.subject, start, end),
-                  body: (shown) => switch (shown.subject) {
-                    DayTimelineRecord(:final item) =>
-                      DayTimelineCardBody(item: item, height: shown.height),
-                    DayTimelineShopping(:final list) =>
-                      DayTimelineShoppingBody(list: list, height: shown.height),
-                  },
-                ),
-              if (_draftStart != null)
-                DayTimelineDraftFrame(
-                  key: _draftKey,
-                  start: _draftStart!,
-                  onCreate: (start, end) {
-                    setState(() => _draftStart = null);
-                    widget.onCreate(start, end);
-                  },
-                ),
-            ],
+    return DayTimelineScale(
+      scroll: _scroll,
+      date: widget.date,
+      onTap: _tap,
+      onNext: (minute) =>
+          widget.onNext?.call((draft: null, selected: null, minute: minute)),
+      children: [
+        for (final block in stacked)
+          DayTimelineEntry(
+            key: ValueKey(block.subject.id),
+            block: block,
+            selected: block.subject.id == _selectedId,
+            onSelect: () => _select(block),
+            onOpen: () => context.openPage(_pathOf(block.subject)),
+            onSave: (start, end) => _move(block.subject, start, end),
+            body: (height) => switch (block.subject) {
+              DayTimelineRecord(:final item) =>
+                DayTimelineCardBody(item: item, height: height),
+              DayTimelineShopping(:final list) =>
+                DayTimelineShoppingBody(list: list, height: height),
+            },
           ),
-        ),
-      ),
+        if (_draftStart != null)
+          DayTimelineDraftFrame(
+            key: _draftKey,
+            start: _draftStart!,
+            onCreate: (start, end) {
+              setState(() => _draftStart = null);
+              widget.onCreate(start, end);
+            },
+          ),
+      ],
     );
   }
 

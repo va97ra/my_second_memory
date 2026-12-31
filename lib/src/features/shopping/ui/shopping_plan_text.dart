@@ -23,10 +23,7 @@ String shoppingDayText(
 String? shoppingTimeText(ShoppingList list) {
   final start = list.startMinutes;
   if (start == null) return null;
-  final end = list.endMinutes;
-  return end == null
-      ? formatMinutesOfDay(start)
-      : '${formatMinutesOfDay(start)}–${formatMinutesOfDay(end)}';
+  return formatClockRange(start, list.endMinutes);
 }
 
 /// Когда закупка — днём и временем, одной строкой.

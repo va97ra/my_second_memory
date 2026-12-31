@@ -22,9 +22,13 @@ void main() {
     expect(dayTimelineMinutesAt(dayTimelineOffsetOf(9 * 60 + 38)), 9 * 60 + 45);
   });
 
-  test('the scale never reaches past midnight', () {
+  test('полоса даты не добавляет минут, шкала продолжается на следующий день',
+      () {
     expect(dayTimelineMinutesAt(-40), 0);
-    expect(dayTimelineMinutesAt(dayTimelineHourHeight * 30), 24 * 60);
+    expect(dayTimelineMinutesAt(dayTimelineDayHeight + 20), 1440);
+    expect(dayTimelineMinutesAt(dayTimelineNextTop + dayTimelineHourHeight * 2),
+        1560);
+    expect(dayTimelineMinutesAt(dayTimelineHeight + 1), 2880);
   });
 
   test('a record without an end still takes the smallest block', () {
@@ -36,6 +40,56 @@ void main() {
 
   test('a record without a time is not on the scale at all', () {
     expect(layOutDayTimeline([_item('undated', null)]), isEmpty);
+  });
+
+  test('у полуночи видна вся табличка без сдвига времени записи', () {
+    const midnight = Duration.minutesPerDay;
+    for (final start in [1425, 1426, 1435, 1439]) {
+      final item = _item('late', start);
+      final block = layOutDayTimeline([item]).single;
+      expect((block.start, block.end), (start, midnight));
+      expect(block.height, closeTo(dayTimelineOffsetOf(15), 0.001));
+      expect(block.top + block.height, dayTimelineOffsetOf(midnight));
+      expect(item.endMinutes, isNull);
+    }
+  });
+
+  test('короткие записи и покупки сохраняют границы и видны каскадом', () {
+    final late = _item('late', 1435, 1439);
+    final blocks = layOutDayTimeline([
+      _item('early', 0, 10),
+      _item('before', 1410, 1430),
+      late,
+    ], shopping: [
+      ShoppingList(
+        id: 'shop',
+        startMinutes: 1435,
+        createdAt: late.createdAt,
+        updatedAt: late.updatedAt,
+      ),
+    ]);
+    expect(blocks.map((block) => (block.start, block.end)), [
+      (0, 10),
+      (1410, 1430),
+      (1435, 1440),
+      (1435, 1439),
+    ]);
+    expect(blocks.map((block) => block.depth), [0, 0, 1, 2]);
+    expect(blocks.first.top, 0);
+    expect(blocks.first.height, dayTimelineOffsetOf(15));
+    expect(blocks.last.height, closeTo(dayTimelineOffsetOf(15), 0.001));
+    expect(blocks.last.subject.id, 'late');
+  });
+
+  test('флажки короткой записи не прыгают при касании у границ дня', () {
+    for (final (start, end) in [(0, 10), (1435, 1439), (1439, 1440)]) {
+      expect(dayTimelineDraggedStart(start, 0, end: end), start);
+      expect(dayTimelineDraggedEnd(end, 0, start: start), end);
+      expect(dayTimelineDraggedStart(start, -2000, end: end), 0);
+      expect(dayTimelineDraggedEnd(end, 2000, start: start), start + 1440);
+      expect(dayTimelineDraggedStart(start, 2000, end: end), start);
+      expect(dayTimelineDraggedEnd(end, -2000, start: start), end);
+    }
   });
 
   test('a shift keeps the day inside it and the day lies on top', () {

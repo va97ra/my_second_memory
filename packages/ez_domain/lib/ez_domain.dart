@@ -18,6 +18,7 @@ export 'src/finance/finance_spending_change.dart';
 export 'src/finance/finance_summary.dart';
 export 'src/finance/money_amount.dart';
 export 'src/accounts/account_item.dart';
+export 'src/calendar/calendar_interval.dart';
 export 'src/calendar/holiday_calendar_service.dart';
 export 'src/calendar/production_calendar.dart';
 export 'src/calendar/iso_week.dart';

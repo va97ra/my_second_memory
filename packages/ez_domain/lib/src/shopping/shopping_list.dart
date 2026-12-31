@@ -53,7 +53,7 @@ class ShoppingList {
   /// День закупки без времени; `null` — когда-нибудь, в календаре её нет.
   final DateTime? plannedOn;
 
-  /// Примерное начало и конец, в минутах от полуночи.
+  /// Начало и конец от полуночи дня начала, включая часы после полуночи.
   final int? startMinutes;
   final int? endMinutes;
   final List<ShoppingItem> items;

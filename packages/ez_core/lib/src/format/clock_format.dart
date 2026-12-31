@@ -9,3 +9,12 @@ String formatMinutesOfDay(int minutes) {
   final rest = (minutes % 60).toString().padLeft(2, '0');
   return '$hours:$rest';
 }
+
+/// Часы окончания на циферблате, даже когда отсчёт идёт со вчерашнего дня.
+String formatClockRange(int start, int? end, {String separator = '–'}) {
+  final from = formatMinutesOfDay(start);
+  if (end == null || end <= start) return from;
+  final to = formatMinutesOfDay(end % Duration.minutesPerDay);
+  final next = end > Duration.minutesPerDay ? ' (+1)' : '';
+  return '$from$separator$to$next';
+}

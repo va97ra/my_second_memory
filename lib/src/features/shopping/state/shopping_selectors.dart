@@ -50,6 +50,9 @@ final _shoppingByDayProvider = Provider<Map<int, List<ShoppingList>>>((ref) {
   for (final list in ref.watch(shoppingListsControllerProvider)) {
     if (list.plannedOn case final date?) {
       (byDay[dateKey(date)] ??= []).add(list);
+      if (list.continuesNextDay) {
+        (byDay[dateKey(calendarDayOffset(date, 1))] ??= []).add(list);
+      }
     }
   }
   return byDay;

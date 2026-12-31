@@ -2,7 +2,7 @@ import 'package:ez_core/ez_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/ui/memory_card/ruled_miniature.dart';
-import 'day_timeline_card.dart';
+import 'day_timeline_paper.dart';
 import 'day_timeline_drag.dart';
 import 'day_timeline_frame.dart';
 import 'day_timeline_geometry.dart';
@@ -44,7 +44,7 @@ class _DayTimelineDraftFrameState extends State<DayTimelineDraftFrame> {
 
   void _carry(int anchor, double travelled) {
     final length = _end - _start;
-    final moved = dayTimelineCarriedStart(anchor, travelled, length: length);
+    final moved = dayTimelineCarriedStart(anchor, travelled);
     setState(() {
       _start = moved;
       _end = moved + length;
@@ -72,10 +72,12 @@ class _DayTimelineDraftFrameState extends State<DayTimelineDraftFrame> {
         onDrag: _carry,
         onRelease: () {},
         onTap: () => widget.onCreate(_start, _end),
-        child: DayTimelineCard(
+        child: DayTimelinePaper(
+          start: _start,
+          end: _end,
           accent: colors.primary,
           selected: true,
-          child: Padding(
+          body: (height) => Padding(
             padding: const EdgeInsets.fromLTRB(7, 4, 7, 3),
             child: RuledMiniature(
               text: (page) => TextSpan(

@@ -41,37 +41,45 @@ class DayTimelineShoppingBody extends StatelessWidget {
       height: 1.2,
     );
 
+    final heading = Row(
+      children: [
+        Expanded(
+          child: Text(
+            shoppingTitle(strings, list),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: title,
+          ),
+        ),
+        Icon(Icons.shopping_cart_rounded,
+            size: 14, color: accentOf(context, list)),
+      ],
+    );
+
+    // У четверти часа всего 16 dp. Строке отдаём всю высоту листка.
+    if (short) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        child: heading,
+      );
+    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(7, short ? 1 : 5, 7, 2),
+      padding: const EdgeInsets.fromLTRB(7, 5, 7, 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  shoppingTitle(strings, list),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: title,
-                ),
-              ),
-              Icon(Icons.shopping_cart_rounded,
-                  size: 14, color: accentOf(context, list)),
-            ],
-          ),
-          if (!short)
-            Flexible(
-              child: Text(
-                '${strings.shoppingItemCount(list.items.length)}: '
-                '${[for (final item in list.items) item.name].join(', ')}',
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+          heading,
+          Flexible(
+            child: Text(
+              '${strings.shoppingItemCount(list.items.length)}: '
+              '${[for (final item in list.items) item.name].join(', ')}',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+          ),
         ],
       ),
     );

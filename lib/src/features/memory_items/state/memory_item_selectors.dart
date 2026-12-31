@@ -152,23 +152,38 @@ final calendarItemsForRangeProvider =
   final persisted = <MemoryItem>[];
   for (var day = range.start;
       !day.isAfter(range.end);
-      day = day.add(const Duration(days: 1))) {
+      day = calendarDayOffset(day, 1)) {
     persisted.addAll(itemsByDate[dateKey(day)] ?? const []);
   }
   final projected = ref.watch(recurrenceItemsForRangeProvider(range));
   return [...persisted, ...projected];
 });
 
+/// Календарю нужен и вечер накануне первого дня. В обычных выборках по
+/// дате начала, напоминаниях и поиске вхождение остаётся единственным.
+final calendarSpanningItemsProvider = Provider.autoDispose
+    .family<List<MemoryItem>, RecurrenceRange>((ref, range) {
+  final previous = calendarDayOffset(range.start, -1);
+  final items = ref.watch(
+    calendarItemsForRangeProvider(RecurrenceRange(previous, range.end)),
+  );
+  return [
+    for (final item in items)
+      if (!isSameDay(item.memoryDate, previous) || item.continuesNextDay) item,
+  ];
+});
+
 /// Записи страницы месяца: шесть недель от понедельника первой.
 final visibleCalendarItemsProvider =
     Provider.family<List<MemoryItem>, DateTime>((ref, month) {
   final firstOfMonth = DateTime(month.year, month.month);
-  final gridStart = firstOfMonth.subtract(
-    Duration(days: firstOfMonth.weekday - DateTime.monday),
+  final gridStart = calendarDayOffset(
+    firstOfMonth,
+    DateTime.monday - firstOfMonth.weekday,
   );
   return ref.watch(
-    calendarItemsForRangeProvider(
-      RecurrenceRange(gridStart, gridStart.add(const Duration(days: 41))),
+    calendarSpanningItemsProvider(
+      RecurrenceRange(gridStart, calendarDayOffset(gridStart, 41)),
     ),
   );
 });
