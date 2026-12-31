@@ -198,14 +198,12 @@ class AppStrings {
       isRu ? 'Добавить запись на $day' : 'Add a record for $day';
 
   String get dayPageHint => isRu
-      ? 'Нажмите «+», чтобы добавить запись на этот день без указания времени. '
-          'Чтобы задать время, коснитесь шкалы и потяните за флажки. '
-          'Для ночной смены протяните нижний флажок за полночь. '
-          'Нажмите на лист, чтобы написать текст.'
-      : 'Tap + to add a record for this day without a time. '
-          'Tap the timeline and drag the handles to set a time. '
-          'Drag the bottom handle past midnight for an overnight event. '
-          'Tap the sheet to write.';
+      ? 'Коснитесь времени на шкале, растяните лист флажками, можно и за '
+          'полночь, и нажмите на него, чтобы написать текст. Кнопка «+» '
+          'добавляет запись без времени.'
+      : 'Tap a time on the scale, stretch the sheet by its handles, even past '
+          'midnight, and tap it to write. The + button adds a record without '
+          'a time.';
 
   String get overnightStart => isRu ? 'Начало' : 'Start';
   String get overnightContinuation => isRu ? 'Продолжение' : 'Continued';

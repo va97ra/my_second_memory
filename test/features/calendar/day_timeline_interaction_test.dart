@@ -199,8 +199,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await finger.moveTo(const Offset(flagX, 790));
     await tester.pump();
-    double bottom() => tester.getRect(find.byType(DayTimelineCard)).bottom;
-    double height() => tester.getRect(find.byType(DayTimelineCard)).height;
+    // За полночью лист продолжается второй частью под полосой с датой.
+    final sheet = find.byType(DayTimelineCard);
+    double top() => tester.getRect(sheet.first).top;
+    double bottom() => tester.getRect(sheet.last).bottom;
+    double height() => bottom() - top();
     final before = height();
     // Палец стоит у края, а время идёт.
     for (var i = 0; i < 180; i++) {
@@ -209,7 +212,7 @@ void main() {
     expect(height(), greaterThan(before + 4 * dayTimelineHourHeight));
     expect(bottom(), closeTo(782, 2));
     // Верх листа уехал, а время по-прежнему видно.
-    expect(tester.getRect(find.byType(DayTimelineCard)).top, lessThan(0));
+    expect(top(), lessThan(0));
     expect(
       tester.getRect(find.byType(DayTimelineRangeLabel)).top,
       inInclusiveRange(0, 40),

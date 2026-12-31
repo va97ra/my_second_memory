@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline.dart';
+import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_card.dart';
+import 'package:ezhednevnik_v2/src/features/calendar/ui/widgets/day_timeline_draft_frame.dart';
 import 'package:intl/intl.dart';
 import 'package:ezhednevnik_v2/src/app/app.dart';
 import 'package:ez_domain/ez_domain.dart';
@@ -249,14 +251,10 @@ void main() {
     await tester.pumpAndSettle();
     // Высота шкалы меняется вместе с полосами над ней; рамка привязана
     // к четверти часа, поэтому второй тап должен попадать в саму рамку.
-    final draft = find.descendant(
-      of: find.byType(DayTimeline),
-      matching: find.byWidgetPredicate((widget) =>
-          widget is GestureDetector &&
-          widget.onTap != null &&
-          widget.onLongPress == null),
-    );
-    await tester.tap(draft.last);
+    await tester.tap(find.descendant(
+      of: find.byType(DayTimelineDraftFrame),
+      matching: find.byType(DayTimelineCard),
+    ));
     await tester.pumpAndSettle();
 
     expectEditorTitle(tester, 'Запись');
